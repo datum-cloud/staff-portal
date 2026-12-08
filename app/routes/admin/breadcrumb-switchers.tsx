@@ -5,5 +5,5 @@ import { Trans } from '@lingui/react/macro';
 export const adminSectionSwitcher: BreadcrumbSwitcherOption[] = [
   { label: <Trans>Groups</Trans>, path: groupRoutes.list() },
   { label: <Trans>Service Catalog</Trans>, path: serviceCatalogRoutes.list() },
-  { label: <Trans>Offers</Trans>, path: offerRoutes.list() },
+  { label: <Trans>Billing offers</Trans>, path: offerRoutes.list() },
 ];

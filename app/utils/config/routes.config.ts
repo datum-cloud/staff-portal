@@ -234,7 +234,7 @@ export const serviceCatalogRoutes = {
   },
 } as const;
 
-// Admin → Offers (sibling of Service Catalog)
+// Admin → Billing offers (sibling of Service Catalog)
 export const offerRoutes = {
   root: () => '/admin/offers',
   list: () => '/admin/offers',
