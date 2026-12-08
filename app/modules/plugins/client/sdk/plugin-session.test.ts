@@ -35,7 +35,6 @@ describe('sessionCheckEvent', () => {
     ['u1', { user: 'u1' }, 'confirmed', 'u1'],
     ['u1', { user: 'u2' }, 'changed', 'u2'],
     ['u1', { user: null }, 'ended', null],
-    ['u1', { error: new Error('x') }, 'ended', null],
     [null, { user: 'sa' }, 'confirmed', 'sa'],
   ] as const)('%s + %o → %s', (previous, result, type, current) => {
     expect(sessionCheckEvent(previous, result)).toEqual({ type, previous, current });
@@ -99,21 +98,52 @@ describe('PluginSessionMonitor', () => {
     expect(check).not.toHaveBeenCalled();
   });
 
-  it('ends the session when the check fails, and keeps only the latest check', async () => {
+  it('keeps only the latest check', async () => {
     let resolveFirst: (v: string) => void = () => {};
     const check = vi
       .fn<() => Promise<string | null>>()
       .mockImplementationOnce(() => new Promise((r) => (resolveFirst = r)))
-      .mockImplementationOnce(async () => {
-        throw new Error('network');
-      });
+      .mockImplementationOnce(async () => 'u1');
     const { monitor, events } = setup(check);
     monitor.setUser('u1');
     const first = monitor.resume();
     const second = monitor.resume();
     resolveFirst('u2'); // stale answer: dropped
     await Promise.all([first, second]);
-    expect(events.map((e) => e.type)).toEqual(['checking', 'ended']);
+    expect(events.map((e) => e.type)).toEqual(['checking', 'confirmed']);
+  });
+
+  it('keeps the hold and retries when the server cannot be reached', async () => {
+    const timers: Array<{ run: () => void; ms: number }> = [];
+    const check = vi
+      .fn<() => Promise<string | null>>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce('u1');
+    const doc = new FakeTarget();
+    const onSessionLost = vi.fn();
+    const monitor = new PluginSessionMonitor({
+      check,
+      document: doc,
+      onSessionLost,
+      setTimeout: (run, ms) => timers.push({ run, ms }),
+      clearTimeout: () => {},
+    });
+    const events: PluginSessionEvent[] = [];
+    monitor.subscribe((e) => events.push(e));
+    monitor.setUser('u1');
+    monitor.retain();
+
+    await monitor.resume();
+    expect(events.map((e) => e.type)).toEqual(['checking']);
+    timers.shift()!.run();
+    await flush();
+    expect(events.map((e) => e.type)).toEqual(['checking']);
+    timers.shift()!.run();
+    await flush();
+    expect(events.map((e) => e.type)).toEqual(['checking', 'confirmed']);
+    expect(onSessionLost).not.toHaveBeenCalled();
+    expect(check).toHaveBeenCalledTimes(3);
   });
 
   it('keeps notifying when one listener throws', () => {

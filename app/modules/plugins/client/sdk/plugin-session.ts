@@ -11,7 +11,9 @@
  *    (`pagehide`), so plugins hold writes;
  * 2. asks the server who is signed in (`GET /api/plugins/session`) when the
  *    tab is shown again or the page is restored (`pageshow`);
- * 3. emits `confirmed`, `changed` or `ended` from the answer.
+ * 3. emits `confirmed`, `changed` or `ended` from the answer. When the
+ *    server cannot be reached, the hold stays and the check is retried, so a
+ *    network blip neither discards a plugin's data nor lets a held write out.
  *
  * A change the layout loader reports on navigation is emitted too. Every event
  * also goes out as a `datum:plugin-session` window event.
@@ -45,12 +47,17 @@ export function createSessionCheck(fetchImpl: typeof fetch = fetch): SessionChec
   };
 }
 
-/** The event a check result produces, given the user the page belongs to. */
+/** Waits before each retry of a check that could not reach the server; the last repeats. */
+export const SESSION_RETRY_DELAYS_MS = [2_000, 5_000, 15_000, 30_000];
+
+/**
+ * The event an answered check produces, given the user the page belongs to.
+ * A check that threw has no answer, and produces no event (see `resume`).
+ */
 export function sessionCheckEvent(
   previous: string | null,
-  result: { user: string | null } | { error: unknown }
+  result: { user: string | null }
 ): PluginSessionEvent {
-  if ('error' in result) return { type: 'ended', previous, current: null };
   if (result.user === null) return { type: 'ended', previous, current: null };
   // With no known user (the Cypress service account has no User record), the
   // first answer only establishes who is signed in.
@@ -73,6 +80,9 @@ export interface PluginSessionMonitorDeps {
   window?: MonitorTarget & { dispatchEvent?(event: Event): boolean };
   /** Called after `changed` or `ended`, so the host can re-run its loaders. */
   onSessionLost?: (event: PluginSessionEvent) => void;
+  /** Schedules a retry. Defaults to the global `setTimeout`. */
+  setTimeout?: (run: () => void, ms: number) => unknown;
+  clearTimeout?: (handle: unknown) => void;
 }
 
 export class PluginSessionMonitor {
@@ -80,6 +90,8 @@ export class PluginSessionMonitor {
   private checking = false;
   private checkSeq = 0;
   private retainCount = 0;
+  private retryAttempt = 0;
+  private retryHandle: unknown;
   private readonly listeners = new Set<PluginSessionListener>();
 
   constructor(private readonly deps: PluginSessionMonitorDeps) {}
@@ -124,21 +136,50 @@ export class PluginSessionMonitor {
     this.emit({ type: 'checking', previous: this.user, current: null });
   }
 
-  /** The tab is back: confirm who is signed in. Only the latest check counts. */
+  /**
+   * The tab is back: confirm who is signed in. Only the latest check counts.
+   * A check that cannot reach the server keeps the hold and retries after
+   * {@link SESSION_RETRY_DELAYS_MS}; only an answer ends the hold.
+   */
   async resume(): Promise<void> {
     if (!this.checking) this.suspend();
+    this.cancelRetry();
     const seq = ++this.checkSeq;
-    let result: { user: string | null } | { error: unknown };
+    let user: string | null;
     try {
-      result = { user: await this.deps.check() };
-    } catch (error) {
-      result = { error };
+      user = await this.deps.check();
+    } catch {
+      if (seq === this.checkSeq) this.scheduleRetry();
+      return;
     }
     if (seq !== this.checkSeq) return;
     this.checking = false;
-    const event = sessionCheckEvent(this.user, result);
+    this.retryAttempt = 0;
+    const event = sessionCheckEvent(this.user, { user });
     this.user = event.current;
     this.emit(event);
+  }
+
+  private scheduleRetry(): void {
+    const delays = SESSION_RETRY_DELAYS_MS;
+    const delay = delays[Math.min(this.retryAttempt, delays.length - 1)];
+    this.retryAttempt += 1;
+    const schedule = this.deps.setTimeout ?? ((run, ms) => setTimeout(run, ms));
+    this.retryHandle = schedule(() => {
+      this.retryHandle = undefined;
+      // Retry only while a plugin is still listening and the tab is visible;
+      // the next visibility change re-checks otherwise.
+      if (this.retainCount > 0 && this.deps.document?.visibilityState !== 'hidden') {
+        void this.resume();
+      }
+    }, delay);
+  }
+
+  private cancelRetry(): void {
+    if (this.retryHandle === undefined) return;
+    const clear = this.deps.clearTimeout ?? ((h) => clearTimeout(h as number));
+    clear(this.retryHandle);
+    this.retryHandle = undefined;
   }
 
   /** Start listening while at least one plugin is mounted. Returns the release. */
@@ -150,7 +191,10 @@ export class PluginSessionMonitor {
       if (released) return;
       released = true;
       this.retainCount -= 1;
-      if (this.retainCount === 0) this.detach();
+      if (this.retainCount === 0) {
+        this.cancelRetry();
+        this.detach();
+      }
     };
   }
 
