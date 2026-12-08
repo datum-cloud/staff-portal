@@ -13,9 +13,12 @@ import { DevPluginBadge } from './dev-plugin-badge';
 import type { PluginRemoteRef } from './federation-host';
 import { LazyPluginComponent } from './lazy-plugin-component';
 import { PluginErrorBoundary } from './plugin-error-boundary';
+import { PluginMountProvider } from './sdk/plugin-mount';
 import type { PageServiceExtension, PublicPlugin } from '@/modules/plugins/types';
+import { serviceCatalogRoutes } from '@/utils/config/routes.config';
 import { Skeleton } from '@datum-cloud/datum-ui/skeleton';
 import { useMemo } from 'react';
+import { useParams } from 'react-router';
 
 function OverviewSkeleton() {
   return (
@@ -34,6 +37,7 @@ export function ServiceOverviewOverride({
   plugin: PublicPlugin;
   extension: PageServiceExtension;
 }) {
+  const { name: serviceName } = useParams();
   const pluginRef = useMemo<PluginRemoteRef>(
     () => ({
       remoteName: plugin.manifest.name,
@@ -50,13 +54,23 @@ export function ServiceOverviewOverride({
           <DevPluginBadge />
         </div>
       )}
-      <PluginErrorBoundary slug={plugin.slug} displayName={plugin.displayName}>
-        <LazyPluginComponent
-          pluginRef={pluginRef}
-          codeRef={extension.properties.component.$codeRef}
-          fallback={<OverviewSkeleton />}
-        />
-      </PluginErrorBoundary>
+      {/* The override renders at the service page, not under the plugin's
+          mount, so its pages' base is the service's plugin mount. */}
+      <PluginMountProvider
+        slug={plugin.slug}
+        scope="service"
+        serviceName={serviceName}
+        basePath={
+          serviceName ? serviceCatalogRoutes.plugin.mount(serviceName, plugin.slug) : undefined
+        }>
+        <PluginErrorBoundary slug={plugin.slug} displayName={plugin.displayName}>
+          <LazyPluginComponent
+            pluginRef={pluginRef}
+            codeRef={extension.properties.component.$codeRef}
+            fallback={<OverviewSkeleton />}
+          />
+        </PluginErrorBoundary>
+      </PluginMountProvider>
     </div>
   );
 }

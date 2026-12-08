@@ -1,0 +1,144 @@
+import { createSessionCheck, PluginSessionMonitor, sessionCheckEvent } from './plugin-session';
+import { PLUGIN_SESSION_EVENT, type PluginSessionEvent } from './staff-sdk.types';
+import { describe, expect, it, vi } from 'vitest';
+
+class FakeTarget extends EventTarget {
+  visibilityState = 'visible';
+}
+
+function setup(check: () => Promise<string | null>) {
+  const doc = new FakeTarget();
+  const win = new FakeTarget();
+  const onSessionLost = vi.fn();
+  const monitor = new PluginSessionMonitor({ check, document: doc, window: win, onSessionLost });
+  const events: PluginSessionEvent[] = [];
+  monitor.subscribe((e) => events.push(e));
+  const windowEvents: PluginSessionEvent[] = [];
+  win.addEventListener(PLUGIN_SESSION_EVENT, (e) =>
+    windowEvents.push((e as CustomEvent<PluginSessionEvent>).detail)
+  );
+  const hide = () => {
+    doc.visibilityState = 'hidden';
+    doc.dispatchEvent(new Event('visibilitychange'));
+  };
+  const show = () => {
+    doc.visibilityState = 'visible';
+    doc.dispatchEvent(new Event('visibilitychange'));
+  };
+  return { monitor, doc, win, events, windowEvents, onSessionLost, hide, show };
+}
+
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+describe('sessionCheckEvent', () => {
+  it.each([
+    ['u1', { user: 'u1' }, 'confirmed', 'u1'],
+    ['u1', { user: 'u2' }, 'changed', 'u2'],
+    ['u1', { user: null }, 'ended', null],
+    ['u1', { error: new Error('x') }, 'ended', null],
+    [null, { user: 'sa' }, 'confirmed', 'sa'],
+  ] as const)('%s + %o → %s', (previous, result, type, current) => {
+    expect(sessionCheckEvent(previous, result)).toEqual({ type, previous, current });
+  });
+});
+
+describe('PluginSessionMonitor', () => {
+  it('records the first user silently, then reports a change from the loader', () => {
+    const { monitor, events, onSessionLost } = setup(async () => 'u1');
+    monitor.setUser('u1');
+    expect(events).toEqual([]);
+    monitor.setUser('u2');
+    expect(events).toEqual([{ type: 'changed', previous: 'u1', current: 'u2' }]);
+    expect(onSessionLost).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds on hide and confirms the same user on return, only while retained', async () => {
+    const check = vi.fn(async () => 'u1');
+    const { monitor, events, windowEvents, hide, show } = setup(check);
+    monitor.setUser('u1');
+
+    hide();
+    expect(events).toEqual([]); // not retained: no plugin on screen
+
+    const release = monitor.retain();
+    hide();
+    hide(); // a second hide does not repeat the hold
+    show();
+    await flush();
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(events).toEqual([
+      { type: 'checking', previous: 'u1', current: null },
+      { type: 'confirmed', previous: 'u1', current: 'u1' },
+    ]);
+    expect(windowEvents).toEqual(events);
+
+    release();
+    hide();
+    expect(events).toHaveLength(2);
+  });
+
+  it('reports another user after a back-forward-cache restore and asks the host to reload', async () => {
+    const { monitor, win, events, onSessionLost } = setup(async () => 'u2');
+    monitor.setUser('u1');
+    monitor.retain();
+    const restore = new Event('pageshow') as Event & { persisted: boolean };
+    Object.defineProperty(restore, 'persisted', { value: true });
+    win.dispatchEvent(restore);
+    await flush();
+    expect(events.at(-1)).toEqual({ type: 'changed', previous: 'u1', current: 'u2' });
+    expect(monitor.currentUser).toBe('u2');
+    expect(onSessionLost).toHaveBeenCalledWith(events.at(-1));
+  });
+
+  it('ignores a normal pageshow that follows no pagehide', async () => {
+    const check = vi.fn(async () => 'u1');
+    const { monitor, win } = setup(check);
+    monitor.retain();
+    win.dispatchEvent(new Event('pageshow'));
+    await flush();
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  it('ends the session when the check fails, and keeps only the latest check', async () => {
+    let resolveFirst: (v: string) => void = () => {};
+    const check = vi
+      .fn<() => Promise<string | null>>()
+      .mockImplementationOnce(() => new Promise((r) => (resolveFirst = r)))
+      .mockImplementationOnce(async () => {
+        throw new Error('network');
+      });
+    const { monitor, events } = setup(check);
+    monitor.setUser('u1');
+    const first = monitor.resume();
+    const second = monitor.resume();
+    resolveFirst('u2'); // stale answer: dropped
+    await Promise.all([first, second]);
+    expect(events.map((e) => e.type)).toEqual(['checking', 'ended']);
+  });
+
+  it('keeps notifying when one listener throws', () => {
+    const { monitor } = setup(async () => 'u1');
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const after = vi.fn();
+    monitor.subscribe(() => {
+      throw new Error('boom');
+    });
+    monitor.subscribe(after);
+    monitor.suspend();
+    expect(after).toHaveBeenCalled();
+    spy.mockRestore();
+  });
+});
+
+describe('createSessionCheck', () => {
+  const respond = (status: number, body?: unknown) =>
+    vi.fn(async () => new Response(body === undefined ? null : JSON.stringify(body), { status }));
+
+  it('returns the user, null when signed out or not staff, and throws otherwise', async () => {
+    await expect(createSessionCheck(respond(200, { userId: 'u1' }))()).resolves.toBe('u1');
+    await expect(createSessionCheck(respond(401, {}))()).resolves.toBeNull();
+    await expect(createSessionCheck(respond(403, {}))()).resolves.toBeNull();
+    await expect(createSessionCheck(respond(500, {}))()).rejects.toThrow(/500/);
+    await expect(createSessionCheck(respond(200, {}))()).rejects.toThrow(/no user/);
+  });
+});

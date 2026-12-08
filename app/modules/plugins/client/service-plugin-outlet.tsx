@@ -18,6 +18,7 @@ import { getServicePageExtensions, isOverviewOverrideExtension } from './match-e
 import { PluginPageOutlet } from './plugin-page-outlet';
 import type { PublicPlugin } from '@/modules/plugins/types';
 import { useMemo } from 'react';
+import { useParams } from 'react-router';
 
 export function ServicePluginOutlet({ plugin }: { plugin: PublicPlugin }) {
   const pages = useMemo(
@@ -25,5 +26,6 @@ export function ServicePluginOutlet({ plugin }: { plugin: PublicPlugin }) {
       getServicePageExtensions(plugin.manifest).filter((ext) => !isOverviewOverrideExtension(ext)),
     [plugin.manifest]
   );
-  return <PluginPageOutlet plugin={plugin} pages={pages} />;
+  const { name } = useParams();
+  return <PluginPageOutlet plugin={plugin} pages={pages} scope="service" serviceName={name} />;
 }

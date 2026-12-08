@@ -34,7 +34,7 @@ export const DEFAULT_MANIFEST_PATH = '/plugin-manifest.json';
  * not match this version is loaded as `Compatible=False` (never served).
  */
 export const HOST_SDK_NAME = '@datum-cloud/portal-plugin-sdk';
-export const HOST_SDK_VERSION = '1.0.0';
+export const HOST_SDK_VERSION = '1.1.0';
 
 // ═══════════════════════════════════════════════════════════
 // Registry sources
