@@ -2,9 +2,10 @@
  * Tells plugins when the signed-in user may have changed, so they can drop
  * their own session guards (Fleet's `useReturnCheck` and private hold logic).
  *
- * The milo layout loader names the user, but it re-runs only when revalidated, not on every navigation. A
- * tab that sat in the background, or came back from the back-forward cache,
- * can show one user's data while another user is signed in. So while a plugin
+ * The milo layout loader names the user, but it re-runs only when
+ * revalidated, not on every navigation. A tab that sat in the background, or
+ * came back from the back-forward cache, can show one user's data while
+ * another user is signed in. So while a plugin
  * is mounted, the monitor:
  *
  * 1. emits `checking` when the tab is hidden or the page is put away
@@ -15,8 +16,8 @@
  *    server cannot be reached, the hold stays and the check is retried, so a
  *    network blip neither discards a plugin's data nor lets a held write out.
  *
- * A change the layout loader reports when it re-runs is emitted too. Every event
- * also goes out as a `datum:plugin-session` window event.
+ * A change the layout loader reports when it re-runs is emitted too. Every
+ * event also goes out as a `datum:plugin-session` window event.
  */
 import {
   PLUGIN_SESSION_EVENT,
