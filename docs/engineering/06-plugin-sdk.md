@@ -98,8 +98,8 @@ session, or 403 for a user outside the staff group. When the server cannot be
 reached, no event follows `checking`: the hold stays, and the host retries
 after 2, 5 and 15 seconds, then every 30 seconds while the tab is visible.
 
-A change the milo layout loader reports on navigation is also sent as
-`changed` or `ended`. After `changed` or `ended` the host re-runs its loaders.
+When the milo layout loader re-runs (it skips ordinary client navigation)
+and names another user or none, that is also sent as `changed` or `ended`. After `changed` or `ended` the host re-runs its loaders.
 
 Every event has the shape `{ type, previous, current }`, where `previous` and
 `current` are user names (`current` is `null` for `checking` and `ended`). The

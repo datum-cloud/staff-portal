@@ -1,20 +1,21 @@
 import { pluginsRoutes } from './routes';
 import { authenticator } from '@/modules/auth';
-import { checkStaffMembership } from '@/modules/auth/require-staff.server';
+import { clearStaffMembershipCache } from '@/modules/auth/staff-access.server';
+import { checkStaffMembership } from '@/modules/auth/staff-membership.server';
 import { EnvVariables } from '@/server/iface';
-import { clearStaffMembershipCache } from '@/server/middleware/auth';
 import { Hono } from 'hono';
 import { requestId } from 'hono/request-id';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/modules/auth', () => ({
-  authenticator: { isAuthenticated: vi.fn(), getSession: vi.fn() },
+  authenticator: { isAuthenticated: vi.fn(), isValidSession: vi.fn(), getSession: vi.fn() },
 }));
-vi.mock('@/modules/auth/require-staff.server', () => ({ checkStaffMembership: vi.fn() }));
+vi.mock('@/modules/auth/staff-membership.server', () => ({ checkStaffMembership: vi.fn() }));
 vi.mock('@/server/logger', () => ({ logApiError: vi.fn() }));
 vi.mock('./index', () => ({ getPlugin: vi.fn(() => undefined), getPlugins: vi.fn(() => []) }));
 
 const isAuthenticated = vi.mocked(authenticator.isAuthenticated);
+const isValidSession = vi.mocked(authenticator.isValidSession);
 const getSession = vi.mocked(authenticator.getSession);
 const staffMember = vi.mocked(checkStaffMembership);
 
@@ -30,6 +31,7 @@ describe('GET /api/plugins/session', () => {
     vi.resetAllMocks();
     clearStaffMembershipCache();
     isAuthenticated.mockResolvedValue(true);
+    isValidSession.mockResolvedValue(true);
     getSession.mockResolvedValue({ accessToken: 't', sub: 'user-1' } as never);
     staffMember.mockResolvedValue('staff');
   });
