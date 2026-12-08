@@ -113,6 +113,54 @@ describe('PluginSessionMonitor', () => {
     expect(events.map((e) => e.type)).toEqual(['checking', 'confirmed']);
   });
 
+  it('drops an answer asked for before a second hide, and asks again on the next return', async () => {
+    const answers: Array<(user: string) => void> = [];
+    const check = vi.fn(() => new Promise<string | null>((resolve) => answers.push(resolve)));
+    const { monitor, events, hide, show } = setup(check);
+    monitor.setUser('u1');
+    monitor.retain();
+
+    hide();
+    show(); // check 1 starts
+    expect(check).toHaveBeenCalledTimes(1);
+    hide(); // hidden again while check 1 is pending
+    answers[0]('u1');
+    await flush();
+    // Check 1's answer predates the second hide: the hold stays.
+    expect(events.map((e) => e.type)).toEqual(['checking']);
+
+    show(); // the next return asks again
+    expect(check).toHaveBeenCalledTimes(2);
+    answers[1]('u2');
+    await flush();
+    expect(events.map((e) => e.type)).toEqual(['checking', 'changed']);
+    expect(events.at(-1)).toEqual({ type: 'changed', previous: 'u1', current: 'u2' });
+  });
+
+  it('cancels a pending retry when the tab is hidden again', async () => {
+    const timers: Array<{ run: () => void; cleared: boolean }> = [];
+    const check = vi.fn<() => Promise<string | null>>().mockRejectedValue(new Error('offline'));
+    const doc = new FakeTarget();
+    const monitor = new PluginSessionMonitor({
+      check,
+      document: doc,
+      setTimeout: (run) => {
+        const timer = { run, cleared: false };
+        timers.push(timer);
+        return timer;
+      },
+      clearTimeout: (handle) => {
+        (handle as { cleared: boolean }).cleared = true;
+      },
+    });
+    monitor.setUser('u1');
+    monitor.retain();
+    await monitor.resume();
+    expect(timers).toHaveLength(1);
+    monitor.suspend();
+    expect(timers[0].cleared).toBe(true);
+  });
+
   it('keeps the hold and retries when the server cannot be reached', async () => {
     const timers: Array<{ run: () => void; ms: number }> = [];
     const check = vi

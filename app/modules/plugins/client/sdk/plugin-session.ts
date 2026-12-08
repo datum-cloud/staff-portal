@@ -129,8 +129,16 @@ export class PluginSessionMonitor {
     );
   }
 
-  /** The tab was hidden or the page put away: hold until the user is confirmed. */
+  /**
+   * The tab was hidden or the page put away: hold until the user is
+   * confirmed. Every suspension invalidates a check already in flight, even
+   * when the hold is already on. That answer was asked for before this
+   * suspension, so it must not release the hold, and the next return must ask
+   * again.
+   */
   suspend(): void {
+    this.checkSeq += 1;
+    this.cancelRetry();
     if (this.checking) return;
     this.checking = true;
     this.emit({ type: 'checking', previous: this.user, current: null });
