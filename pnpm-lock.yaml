@@ -237,6 +237,9 @@ importers:
       '@datum-cloud/datum-ui':
         specifier: ^3.18.0
         version: 3.18.0(4527d18d2884d7da72fe44625aa61258)
+      '@datum-cloud/portal-plugin-sdk':
+        specifier: ^1.1.0
+        version: 1.1.0(react@19.3.1)
       '@dnd-kit/core':
         specifier: ^6.3.1
         version: 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -911,6 +914,11 @@ packages:
         optional: true
       zod:
         optional: true
+
+  '@datum-cloud/portal-plugin-sdk@1.1.0':
+    resolution: {integrity: sha512-H3n/cdTE0Ro8GbDMyRLwLArIdxgtiI67yH3u5iwkwNePrC8+g2lXJrnp+jVHRrKzmfF/OftjWn+nKr9Tnqbynw==}
+    peerDependencies:
+      react: '>=19.0.0 <20'
 
   '@dnd-kit/accessibility@3.1.1':
     resolution: {integrity: sha512-2P+YgaXF+gRsIihwwY1gCsQSYnu9Zyj2py8kY5fFvUM1qm2WA2u639R6YNVfU4GWr+ZM5mqEsfHZZLoRONbemw==}
@@ -8268,6 +8276,10 @@ snapshots:
       - '@types/react'
       - '@types/react-dom'
       - canvas
+
+  '@datum-cloud/portal-plugin-sdk@1.1.0(react@19.3.1)':
+    dependencies:
+      react: 19.3.1
 
   '@dnd-kit/accessibility@3.1.1(react@19.3.1)':
     dependencies:
