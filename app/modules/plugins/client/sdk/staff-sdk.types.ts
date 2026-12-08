@@ -51,8 +51,11 @@ export interface PluginMount {
  * - `confirmed`: the same user is still signed in. Held work may go on.
  * - `changed`: another user is signed in. Discard everything the previous user
  *   loaded; never send a held write.
- * - `ended`: no one is signed in, or the host could not tell. Treat as signed
- *   out; the host is already sending the browser to sign in again.
+ * - `ended`: no one is signed in, or the user is no longer staff. Treat as
+ *   signed out; the host is already sending the browser to sign in again.
+ *
+ * When the host cannot reach the server, no event follows `checking`: the
+ * hold stays while the host retries.
  */
 export type PluginSessionEventType = 'checking' | 'confirmed' | 'changed' | 'ended';
 
