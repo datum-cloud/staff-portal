@@ -6,7 +6,9 @@ import {
   AuthorizationError,
   BadRequestError,
   HttpError,
+  isServerFailure,
   NotFoundError,
+  SERVER_ERROR_MESSAGE,
   ValidationError,
 } from '@/utils/errors';
 import { logger } from '@/utils/logger';
@@ -127,7 +129,7 @@ const onResponse = (response: AxiosResponse): AxiosResponse => {
   return response;
 };
 
-const onResponseError = (error: AxiosError): Promise<AxiosError> => {
+export const onResponseError = (error: AxiosError): Promise<AxiosError> => {
   // console.error(`[response error] [${JSON.stringify(error)}]`);
 
   // Get requestId from AsyncLocalStorage
@@ -215,12 +217,14 @@ const onResponseError = (error: AxiosError): Promise<AxiosError> => {
       throw validationError.toResponse();
     }
     default: {
+      const status = error.response?.status;
       const data = error.response?.data as { message: string; reason: string };
-      const httpError = new HttpError(
-        data?.message ?? 'An unexpected error occurred',
-        error.response?.status,
-        requestId
-      );
+      // A 5xx or network failure keeps its upstream text in the log and Sentry
+      // above; the browser gets the generic message.
+      const message = isServerFailure(status)
+        ? SERVER_ERROR_MESSAGE
+        : (data?.message ?? 'An unexpected error occurred');
+      const httpError = new HttpError(message, status, requestId);
       throw httpError.toResponse();
     }
   }
