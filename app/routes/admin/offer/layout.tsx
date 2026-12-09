@@ -5,7 +5,7 @@ import { Outlet } from 'react-router';
 
 export const handle = {
   breadcrumb: (): BreadcrumbOptions => ({
-    label: <Trans>Offers</Trans>,
+    label: <Trans>Billing offers</Trans>,
     switcher: adminSectionSwitcher,
   }),
 };

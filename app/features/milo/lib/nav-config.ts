@@ -220,12 +220,12 @@ export const NAV_SECTIONS: NavSection[] = [
               icon: ENTITY_ICONS.serviceCatalog,
             },
             {
-              label: 'Offers',
+              label: 'Billing offers',
               href: offerRoutes.list(),
               icon: ENTITY_ICONS.offer,
             },
             // The billing service's Overview, which the billing plugin
-            // replaces with its fleet billing overview.
+            // replaces with its overview of all billing accounts.
             {
               label: 'Billing',
               href: serviceCatalogRoutes.detail(BILLING_SERVICE_CONFIGURATION_NAME),
