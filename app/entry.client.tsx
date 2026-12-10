@@ -70,14 +70,16 @@ function readCspNonce(): string {
 
 /**
  * Adds session replay once the page has hydrated. Bundling the integration
- * put about half the entry chunk in front of every page (#964), so it loads
- * from the Sentry CDN instead. The CSP allows the script through
- * 'strict-dynamic' and the nonce. A failed load costs replay only.
+ * put about half the entry chunk in front of every page (#964), so it is
+ * split into its own chunk, served from our origin like any route chunk.
+ * Import it from @sentry/replay, not @sentry/react-router: a dynamic import
+ * of the package the entry already imports would keep replay in the entry.
+ * A failed load costs replay only.
  */
-async function loadSessionReplay(nonce: string) {
+async function loadSessionReplay() {
   if (!Sentry.isEnabled()) return;
   try {
-    const replayIntegration = await Sentry.lazyLoadIntegration('replayIntegration', nonce);
+    const { replayIntegration } = await import('@sentry/replay');
     Sentry.addIntegration(replayIntegration());
   } catch (error) {
     logger.warn('Sentry session replay failed to load', {
@@ -104,7 +106,7 @@ async function main() {
     );
   });
 
-  void loadSessionReplay(cspNonce);
+  void loadSessionReplay();
 }
 
 main().catch((error) => {
