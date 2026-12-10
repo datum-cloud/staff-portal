@@ -1,3 +1,4 @@
+import { unwrapServerData } from './unwrap.server';
 import {
   getBasicAuthState,
   getParanoiaLevels,
@@ -15,7 +16,6 @@ import {
 } from '@openapi/networking.datumapis.com/v1alpha';
 import { listNotesMiloapisComV1Alpha1NamespacedNote } from '@openapi/notes.miloapis.com/v1alpha1';
 import { readResourcemanagerMiloapisComV1Alpha1Project } from '@openapi/resourcemanager.miloapis.com/v1alpha1';
-import { UnwrapProxyResponse } from '@openapi/shared/core/types.gen';
 import { readTelemetryMiloapisComV1Alpha1NamespacedExportPolicy } from '@openapi/telemetry.miloapis.com/v1alpha1';
 
 export const projectDetailQuery = async (token: string, projectName: string) => {
@@ -27,7 +27,7 @@ export const projectDetailQuery = async (token: string, projectName: string) => 
       Authorization: `Bearer ${token}`,
     },
   });
-  return response.data as unknown as UnwrapProxyResponse<typeof response.data>;
+  return unwrapServerData(response);
 };
 
 export const projectEdgeDetailQuery = async (
@@ -46,7 +46,7 @@ export const projectEdgeDetailQuery = async (
       Authorization: `Bearer ${token}`,
     },
   });
-  return response.data as unknown as UnwrapProxyResponse<typeof response.data>;
+  return unwrapServerData(response);
 };
 
 const projectControlPlaneBaseUrl = (projectName: string) =>
@@ -110,9 +110,8 @@ export const projectEdgeDetailBundleQuery = async (
     ),
   ]);
 
-  const raw = proxyResponse.data as unknown as UnwrapProxyResponse<typeof proxyResponse.data>;
-  const wafData = wafResponse?.data as unknown as
-    UnwrapProxyResponse<NonNullable<typeof wafResponse>['data']> | undefined;
+  const raw = unwrapServerData(proxyResponse);
+  const wafData = wafResponse ? unwrapServerData(wafResponse) : undefined;
 
   const usernames = parseHtpasswdUsernames(basicAuthSecret);
   const basicAuth = getBasicAuthState(securityPolicy, usernames);
@@ -144,7 +143,7 @@ export const projectExportPolicyDetailQuery = async (
       Authorization: `Bearer ${token}`,
     },
   });
-  return response.data as unknown as UnwrapProxyResponse<typeof response.data>;
+  return unwrapServerData(response);
 };
 
 export const projectDnsDetailQuery = async (
@@ -163,7 +162,7 @@ export const projectDnsDetailQuery = async (
       Authorization: `Bearer ${token}`,
     },
   });
-  return response.data as unknown as UnwrapProxyResponse<typeof response.data>;
+  return unwrapServerData(response);
 };
 
 export const projectDomainDetailQuery = async (
@@ -182,7 +181,7 @@ export const projectDomainDetailQuery = async (
       Authorization: `Bearer ${token}`,
     },
   });
-  return response.data as unknown as UnwrapProxyResponse<typeof response.data>;
+  return unwrapServerData(response);
 };
 
 export const projectDomainNotesQuery = async (
@@ -203,5 +202,5 @@ export const projectDomainNotesQuery = async (
       Authorization: `Bearer ${token}`,
     },
   });
-  return response.data as unknown as UnwrapProxyResponse<typeof response.data>;
+  return unwrapServerData(response);
 };
