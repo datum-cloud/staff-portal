@@ -1,4 +1,5 @@
 import { AxiosCurlLibrary } from './axios-curl';
+import { upstreamUserAgent } from './user-agent.server';
 import { REQUEST_CONTEXT_STORE_KEY } from '@/modules/graphql/context-key';
 import { env } from '@/utils/config/env.server';
 import {
@@ -24,6 +25,7 @@ interface RequestContextStore {
   requestId?: string;
   token?: string;
   userId?: string;
+  /** The User-Agent to send upstream, already in `upstreamUserAgent` form. */
   userAgent?: string;
 }
 
@@ -46,6 +48,12 @@ function getCurrentRequestId(): string | undefined {
 // Helper to get the full request context (used by GraphQL client)
 export function getRequestContext(): RequestContextStore | undefined {
   return getStore().getStore();
+}
+
+// The User-Agent for a request to a Datum backend made while serving the
+// current request, or the portal's own when there is no request.
+export function requestUserAgent(): string {
+  return upstreamUserAgent(getRequestContext()?.userAgent);
 }
 
 // Helper to run code with request context
@@ -86,6 +94,10 @@ const onRequest = (config: InternalAxiosRequestConfig): InternalAxiosRequestConf
     config.headers = config.headers || {};
     config.headers['X-Request-ID'] = requestId;
   }
+
+  // Set here, not as an instance default, so each request carries its own
+  // browser's User-Agent. `false` keeps one the caller set itself.
+  config.headers.set('User-Agent', requestUserAgent(), false);
 
   // Only log the curl command in development mode
   if (env.isDev) {

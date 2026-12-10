@@ -1,3 +1,4 @@
+import { requestUserAgent } from '@/modules/axios/axios.server';
 import { env } from '@/utils/config/env.server';
 import { logger } from '@/utils/logger';
 
@@ -13,6 +14,7 @@ export async function datumGet(path: string, token: string): Promise<any> {
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/json',
+      'User-Agent': requestUserAgent(),
     },
     signal: AbortSignal.timeout(15_000),
   });
@@ -43,6 +45,7 @@ export async function datumPost(path: string, body: unknown, token: string): Pro
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
       Accept: 'application/json',
+      'User-Agent': requestUserAgent(),
     },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(15_000),

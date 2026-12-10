@@ -20,6 +20,7 @@ import type {
   UsageFetchResult,
   UsageGroup,
 } from './usage.types';
+import { requestUserAgent } from '@/modules/axios/axios.server';
 import { getOrgControlPlaneBaseURL } from '@/resources/request/client/apis/control-plane';
 import { unwrapServerData } from '@/resources/request/server/unwrap.server';
 import { env } from '@/utils/config/env.server';
@@ -176,6 +177,7 @@ async function listMeterDefinitions(token: string): Promise<MeterDefinition[]> {
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: 'application/json',
+        'User-Agent': requestUserAgent(),
       },
       signal: AbortSignal.timeout(METER_DEFINITIONS_TIMEOUT_MS),
     });

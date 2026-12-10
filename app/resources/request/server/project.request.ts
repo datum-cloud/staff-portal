@@ -7,6 +7,7 @@ import {
   toHttpProxy,
   type EdgeDetailBundle,
 } from '@/features/edge/lib';
+import { requestUserAgent } from '@/modules/axios/axios.server';
 import { env } from '@/utils/config/env.server';
 import { readDnsNetworkingMiloapisComV1Alpha1NamespacedDnsZone } from '@openapi/dns.networking.miloapis.com/v1alpha1';
 import {
@@ -61,6 +62,7 @@ async function fetchControlPlaneJson<T>(
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/json',
+      'User-Agent': requestUserAgent(),
     },
   });
 
