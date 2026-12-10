@@ -21,7 +21,7 @@ import type {
   UsageGroup,
 } from './usage.types';
 import { getOrgControlPlaneBaseURL } from '@/resources/request/client/apis/control-plane';
-import { unwrapServerData } from '@/resources/request/server/unwrap';
+import { unwrapServerData } from '@/resources/request/server/unwrap.server';
 import { env } from '@/utils/config/env.server';
 import { logger } from '@/utils/logger';
 import {

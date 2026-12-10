@@ -56,7 +56,7 @@ Examples:
 
 - For loader/server contexts requiring explicit token-aware calls
 - Passes `Authorization: Bearer ${token}` where needed
-- Returns `unwrapServerData(response)` (from `server/unwrap.ts`). Server calls skip the `/api/internal` proxy, so the body is the bare resource even though the SDK types it as `ProxyResponse<T>`. Never cast `response.data` by hand or read `response.data.data` here.
+- Returns `unwrapServerData(response)` (from `server/unwrap.server.ts`). Server calls skip the `/api/internal` proxy, so the body is the bare resource even though the SDK types it as `ProxyResponse<T>`. Never cast `response.data` by hand or read `response.data.data` here.
 
 ### GraphQL data source (`app/resources/gql/**`)
 
@@ -252,7 +252,7 @@ Avoid in routes when possible:
 ## Template: Server request module
 
 ```ts
-import { unwrapServerData } from './unwrap';
+import { unwrapServerData } from './unwrap.server';
 import { readYourServiceV1Alpha1Thing } from '@openapi/your.service/v1alpha1';
 
 export const thingDetailQuery = async (token: string, name: string) => {

@@ -1,4 +1,4 @@
-import { unwrapServerData } from './unwrap';
+import { unwrapServerData } from './unwrap.server';
 import type { ComMiloapisIamV1Alpha1User } from '@openapi/iam.miloapis.com/v1alpha1';
 import type { ProxyResponse } from '@openapi/shared/core/types.gen';
 import { describe, expect, expectTypeOf, it } from 'vitest';

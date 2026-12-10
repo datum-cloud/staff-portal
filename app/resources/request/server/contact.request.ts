@@ -1,4 +1,4 @@
-import { unwrapServerData } from './unwrap';
+import { unwrapServerData } from './unwrap.server';
 import { readNotificationMiloapisComV1Alpha1NamespacedContact } from '@openapi/notification.miloapis.com/v1alpha1';
 
 export const contactDetailQuery = async (

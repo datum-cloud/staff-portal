@@ -1,4 +1,4 @@
-import { unwrapServerData } from './unwrap';
+import { unwrapServerData } from './unwrap.server';
 import { readResourcemanagerMiloapisComV1Alpha1Organization } from '@openapi/resourcemanager.miloapis.com/v1alpha1';
 
 export const orgDetailQuery = async (token: string, orgName: string) => {

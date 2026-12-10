@@ -1,4 +1,4 @@
-import { unwrapServerData } from './unwrap';
+import { unwrapServerData } from './unwrap.server';
 import {
   getBasicAuthState,
   getParanoiaLevels,

@@ -1,4 +1,4 @@
-import { unwrapServerData } from './unwrap';
+import { unwrapServerData } from './unwrap.server';
 import { readServicesMiloapisComV1Alpha1Service } from '@openapi/services.miloapis.com/v1alpha1';
 
 export const serviceDetailQuery = async (token: string, name: string) => {
