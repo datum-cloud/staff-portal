@@ -1,5 +1,5 @@
+import { unwrapServerData } from './unwrap';
 import { readNotificationMiloapisComV1Alpha1NamespacedContact } from '@openapi/notification.miloapis.com/v1alpha1';
-import { UnwrapProxyResponse } from '@openapi/shared/core/types.gen';
 
 export const contactDetailQuery = async (
   token: string,
@@ -16,5 +16,5 @@ export const contactDetailQuery = async (
     },
   });
 
-  return response.data as UnwrapProxyResponse<typeof response.data>;
+  return unwrapServerData(response);
 };

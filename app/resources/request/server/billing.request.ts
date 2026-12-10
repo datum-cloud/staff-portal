@@ -1,7 +1,7 @@
+import { unwrapServerData } from './unwrap';
 import { buildOrganizationNamespace } from '@/features/billing/utils';
 import { env } from '@/utils/config/env.server';
 import { readBillingMiloapisComV1Alpha1NamespacedBillingAccount } from '@openapi/billing.miloapis.com/v1alpha1';
-import { UnwrapProxyResponse } from '@openapi/shared/core/types.gen';
 
 const getOrgControlPlaneBaseURL = (orgName: string) =>
   `${env.API_URL}/apis/resourcemanager.miloapis.com/v1alpha1/organizations/${orgName}/control-plane`;
@@ -19,5 +19,5 @@ export const billingAccountDetailRequest = async (
       Authorization: `Bearer ${token}`,
     },
   });
-  return response.data as unknown as UnwrapProxyResponse<typeof response.data>;
+  return unwrapServerData(response);
 };

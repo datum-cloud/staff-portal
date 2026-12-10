@@ -1,3 +1,4 @@
+import { unwrapServerData } from './unwrap';
 import {
   selectLinkedContacts,
   type LinkedContacts,
@@ -11,7 +12,6 @@ import {
   listNotificationMiloapisComV1Alpha1ContactForAllNamespaces,
   type ComMiloapisNotificationV1Alpha1Contact,
 } from '@openapi/notification.miloapis.com/v1alpha1';
-import { UnwrapProxyResponse } from '@openapi/shared/core/types.gen';
 
 export const userDetailQuery = async (token: string, userId: string) => {
   const response = await readIamMiloapisComV1Alpha1User({
@@ -22,7 +22,7 @@ export const userDetailQuery = async (token: string, userId: string) => {
       Authorization: `Bearer ${token}`,
     },
   });
-  return response.data as UnwrapProxyResponse<typeof response.data>;
+  return unwrapServerData(response);
 };
 
 /** Notification contacts in any namespace whose subject is the given user. */
@@ -39,7 +39,7 @@ export const userLinkedContactsQuery = async (
     },
   });
 
-  const data = response.data as unknown as UnwrapProxyResponse<typeof response.data>;
+  const data = unwrapServerData(response);
   return data?.items ?? [];
 };
 

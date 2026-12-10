@@ -56,6 +56,7 @@ Examples:
 
 - For loader/server contexts requiring explicit token-aware calls
 - Passes `Authorization: Bearer ${token}` where needed
+- Returns `unwrapServerData(response)` (from `server/unwrap.ts`). Server calls skip the `/api/internal` proxy, so the body is the bare resource even though the SDK types it as `ProxyResponse<T>`. Never cast `response.data` by hand or read `response.data.data` here.
 
 ### GraphQL data source (`app/resources/gql/**`)
 
@@ -153,7 +154,8 @@ This is why many route files have light loaders and richer client queries in req
   - `client/apis/*.api.ts` for API functions
   - `client/queries/*.queries.ts` for hooks + query keys
 - Legacy `client/*.request.ts` files have been removed.
-- Prefer returning `response.data.data` directly when SDK types already model `ProxyResponse<T>`.
+- In client `apis/*.api.ts`, prefer returning `response.data.data` directly: client calls go through the `/api/internal` proxy, which wraps the body in `ProxyResponse<T>`.
+- In server wrappers (`server/*.request.ts`), return `unwrapServerData(response)` instead. There is no envelope on the server, so `response.data.data` is `undefined` there.
 - Keep patch content-type explicit when needed (`application/merge-patch+json`) even if SDK defaults differ.
 
 ## Query key conventions
@@ -250,6 +252,7 @@ Avoid in routes when possible:
 ## Template: Server request module
 
 ```ts
+import { unwrapServerData } from './unwrap';
 import { readYourServiceV1Alpha1Thing } from '@openapi/your.service/v1alpha1';
 
 export const thingDetailQuery = async (token: string, name: string) => {
@@ -257,7 +260,7 @@ export const thingDetailQuery = async (token: string, name: string) => {
     path: { name },
     headers: { Authorization: `Bearer ${token}` },
   });
-  return response.data?.data ?? null;
+  return unwrapServerData(response);
 };
 ```
 
