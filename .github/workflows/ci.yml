@@ -94,6 +94,11 @@ jobs:
             **/node_modules
           key: ${{ runner.os }}-deps-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', '**/package.json') }}
       - run: pnpm build
+      # Every page under the Milo shell downloads the entry, root and layout
+      # chunks before its own code. Fail when a barrel import or an eager
+      # library pushes that past the budget (#964).
+      - name: Check client shell bundle size
+        run: pnpm check:shell
       # The image runs the server bundle from a dev-pruned node_modules.
       # Rebuild that tree in a separate directory (the deps cache above
       # must keep its dev packages) and check every bundle import resolves.

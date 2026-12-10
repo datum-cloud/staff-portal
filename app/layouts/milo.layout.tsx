@@ -1,6 +1,6 @@
 import type { Route } from './+types/milo.layout';
 import { AssistantPanel, AssistantProvider } from '@/features/assistant';
-import { MiloShell } from '@/features/milo';
+import { MiloShell } from '@/features/milo/components/shell/milo-shell';
 import { useEnv } from '@/hooks';
 import {
   getStaffUser,

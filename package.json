@@ -7,6 +7,7 @@
   "packageManager": "pnpm@12.23.0",
   "scripts": {
     "build": "react-router build && vite build --config vite.observability.config.ts",
+    "check:shell": "node scripts/check-client-shell.mjs",
     "dev": "node --env-file-if-exists=.env --import tsx ./observability/dev-start.js",
     "start": "node --env-file-if-exists=.env ./observability/start.js",
     "lint": "eslint \"{app,lib}/**/*.{ts,tsx}\" --fix",

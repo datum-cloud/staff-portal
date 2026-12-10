@@ -26,8 +26,7 @@ Sentry.init({
   integrations: [
     // Performance
     Sentry.reactRouterTracingIntegration(),
-    // Session replay
-    Sentry.replayIntegration(),
+    // Session replay is added after hydration by loadSessionReplay (#964).
     // User feedback - disabled to remove "Report a Bug" button
     // Sentry.feedbackIntegration({
     //   // Additional SDK configuration goes in here, for example:
@@ -45,7 +44,7 @@ Sentry.init({
   tracePropagationTargets: [/^\//, new RegExp(window.location.origin)],
 
   // Capture Replay for 10% of all sessions,
-  // plus 100% of sessions with an error
+  // plus 100% of sessions with an error. Read when replay is added below.
   replaysSessionSampleRate: 0.1,
   replaysOnErrorSampleRate: 1.0,
 
@@ -69,6 +68,24 @@ function readCspNonce(): string {
   return document.querySelector<HTMLScriptElement>('script[nonce]')?.nonce ?? '';
 }
 
+/**
+ * Adds session replay once the page has hydrated. Bundling the integration
+ * put about half the entry chunk in front of every page (#964), so it loads
+ * from the Sentry CDN instead. The CSP allows the script through
+ * 'strict-dynamic' and the nonce. A failed load costs replay only.
+ */
+async function loadSessionReplay(nonce: string) {
+  if (!Sentry.isEnabled()) return;
+  try {
+    const replayIntegration = await Sentry.lazyLoadIntegration('replayIntegration', nonce);
+    Sentry.addIntegration(replayIntegration());
+  } catch (error) {
+    logger.warn('Sentry session replay failed to load', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
 async function main() {
   const locale = detect(fromHtmlTag('lang')) || 'en';
   await loadCatalog(locale);
@@ -86,6 +103,8 @@ async function main() {
       </StrictMode>
     );
   });
+
+  void loadSessionReplay(cspNonce);
 }
 
 main().catch((error) => {
