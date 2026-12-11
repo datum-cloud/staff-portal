@@ -1,4 +1,4 @@
-import { datumGet, datumPost } from '@/modules/assistant/tools/api-helpers';
+import { unwrapServerData } from '@/resources/request/server/unwrap.server';
 import { respondWithApiError } from '@/server/error-response';
 import { EnvVariables } from '@/server/iface';
 import { logApiSuccess } from '@/server/logger';
@@ -6,6 +6,8 @@ import { authMiddleware, getToken } from '@/server/middleware';
 import { createSuccessResponse } from '@/server/response';
 import { DAY_MS } from '@/utils/helpers/time.helper';
 import { createRequestLogger } from '@/utils/logger';
+import { createActivityMiloapisComV1Alpha1AuditLogQuery } from '@openapi/activity.miloapis.com/v1alpha1';
+import { listNotificationMiloapisComV1Alpha1NamespacedEmail } from '@openapi/notification.miloapis.com/v1alpha1';
 import { Hono } from 'hono';
 import { createHash } from 'node:crypto';
 
@@ -17,6 +19,12 @@ const CACHE_TTL_MS = 5 * 60 * 1000;
 // a capped count is flagged `truncated` and rendered as "N+".
 const PAGE_SIZE = 1000;
 const MAX_PAGES = 20;
+
+// Each Milo call gives up after this long, so one slow page can't hold the
+// dashboard card for the server's full request timeout.
+const MILO_CALL_TIMEOUT_MS = 15_000;
+
+const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
 const RESOURCES = {
   users: 'users',
@@ -54,9 +62,10 @@ async function countCreates(resource: string, token: string): Promise<GrowthCoun
   let pages = 0;
 
   do {
-    const result = await datumPost(
-      '/apis/activity.miloapis.com/v1alpha1/auditlogqueries',
-      {
+    // Goes through the server axios instance, so a Milo failure reaches the
+    // browser the same way as every other server call (#947).
+    const response = await createActivityMiloapisComV1Alpha1AuditLogQuery({
+      body: {
         apiVersion: 'activity.miloapis.com/v1alpha1',
         kind: 'AuditLogQuery',
         metadata: { name: `growth-${resource}-${now}-${pages}` },
@@ -68,14 +77,18 @@ async function countCreates(resource: string, token: string): Promise<GrowthCoun
           ...(cursor ? { continue: cursor } : {}),
         },
       },
-      token
-    );
-    if (result?.error) throw new Error(result.error);
+      // The generated client sends `*/*`; Milo needs JSON, as the browser's
+      // activity calls also set.
+      headers: { ...bearer(token), 'Content-Type': 'application/json' },
+      timeout: MILO_CALL_TIMEOUT_MS,
+    });
+    const result = unwrapServerData(response);
 
     for (const event of result?.status?.results ?? []) {
       // generateName creates (orgs, projects) leave objectRef.name empty; the
       // created object's name is only on the response.
-      const name = event?.responseObject?.metadata?.name ?? event?.objectRef?.name;
+      const created = event?.responseObject as { metadata?: { name?: string } } | undefined;
+      const name = created?.metadata?.name ?? event?.objectRef?.name;
       if (!name) continue;
       last30d.add(name);
       const ts = Date.parse(event.requestReceivedTimestamp ?? event.stageTimestamp ?? '');
@@ -111,13 +124,13 @@ async function summarizeEmailDelivery(token: string): Promise<EmailDelivery> {
   let pages = 0;
 
   do {
-    const query = new URLSearchParams({ limit: String(EMAIL_PAGE_SIZE) });
-    if (cursor) query.set('continue', cursor);
-    const result = await datumGet(
-      `/apis/notification.miloapis.com/v1alpha1/namespaces/milo-system/emails?${query}`,
-      token
-    );
-    if (result?.error) throw new Error(result.error);
+    const response = await listNotificationMiloapisComV1Alpha1NamespacedEmail({
+      path: { namespace: 'milo-system' },
+      query: { limit: EMAIL_PAGE_SIZE, ...(cursor ? { continue: cursor } : {}) },
+      headers: bearer(token),
+      timeout: MILO_CALL_TIMEOUT_MS,
+    });
+    const result = unwrapServerData(response);
 
     for (const email of result?.items ?? []) {
       if (Date.parse(email?.metadata?.creationTimestamp ?? '') < since) continue;
