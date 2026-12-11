@@ -7,7 +7,7 @@ import { requestId } from 'hono/request-id';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/utils/config/env.server', () => ({
-  env: { API_URL: 'http://milo.test', isDebug: false },
+  env: { API_URL: 'http://milo.test', VERSION: 'test', isDebug: false },
 }));
 vi.mock('@/server/middleware', () => ({
   // Signed-in staff: the route reads the token through `getToken`.
@@ -41,10 +41,13 @@ describe('internal proxy: a watch whose fetch rejects', () => {
   });
 
   it('answers 500 with the generic message and the request ID', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError(INTERNAL)));
+    const rejectingFetch = vi.fn().mockRejectedValue(new TypeError(INTERNAL));
+    vi.stubGlobal('fetch', rejectingFetch);
 
     const res = await watch();
 
+    // The failure must come from opening the watch, not from building the request.
+    expect(rejectingFetch).toHaveBeenCalledOnce();
     expect(res.status).toBe(500);
     const body = await res.json();
     expect(body).toMatchObject({ requestId: 'req-watch', error: SERVER_ERROR_MESSAGE });

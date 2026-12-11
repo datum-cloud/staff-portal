@@ -1,5 +1,5 @@
+import { unwrapServerData } from './unwrap.server';
 import { readResourcemanagerMiloapisComV1Alpha1Organization } from '@openapi/resourcemanager.miloapis.com/v1alpha1';
-import { UnwrapProxyResponse } from '@openapi/shared/core/types.gen';
 
 export const orgDetailQuery = async (token: string, orgName: string) => {
   const response = await readResourcemanagerMiloapisComV1Alpha1Organization({
@@ -10,5 +10,5 @@ export const orgDetailQuery = async (token: string, orgName: string) => {
       Authorization: `Bearer ${token}`,
     },
   });
-  return response.data as unknown as UnwrapProxyResponse<typeof response.data>;
+  return unwrapServerData(response);
 };

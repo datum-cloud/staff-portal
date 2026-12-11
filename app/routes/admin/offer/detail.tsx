@@ -217,7 +217,7 @@ export default function Page() {
           </Text>
           <div className="mt-4">
             <Link to={offerRoutes.list()} className="text-sm underline">
-              <Trans>Back to Offers</Trans>
+              <Trans>Back to Billing offers</Trans>
             </Link>
           </div>
         </SectionCard>
