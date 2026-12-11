@@ -12,8 +12,12 @@ import { getProjectPageExtensions } from './match-extension';
 import { PluginPageOutlet } from './plugin-page-outlet';
 import type { PublicPlugin } from '@/modules/plugins/types';
 import { useMemo } from 'react';
+import { useParams } from 'react-router';
 
 export function ProjectPluginOutlet({ plugin }: { plugin: PublicPlugin }) {
+  const { projectName } = useParams();
   const pages = useMemo(() => getProjectPageExtensions(plugin.manifest), [plugin.manifest]);
-  return <PluginPageOutlet plugin={plugin} pages={pages} />;
+  return (
+    <PluginPageOutlet plugin={plugin} pages={pages} scope="project" projectName={projectName} />
+  );
 }

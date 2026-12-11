@@ -11,6 +11,7 @@
  * Trust-sensitive routes (the list endpoint) gate themselves.
  *
  * - `GET /api/plugins`         → sanitized plugin list (session-gated)
+ * - `GET /api/plugins/session` → who the session belongs to (session-gated)
  * - `ALL /api/plugins/:slug/*` → asset proxy
  *
  * Plugin API calls are NOT mediated here — every call a plugin issues goes
@@ -22,7 +23,7 @@ import type { PublicPlugin } from '../types';
 import { getPlugin, getPlugins } from './index';
 import { withCaBundle } from './plugin-fetch';
 import { EnvVariables } from '@/server/iface';
-import { authMiddleware } from '@/server/middleware';
+import { authMiddleware, getUserId } from '@/server/middleware';
 import { Hono } from 'hono';
 
 /** Strips a known prefix from a pathname; returns the remaining sub-path. */
@@ -77,6 +78,16 @@ pluginsRoutes.get('/', authMiddleware(), (c) => {
     .map(toPublicPlugin)
     .filter((p): p is PublicPlugin => p !== null);
   return c.json(plugins);
+});
+
+// ── Session check ─────────────────────────────────────────────────────────
+// The plugin SDK's session monitor asks this when a tab comes back, to learn
+// whether another user signed in meanwhile (app/modules/plugins/client/sdk/
+// plugin-session.ts). authMiddleware answers 401 with no session and 403 for
+// a non-staff user. Registered before the asset proxy so `session` is never
+// read as a plugin slug.
+pluginsRoutes.get('/session', authMiddleware(), (c) => {
+  return c.json({ userId: getUserId(c) }, 200, { 'Cache-Control': 'no-store' });
 });
 
 // ── Asset proxy (no auth; only known slugs) ────────────────────────────────
