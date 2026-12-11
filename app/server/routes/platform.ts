@@ -1,3 +1,4 @@
+import { unwrapServerData } from '@/resources/request/server/unwrap.server';
 import { respondWithApiError } from '@/server/error-response';
 import { EnvVariables } from '@/server/iface';
 import { logApiSuccess } from '@/server/logger';
@@ -7,7 +8,6 @@ import { DAY_MS } from '@/utils/helpers/time.helper';
 import { createRequestLogger } from '@/utils/logger';
 import { createActivityMiloapisComV1Alpha1AuditLogQuery } from '@openapi/activity.miloapis.com/v1alpha1';
 import { listNotificationMiloapisComV1Alpha1NamespacedEmail } from '@openapi/notification.miloapis.com/v1alpha1';
-import type { UnwrapProxyResponse } from '@openapi/shared/core/types.gen';
 import { Hono } from 'hono';
 import { createHash } from 'node:crypto';
 
@@ -82,7 +82,7 @@ async function countCreates(resource: string, token: string): Promise<GrowthCoun
       headers: { ...bearer(token), 'Content-Type': 'application/json' },
       timeout: MILO_CALL_TIMEOUT_MS,
     });
-    const result = response.data as unknown as UnwrapProxyResponse<typeof response.data>;
+    const result = unwrapServerData(response);
 
     for (const event of result?.status?.results ?? []) {
       // generateName creates (orgs, projects) leave objectRef.name empty; the
@@ -130,7 +130,7 @@ async function summarizeEmailDelivery(token: string): Promise<EmailDelivery> {
       headers: bearer(token),
       timeout: MILO_CALL_TIMEOUT_MS,
     });
-    const result = response.data as unknown as UnwrapProxyResponse<typeof response.data>;
+    const result = unwrapServerData(response);
 
     for (const email of result?.items ?? []) {
       if (Date.parse(email?.metadata?.creationTimestamp ?? '') < since) continue;

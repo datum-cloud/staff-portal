@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const session = vi.hoisted(() => ({ token: 'token' }));
 
 vi.mock('@/utils/config/env.server', () => ({
-  env: { API_URL: 'http://milo.test', isDev: false, isDebug: false },
+  env: { API_URL: 'http://milo.test', VERSION: 'test', isDev: false, isDebug: false },
 }));
 vi.mock('@/server/middleware', () => ({
   authMiddleware: () => async (_c: unknown, next: () => Promise<void>) => next(),
