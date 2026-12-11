@@ -2,11 +2,12 @@ import { apiRequest } from '@/modules/axios/axios.server';
 import { respondWithApiError } from '@/server/error-response';
 import { EnvVariables } from '@/server/iface';
 import { buildProxyRequest, isClientAbort } from '@/server/lib/proxy';
-import { proxyWatch } from '@/server/lib/watch';
+import { isWatchRequest, proxyWatch, toBrowserWatchResponse } from '@/server/lib/watch';
 import { logApiError, logApiSuccess } from '@/server/logger';
 import { authMiddleware } from '@/server/middleware';
 import { createSuccessResponseWithHeaders, extractRequestContext } from '@/server/response';
 import { env } from '@/utils/config/env.server';
+import { AppError, HttpError, SERVER_ERROR_MESSAGE } from '@/utils/errors';
 import { captureApiError, createRequestLogger } from '@/utils/logger';
 import { Hono } from 'hono';
 
@@ -55,8 +56,8 @@ internalRoutes.all('/*', authMiddleware(), async (c) => {
 
       // A watch that opened non-2xx is a failed request, not a live stream, and
       // `fetch` never throws on HTTP status — so log + report it here (parity
-      // with the buffered path's catch). The response still carries the real
-      // upstream status + body, so the client sees the true error.
+      // with the buffered path's catch). The client gets the real status; a 4xx
+      // keeps its upstream body, a 5xx gets the generic message.
       if (!watchResponse.ok) {
         await logApiError(reqLogger, watchResponse.clone(), { ...logContext, duration });
         const watchError = new Error(`Watch request failed: ${req.method} ${req.path}`);
@@ -71,7 +72,9 @@ internalRoutes.all('/*', authMiddleware(), async (c) => {
         logApiSuccess(reqLogger, { ...logContext, duration });
       }
 
-      return watchResponse;
+      // Logged and reported above with the upstream body; a 5xx body itself
+      // doesn't go to the browser.
+      return toBrowserWatchResponse(watchResponse, reqId);
     }
 
     const response = await apiRequest({
@@ -95,6 +98,18 @@ internalRoutes.all('/*', authMiddleware(), async (c) => {
     }
 
     const path = c.req.path.replace(/^\/api\/internal/, '').replace(/^\//, '');
-    return respondWithApiError(c, error, { startTime, path, logPath: path });
+    // A watch whose fetch rejected (Milo unreachable, connection reset) never
+    // got an answer to pass through `toBrowserWatchResponse`. The exception is
+    // logged and reported as it is; the browser gets the generic message.
+    const isWatchTransportFailure =
+      isWatchRequest(c.req.query('watch')) && !(error instanceof AppError);
+    return respondWithApiError(c, error, {
+      startTime,
+      path,
+      logPath: path,
+      ...(isWatchTransportFailure && {
+        responseError: new HttpError(SERVER_ERROR_MESSAGE, 500, reqId),
+      }),
+    });
   }
 });

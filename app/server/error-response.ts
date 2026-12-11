@@ -12,6 +12,11 @@ interface ApiErrorOptions {
   readonly path: string;
   /** The path logged and sent to Sentry. Defaults to the request path. */
   readonly logPath?: string;
+  /**
+   * The error the JSON body is built from, when the browser must not see the
+   * logged one. Defaults to the error itself; logging and Sentry always get it.
+   */
+  readonly responseError?: unknown;
 }
 
 interface SafeErrorFields {
@@ -57,7 +62,7 @@ export function safeErrorFields(error: unknown): SafeErrorFields {
 export async function respondWithApiError(
   c: Context,
   error: unknown,
-  { startTime, path, logPath = c.req.path }: ApiErrorOptions
+  { startTime, path, logPath = c.req.path, responseError = error }: ApiErrorOptions
 ): Promise<Response> {
   const reqLogger = createRequestLogger(c);
   const reqId: string = c.get('requestId');
@@ -79,6 +84,6 @@ export async function respondWithApiError(
     reqLogger.debug('Full error details', { error: safeErrorFields(error) });
   }
 
-  const { response, status } = await createErrorResponse(reqId, error, path);
+  const { response, status } = await createErrorResponse(reqId, responseError, path);
   return c.json(response, status as ContentfulStatusCode);
 }

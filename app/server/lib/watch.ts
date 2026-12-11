@@ -1,3 +1,5 @@
+import { HttpError, SERVER_ERROR_MESSAGE } from '@/utils/errors';
+
 const DISABLED_VALUES = new Set(['', 'false', '0']);
 
 export function isWatchRequest(watch: string | undefined): boolean {
@@ -29,8 +31,8 @@ export async function proxyWatch(
   // A failed watch is a one-shot error (a single K8s Status, then the upstream
   // closes), not a stream — fetch never rejects on HTTP status. Read it into a
   // finite body carrying the real status so the caller can log/report it (via
-  // `logApiError`, which clones + parses a Response) and the client still sees
-  // the true error, matching the buffered path.
+  // `logApiError`, which clones + parses a Response). The caller then passes it
+  // through `toBrowserWatchResponse`, so a 5xx body isn't sent to the browser.
   if (!upstream.ok) {
     const errorBody = await upstream.text().catch(() => '');
     return new Response(errorBody, {
@@ -49,4 +51,15 @@ export async function proxyWatch(
       Expires: '0',
     },
   });
+}
+
+/**
+ * The failed watch response the browser may see. A 5xx body is internal detail
+ * (the caller has already logged and reported it), so it is replaced with the
+ * generic message under the same status and request ID. Anything else passes
+ * through unchanged.
+ */
+export function toBrowserWatchResponse(response: Response, requestId: string): Response {
+  if (response.status < 500) return response;
+  return new HttpError(SERVER_ERROR_MESSAGE, response.status, requestId).toResponse();
 }
