@@ -5979,10 +5979,6 @@ msgstr "Not billed."
 msgid "Not default"
 msgstr "Not default"
 
-#: app/features/milo/components/page/list-growth-chart.tsx:132
-msgid "Not enough data yet to show a trend."
-msgstr "Not enough data yet to show a trend."
-
 #: app/features/billing/components/billing-account-dashboard/account-price-list.tsx:101
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:490
 #: app/features/billing/components/contract-editor/price-list-table.tsx:121

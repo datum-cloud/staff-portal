@@ -1,5 +1,5 @@
 import { MiloIconButton } from './milo-icon-button';
-import { useThemePreference } from '@/features/preferences';
+import { useThemePreference } from '@/features/preferences/hooks/use-theme-preference';
 import { ClientOnly } from '@datum-cloud/datum-ui/theme';
 import { useLingui } from '@lingui/react/macro';
 import { Moon, Sun } from 'lucide-react';

@@ -6,6 +6,23 @@ import eslintPluginReact from 'eslint-plugin-react';
 import eslintPluginReactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
+// GraphQL layering guard (#690), shared by every block that sets
+// `no-restricted-imports` on app code (flat config replaces the rule per file).
+const GRAPHQL_LAYERING_PATHS = [
+  {
+    name: '@/modules/graphql/generated',
+    importNames: ['generateQueryOp', 'generateMutationOp'],
+    message:
+      'Build GraphQL operations with runGqlQuery in resources/gql/*.gql.ts, not the raw genql builder. See #690 / docs/engineering/04-data-and-requests.md.',
+  },
+  {
+    name: '@/modules/graphql/client',
+    importNames: ['runGqlQuery'],
+    message:
+      'Define GraphQL operations in resources/gql/*.gql.ts; the api layer calls those ops, not runGqlQuery directly. See #690 / docs/engineering/04-data-and-requests.md.',
+  },
+];
+
 export default [
   {
     files: ['**/*.ts', '**/*.tsx'],
@@ -95,20 +112,7 @@ export default [
       'no-restricted-imports': [
         'error',
         {
-          paths: [
-            {
-              name: '@/modules/graphql/generated',
-              importNames: ['generateQueryOp', 'generateMutationOp'],
-              message:
-                'Build GraphQL operations with runGqlQuery in resources/gql/*.gql.ts, not the raw genql builder. See #690 / docs/engineering/04-data-and-requests.md.',
-            },
-            {
-              name: '@/modules/graphql/client',
-              importNames: ['runGqlQuery'],
-              message:
-                'Define GraphQL operations in resources/gql/*.gql.ts; the api layer calls those ops, not runGqlQuery directly. See #690 / docs/engineering/04-data-and-requests.md.',
-            },
-          ],
+          paths: GRAPHQL_LAYERING_PATHS,
         },
       ],
     },
@@ -126,6 +130,36 @@ export default [
               importNames: ['generateQueryOp', 'generateMutationOp'],
               message:
                 'Build GraphQL operations with runGqlQuery, not the raw genql builder. See #690 / docs/engineering/04-data-and-requests.md.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Shell bundle guard (#964). Layouts and the shell chrome load on every
+    // page, so a barrel import here pulls page templates, the timezone picker
+    // and @vvo/tzdb into the shared bundle. Import the module directly.
+    // `pnpm check:shell` budgets the result after a build.
+    files: [
+      'app/layouts/**/*.{ts,tsx}',
+      'app/features/milo/components/{shell,navbar,sub-nav,context-bar}/**/*.{ts,tsx}',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            ...GRAPHQL_LAYERING_PATHS,
+            {
+              name: '@/features/milo',
+              message:
+                'The Milo barrel pulls page templates into every page. Import the module, e.g. @/features/milo/components/shell/milo-shell. See #964.',
+            },
+            {
+              name: '@/features/preferences',
+              message:
+                'The preferences barrel pulls the timezone picker and @vvo/tzdb into every page. Import the module, e.g. @/features/preferences/hooks/use-theme-preference. See #964.',
             },
           ],
         },
