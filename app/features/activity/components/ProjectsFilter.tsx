@@ -81,6 +81,8 @@ export interface ProjectsFilterProps {
   loading?: boolean;
   /** Maximum simultaneous selections (default 10) */
   maxSelection?: number;
+  /** Classes for the trigger button, e.g. to match a toolbar's control height. */
+  triggerClassName?: string;
 }
 
 /**
@@ -94,6 +96,7 @@ export function ProjectsFilter({
   onChange,
   loading = false,
   maxSelection = 10,
+  triggerClassName,
 }: ProjectsFilterProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -147,7 +150,8 @@ export function ProjectsFilter({
       size="small"
       className={cn(
         'h-7 gap-2 px-2 text-xs font-medium',
-        isDisabled && 'cursor-not-allowed opacity-50'
+        isDisabled && 'cursor-not-allowed opacity-50',
+        triggerClassName
       )}
       disabled={isDisabled}
       onClick={() => !isDisabled && setOpen((prev) => !prev)}

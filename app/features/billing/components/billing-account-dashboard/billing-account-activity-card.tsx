@@ -1,13 +1,14 @@
 import { buildOrganizationNamespace } from '../../utils';
 import { CardLink } from './card-parts';
-import {
-  createActivityClientConfig,
-  getOrganizationControlPlanePath,
-} from '@/features/activity/lib/activity-client';
-import { staffResourceLinkResolver } from '@/features/activity/lib/activity-link-resolvers';
+import { StaffActivityPanel } from '@/features/activity/datum-ui';
 import { SectionCard } from '@/features/milo';
 import { billingAccountRoutes, orgRoutes } from '@/utils/config/routes.config';
-import { ActivityApiClient, ActivityFeed } from '@datum-cloud/activity-ui';
+import type {
+  ActivityFilters,
+  ActivityResourceFilter,
+  ActivityScope,
+  ActivityTimeRange,
+} from '@datum-cloud/datum-ui/activity';
 import { Trans } from '@lingui/react/macro';
 import { useMemo } from 'react';
 
@@ -15,15 +16,15 @@ import { useMemo } from 'react';
  * Billing activity often goes weeks without a change, so look as far back
  * as the activity API allows (720h).
  */
-const TIME_RANGE = { start: 'now-30d' };
+const TIME_RANGE: ActivityTimeRange = { start: 'now-30d' };
+
+/** People's changes and the billing providers' events alike. */
+const ALL_SOURCES: ActivityFilters = { changeSource: 'all' };
 
 /** Changes shown in the card; the activity log has the rest. */
 const ACTIVITY_PAGE_SIZE = 5;
 /** Changes per page on the account's Activity page. */
 const FULL_PAGE_SIZE = 25;
-
-/** Every row is in this org, so its tenant badge adds nothing. */
-const hideTenant = () => null;
 
 /**
  * Recent billing activity for every billing account in the org (the
@@ -34,7 +35,7 @@ const hideTenant = () => null;
  * `system` changes, so both sources are shown. That lets in no controller
  * noise: billing's activity policies skip writes by service accounts and
  * only turn billing's own timeline events into activity. Filters are fixed
- * and hidden.
+ * and hidden, and a row's details open in the card.
  */
 export function BillingAccountActivityCard({
   orgName,
@@ -47,18 +48,10 @@ export function BillingAccountActivityCard({
   /** A longer page of changes, for the account's Activity page. */
   full?: boolean;
 }) {
-  // Billing resources live on the org's control plane.
-  const client = useMemo(
-    () =>
-      new ActivityApiClient(createActivityClientConfig(getOrganizationControlPlanePath(orgName))),
-    [orgName]
-  );
-  const filters = useMemo(
-    () => ({
-      changeSource: 'all' as const,
-      apiGroups: ['billing.miloapis.com'],
-      resourceNamespaces: [buildOrganizationNamespace(orgName)],
-    }),
+  // Billing resources live on the org's control plane, in the org's namespace.
+  const scope = useMemo<ActivityScope>(() => ({ type: 'org', orgId: orgName }), [orgName]);
+  const resource = useMemo<ActivityResourceFilter>(
+    () => ({ apiGroup: 'billing.miloapis.com', namespace: buildOrganizationNamespace(orgName) }),
     [orgName]
   );
 
@@ -80,20 +73,16 @@ export function BillingAccountActivityCard({
         )
       }
       contentClassName="pb-2 [&_[data-slot=card]]:border-0 [&_[data-slot=card]]:bg-transparent [&_[data-slot=card]]:p-0">
-      <ActivityFeed
+      {/* Org activity can't be watched yet, so there's no live stream. */}
+      <StaffActivityPanel
         key={orgName}
-        client={client}
-        initialFilters={filters}
-        initialTimeRange={TIME_RANGE}
-        showFilters={false}
-        hiddenFilters={['changeSource', 'apiGroups', 'resourceNamespaces']}
-        variant="timeline"
-        compact
-        pageSize={full ? FULL_PAGE_SIZE : ACTIVITY_PAGE_SIZE}
-        infiniteScroll={false}
-        resourceLinkResolver={staffResourceLinkResolver}
-        tenantRenderer={hideTenant}
-        className="shadow-none"
+        scope={scope}
+        resource={resource}
+        lockedFilters={ALL_SOURCES}
+        timeRange={TIME_RANGE}
+        limit={full ? FULL_PAGE_SIZE : ACTIVITY_PAGE_SIZE}
+        live={false}
+        aria-label="Billing activity"
       />
     </SectionCard>
   );

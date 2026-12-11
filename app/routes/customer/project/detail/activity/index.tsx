@@ -1,12 +1,8 @@
 import { getProjectDetailMetadata, useProjectDetailData } from '../../shared';
 import type { Route } from './+types/index';
-import {
-  createActivityClientConfig,
-  getProjectControlPlanePath,
-} from '@/features/activity/lib/activity-client';
-import { staffResourceLinkResolver } from '@/features/activity/lib/activity-link-resolvers';
+import { StaffActivityExplorer } from '@/features/activity/datum-ui';
 import { metaObject } from '@/utils/helpers';
-import { ActivityFeed, ActivityApiClient } from '@datum-cloud/activity-ui';
+import type { ActivityScope } from '@datum-cloud/datum-ui/activity';
 import { Trans } from '@lingui/react/macro';
 import { useMemo } from 'react';
 
@@ -22,22 +18,14 @@ export const meta: Route.MetaFunction = ({ matches }) => {
 export default function Page() {
   const { project } = useProjectDetailData();
   const projectName = project?.metadata?.name ?? '';
-
-  const client = useMemo(
-    () =>
-      new ActivityApiClient(createActivityClientConfig(getProjectControlPlanePath(projectName))),
+  const scope = useMemo<ActivityScope>(
+    () => ({ type: 'project', projectId: projectName }),
     [projectName]
   );
 
   return (
     <div className="p-4">
-      <ActivityFeed
-        client={client}
-        tenantRenderer={() => null}
-        resourceLinkResolver={staffResourceLinkResolver}
-        pageSize={50}
-        className="shadow-none"
-      />
+      {projectName && <StaffActivityExplorer key={projectName} scope={scope} />}
     </div>
   );
 }
