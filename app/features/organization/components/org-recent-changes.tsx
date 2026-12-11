@@ -1,68 +1,62 @@
-import { useOrgRecentChanges } from '../hooks/use-org-recent-changes';
-import type { ChangeRow } from '../lib/recent-changes';
 import { OverviewCardLink, OverviewCardTitle, OverviewEmptyState } from './overview-card';
-import { DateTime } from '@/components/date';
+import {
+  StaffActivityPanel,
+  createMergedActivityClient,
+  staffActivityClient,
+} from '@/features/activity/datum-ui';
 import { SectionCard } from '@/features/milo';
-import { ENTITY_ICONS, STATUS_ICONS } from '@/utils/config/icons.config';
+import { useOrgAllProjectsQuery } from '@/resources/request/client';
+import { ENTITY_ICONS } from '@/utils/config/icons.config';
 import { orgRoutes } from '@/utils/config/routes.config';
+import type {
+  ActivityFilters,
+  ActivityScope,
+  ActivityTimeRange,
+} from '@datum-cloud/datum-ui/activity';
 import { Skeleton } from '@datum-cloud/datum-ui/skeleton';
 import { Text } from '@datum-cloud/datum-ui/typography';
 import { Plural, Trans } from '@lingui/react/macro';
-import type { ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 
-function verbLabel(verb: string): ReactNode {
-  switch (verb) {
-    case 'create':
-      return <Trans>created</Trans>;
-    case 'update':
-      return <Trans>updated</Trans>;
-    case 'patch':
-      return <Trans>patched</Trans>;
-    case 'delete':
-    case 'deletecollection':
-      return <Trans>deleted</Trans>;
-    default:
-      return verb;
-  }
-}
-
-function ChangeItem({ change }: { change: ChangeRow }) {
-  return (
-    <li className="flex items-start gap-3 py-2">
-      <span className="flex min-w-0 flex-1 flex-col">
-        <Text as="span" size="sm" weight="medium" className="truncate">
-          {change.actor} {verbLabel(change.verb)}
-        </Text>
-        <Text
-          as="span"
-          size="xs"
-          textColor="muted"
-          className="truncate font-mono"
-          title={change.project}>
-          {[change.resource, change.name].filter(Boolean).join(' ')}
-        </Text>
-      </span>
-      {change.time && (
-        <Text as="span" size="xs" textColor="muted" className="shrink-0">
-          <DateTime date={change.time} variant="relative" />
-        </Text>
-      )}
-    </li>
-  );
-}
+/** Changes people made; automation stays on the Activity page. */
+const PEOPLE: ActivityFilters = { changeSource: 'human' };
+const LAST_24_HOURS: ActivityTimeRange = { start: 'now-24h' };
+/** How many changes the card shows. */
+const SHOWN = 5;
 
 /**
- * The organization overview's "What changed" (#770): the newest changes in
- * the last 24 hours across the organization's audit log and its projects'.
- * Only says "no changes" when every audit log was read.
+ * The organization overview's "What changed" (#770): the newest changes
+ * people made in the last 24 hours, across the organization and every one of
+ * its projects, as an activity feed. A row's details open in the card.
+ * Projects whose activity can't be read are left out, and the card says how
+ * many.
  */
 export function OrgRecentChanges({ orgName, className }: { orgName: string; className?: string }) {
-  const { changes, isLoading, projectCount, loadingProjects, unreadProjects, orgUnread, isError } =
-    useOrgRecentChanges(orgName);
+  const projectsQuery = useOrgAllProjectsQuery(orgName);
+  const projectNames = useMemo(
+    () => (projectsQuery.data?.items ?? []).map((project) => project.name).filter(Boolean),
+    [projectsQuery.data]
+  );
+  const [unread, setUnread] = useState(0);
 
-  const loading = isLoading || loadingProjects > 0;
-  const unread = unreadProjects.length;
-  const nothingRead = isError || (orgUnread && unread === projectCount);
+  const scope = useMemo<ActivityScope>(() => ({ type: 'org', orgId: orgName }), [orgName]);
+  const sourcesKey = projectNames.join(',');
+  const client = useMemo(
+    () =>
+      projectNames.length === 0
+        ? staffActivityClient
+        : createMergedActivityClient(
+            staffActivityClient,
+            [
+              scope,
+              ...projectNames.map((projectId): ActivityScope => ({ type: 'project', projectId })),
+            ],
+            { skipUnreadable: true, onUnreadable: (scopes) => setUnread(scopes.length) }
+          ),
+    // `sourcesKey` stands for `projectNames`' contents.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [scope, sourcesKey]
+  );
 
   return (
     <section className={className}>
@@ -71,63 +65,43 @@ export function OrgRecentChanges({ orgName, className }: { orgName: string; clas
           <OverviewCardTitle title={<Trans>What changed</Trans>} hint={<Trans>Last 24h</Trans>} />
         }
         action={
-          <OverviewCardLink to={orgRoutes.activity.auditLogs(orgName)}>
-            <Trans>Audit logs</Trans>
+          <OverviewCardLink to={orgRoutes.activity.root(orgName)}>
+            <Trans>Activity</Trans>
           </OverviewCardLink>
         }>
         <div className="flex flex-col gap-1">
-          {changes.length > 0 && (
-            <ul className="flex flex-col">
-              {changes.map((change) => (
-                <ChangeItem key={change.id} change={change} />
+          {projectsQuery.isLoading ? (
+            <div className="flex flex-col gap-3 py-1" aria-busy="true">
+              {Array.from({ length: 3 }).map((_, index) => (
+                <Skeleton key={index} className="h-9 w-full rounded-md" />
               ))}
-            </ul>
+            </div>
+          ) : (
+            // A new set of projects is a new feed.
+            <StaffActivityPanel
+              key={`${orgName}|${sourcesKey}`}
+              scope={scope}
+              client={client}
+              lockedFilters={PEOPLE}
+              timeRange={LAST_24_HOURS}
+              limit={SHOWN}
+              live={false}
+              aria-label="What changed in the last 24 hours"
+              emptyState={
+                <OverviewEmptyState icon={ENTITY_ICONS.activity} title={<Trans>No changes</Trans>}>
+                  <Trans>Nobody changed anything in the last 24 hours.</Trans>
+                </OverviewEmptyState>
+              }
+            />
           )}
 
-          {loading ? (
-            changes.length === 0 ? (
-              <div className="flex flex-col gap-3 py-1" aria-busy="true">
-                {Array.from({ length: 3 }).map((_, index) => (
-                  <Skeleton key={index} className="h-9 w-full rounded-md" />
-                ))}
-              </div>
-            ) : (
-              // Newer changes from projects still loading may yet come in above.
-              <Text size="xs" textColor="muted" aria-busy="true">
-                <Trans>Still checking…</Trans>
-              </Text>
-            )
-          ) : changes.length === 0 ? (
-            nothingRead ? (
-              <OverviewEmptyState
-                icon={STATUS_ICONS.error}
-                title={<Trans>Couldn&apos;t load recent changes</Trans>}
-              />
-            ) : orgUnread || unread > 0 ? (
-              <OverviewEmptyState
-                icon={STATUS_ICONS.warning}
-                title={<Trans>No changes found</Trans>}>
-                <Trans>Nothing in the last 24 hours in what could be read.</Trans>
-              </OverviewEmptyState>
-            ) : (
-              <OverviewEmptyState icon={ENTITY_ICONS.activity} title={<Trans>No changes</Trans>}>
-                <Trans>Nothing was changed in the last 24 hours.</Trans>
-              </OverviewEmptyState>
-            )
-          ) : null}
-
-          {!loading && !nothingRead && (unread > 0 || orgUnread) && (
+          {unread > 0 && (
             <Text size="xs" textColor="muted">
-              {orgUnread && (
-                <Trans>The organization&apos;s own audit log couldn&apos;t be read.</Trans>
-              )}{' '}
-              {unread > 0 && (
-                <Plural
-                  value={unread}
-                  one="# project's audit log couldn't be read."
-                  other="# projects' audit logs couldn't be read."
-                />
-              )}
+              <Plural
+                value={unread}
+                one="# project's activity couldn't be read."
+                other="# projects' activity couldn't be read."
+              />
             </Text>
           )}
         </div>

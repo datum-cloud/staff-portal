@@ -1,16 +1,14 @@
 import { HomeColumn } from './home-column';
-import { createActivityClientConfig } from '@/features/activity/lib/activity-client';
-import {
-  staffResourceLinkResolver,
-  staffTenantLinkResolver,
-} from '@/features/activity/lib/activity-link-resolvers';
+import { StaffActivityPanel } from '@/features/activity/datum-ui';
 import { activityRoutes } from '@/utils/config/routes.config';
-import { ActivityApiClient, ActivityFeed } from '@datum-cloud/activity-ui';
+import type { ActivityFilters, ActivityScope } from '@datum-cloud/datum-ui/activity';
 import { cn } from '@datum-cloud/datum-ui/utils';
 import { Trans } from '@lingui/react/macro';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 type Source = 'human' | 'all';
+
+const PLATFORM: ActivityScope = { type: 'platform' };
 
 const SOURCES: { value: Source; label: React.ReactNode }[] = [
   { value: 'human', label: <Trans>Changes</Trans> },
@@ -23,7 +21,17 @@ const SOURCES: { value: Source; label: React.ReactNode }[] = [
  */
 export function ActivitySection() {
   const [source, setSource] = useState<Source>('human');
-  const client = useMemo(() => new ActivityApiClient(createActivityClientConfig()), []);
+  const lockedFilters = useMemo<ActivityFilters>(() => ({ changeSource: source }), [source]);
+  // A row opens on the Activity feed with its details expanded, under the
+  // same source filter.
+  const openHref = useCallback(
+    (name: string) => {
+      const params = new URLSearchParams({ activity: name });
+      if (source === 'human') params.set('source', 'human');
+      return `${activityRoutes.feed()}?${params.toString()}`;
+    },
+    [source]
+  );
 
   return (
     <HomeColumn
@@ -49,19 +57,11 @@ export function ActivitySection() {
           ))}
         </div>
       }>
-      {/* Remount on source change so the feed refetches with the new filter. */}
-      <ActivityFeed
-        key={source}
-        client={client}
-        initialFilters={{ changeSource: source }}
-        initialTimeRange={{ start: 'now-7d' }}
-        showFilters={false}
-        compact
-        pageSize={10}
-        infiniteScroll={false}
-        resourceLinkResolver={staffResourceLinkResolver}
-        tenantLinkResolver={staffTenantLinkResolver}
-        className="shadow-none"
+      <StaffActivityPanel
+        scope={PLATFORM}
+        lockedFilters={lockedFilters}
+        openHref={openHref}
+        aria-label="Recent platform activity"
       />
     </HomeColumn>
   );

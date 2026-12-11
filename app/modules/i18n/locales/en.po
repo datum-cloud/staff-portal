@@ -734,9 +734,9 @@ msgstr "{unpaid} · nothing past due"
 msgid "{unread, plural, one {# couldn't be read} other {# couldn't be read}}"
 msgstr "{unread, plural, one {# couldn't be read} other {# couldn't be read}}"
 
-#: app/features/organization/components/org-recent-changes.tsx:125
-msgid "{unread, plural, one {# project's audit log couldn't be read.} other {# projects' audit logs couldn't be read.}}"
-msgstr "{unread, plural, one {# project's audit log couldn't be read.} other {# projects' audit logs couldn't be read.}}"
+#: app/features/organization/components/org-recent-changes.tsx:100
+msgid "{unread, plural, one {# project's activity couldn't be read.} other {# projects' activity couldn't be read.}}"
+msgstr "{unread, plural, one {# project's activity couldn't be read.} other {# projects' activity couldn't be read.}}"
 
 #: app/features/organization/components/org-warning-events.tsx:184
 msgid "{unread, plural, one {# project's events couldn't be read, so this list may be incomplete.} other {# projects' events couldn't be read, so this list may be incomplete.}}"
@@ -1040,13 +1040,14 @@ msgid "active since <0/>"
 msgstr "active since <0/>"
 
 #: app/components/app-search/use-app-search.ts:55
-#: app/features/dashboard/components/home/activity-section.tsx:30
+#: app/features/dashboard/components/home/activity-section.tsx:38
+#: app/features/organization/components/org-recent-changes.tsx:69
 #: app/routes/customer/billing-account/detail/activity.tsx:12
 #: app/routes/customer/billing-account/detail/activity.tsx:17
 #: app/routes/customer/billing-account/detail/activity.tsx:26
 #: app/routes/customer/organization/detail/activity/layout.tsx:5
 #: app/routes/customer/project/detail/activity/layout.tsx:5
-#: app/routes/marketing/contact/detail/activity.tsx:25
+#: app/routes/marketing/contact/detail/activity.tsx:12
 #: app/routes/operation/activity/layout.tsx:12
 #: app/routes/operation/activity/layout.tsx:69
 msgid "Activity"
@@ -1227,12 +1228,12 @@ msgstr "Algorithm"
 #: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:849
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:577
 #: app/features/contact/components/timeline/timeline-filters.tsx:13
-#: app/features/dashboard/components/home/activity-section.tsx:17
+#: app/features/dashboard/components/home/activity-section.tsx:15
 #: app/features/organization/components/org-needs-attention.tsx:79
 msgid "All"
 msgstr "All"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-activity-card.tsx:78
+#: app/features/billing/components/billing-account-dashboard/billing-account-activity-card.tsx:71
 msgid "All activity"
 msgstr "All activity"
 
@@ -1617,18 +1618,14 @@ msgstr "Associated with User: "
 msgid "at offer start"
 msgstr "at offer start"
 
-#: app/features/organization/components/org-recent-changes.tsx:75
-msgid "Audit logs"
-msgstr "Audit logs"
-
+#: app/routes/customer/organization/detail/activity/audit-logs.tsx:11
 #: app/routes/customer/organization/detail/activity/audit-logs.tsx:14
-#: app/routes/customer/organization/detail/activity/audit-logs.tsx:17
+#: app/routes/customer/project/detail/activity/audit-logs.tsx:11
 #: app/routes/customer/project/detail/activity/audit-logs.tsx:14
-#: app/routes/customer/project/detail/activity/audit-logs.tsx:17
+#: app/routes/customer/user/detail/audit-logs.tsx:11
 #: app/routes/customer/user/detail/audit-logs.tsx:14
-#: app/routes/customer/user/detail/audit-logs.tsx:17
-#: app/routes/operation/activity/audit-logs.tsx:11
-#: app/routes/operation/activity/audit-logs.tsx:14
+#: app/routes/operation/activity/audit-logs.tsx:9
+#: app/routes/operation/activity/audit-logs.tsx:12
 #: app/routes/operation/activity/layout.tsx:27
 msgid "Audit Logs"
 msgstr "Audit Logs"
@@ -1758,7 +1755,7 @@ msgstr "Billing account not found or you do not have permission to view it."
 msgid "Billing Accounts"
 msgstr "Billing Accounts"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-activity-card.tsx:69
+#: app/features/billing/components/billing-account-dashboard/billing-account-activity-card.tsx:62
 msgid "Billing activity"
 msgstr "Billing activity"
 
@@ -2058,7 +2055,7 @@ msgstr "Change your Primary Email in GitHub (your primary email)"
 msgid "Changed"
 msgstr "Changed"
 
-#: app/features/dashboard/components/home/activity-section.tsx:16
+#: app/features/dashboard/components/home/activity-section.tsx:14
 msgid "Changes"
 msgstr "Changes"
 
@@ -2527,10 +2524,6 @@ msgstr "Couldn't load payment methods"
 msgid "Couldn't load prices for this service."
 msgstr "Couldn't load prices for this service."
 
-#: app/features/organization/components/org-recent-changes.tsx:104
-msgid "Couldn't load recent changes"
-msgstr "Couldn't load recent changes"
-
 #: app/features/quota/components/create-grant-dialog.tsx:108
 msgid "Couldn't load resources."
 msgstr "Couldn't load resources."
@@ -2676,10 +2669,6 @@ msgstr "Create Offer"
 #: app/routes/customer/fraud/policy.tsx:89
 msgid "Create Policy"
 msgstr "Create Policy"
-
-#: app/features/organization/components/org-recent-changes.tsx:16
-msgid "created"
-msgstr "created"
 
 #: app/features/billing/components/billing-account-list.tsx:239
 #: app/features/billing/components/billing-account-list.tsx:318
@@ -3068,10 +3057,6 @@ msgstr "Delete Session"
 #: app/routes/customer/user/detail/account-risk.tsx:515
 msgid "Delete User"
 msgstr "Delete User"
-
-#: app/features/organization/components/org-recent-changes.tsx:23
-msgid "deleted"
-msgstr "deleted"
 
 #: app/routes/customer/organization/detail/project.tsx:75
 #: app/routes/customer/project/index.tsx:107
@@ -3765,12 +3750,12 @@ msgid "Event"
 msgstr "Event"
 
 #: app/features/organization/components/org-needs-attention.tsx:412
+#: app/routes/customer/organization/detail/activity/events.tsx:11
 #: app/routes/customer/organization/detail/activity/events.tsx:14
-#: app/routes/customer/organization/detail/activity/events.tsx:17
+#: app/routes/customer/project/detail/activity/events.tsx:11
 #: app/routes/customer/project/detail/activity/events.tsx:14
-#: app/routes/customer/project/detail/activity/events.tsx:17
-#: app/routes/operation/activity/events.tsx:21
-#: app/routes/operation/activity/events.tsx:24
+#: app/routes/operation/activity/events.tsx:9
+#: app/routes/operation/activity/events.tsx:12
 #: app/routes/operation/activity/layout.tsx:26
 msgid "Events"
 msgstr "Events"
@@ -3923,10 +3908,10 @@ msgstr "Feature flag enabled"
 msgid "Feature Flags"
 msgstr "Feature Flags"
 
-#: app/routes/customer/organization/detail/activity/index.tsx:8
-#: app/routes/customer/project/detail/activity/index.tsx:14
-#: app/routes/operation/activity/feed.tsx:28
-#: app/routes/operation/activity/feed.tsx:31
+#: app/routes/customer/organization/detail/activity/index.tsx:21
+#: app/routes/customer/project/detail/activity/index.tsx:10
+#: app/routes/operation/activity/feed.tsx:9
+#: app/routes/operation/activity/feed.tsx:12
 #: app/routes/operation/activity/layout.tsx:25
 msgid "Feed"
 msgstr "Feed"
@@ -4066,7 +4051,7 @@ msgstr "for 1 quarter"
 msgid "for 1 year"
 msgstr "for 1 year"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-activity-card.tsx:70
+#: app/features/billing/components/billing-account-dashboard/billing-account-activity-card.tsx:63
 msgid "For every billing account in the organization."
 msgstr "For every billing account in the organization."
 
@@ -4715,7 +4700,7 @@ msgid "Last 24 hours"
 msgstr "Last 24 hours"
 
 #: app/features/dashboard/components/home/health-section.tsx:133
-#: app/features/organization/components/org-recent-changes.tsx:71
+#: app/features/organization/components/org-recent-changes.tsx:65
 msgid "Last 24h"
 msgstr "Last 24h"
 
@@ -5415,7 +5400,7 @@ msgstr "No active sessions"
 msgid "No active sessions."
 msgstr "No active sessions."
 
-#: app/routes/marketing/contact/detail/activity.tsx:89
+#: app/routes/marketing/contact/detail/activity.tsx:37
 msgid "No activity"
 msgstr "No activity"
 
@@ -5462,13 +5447,9 @@ msgstr "No BillingEntitlement found for this account. New accounts pick up the d
 msgid "No card on file. Not needed while payment terms are active."
 msgstr "No card on file. Not needed while payment terms are active."
 
-#: app/features/organization/components/org-recent-changes.tsx:113
+#: app/features/organization/components/org-recent-changes.tsx:91
 msgid "No changes"
 msgstr "No changes"
-
-#: app/features/organization/components/org-recent-changes.tsx:109
-msgid "No changes found"
-msgstr "No changes found"
 
 #: app/features/billing/components/contract-editor/contract-editor.tsx:538
 msgid "No changes to publish yet."
@@ -5924,6 +5905,10 @@ msgstr "No warning events"
 msgid "No warning events found"
 msgstr "No warning events found"
 
+#: app/features/organization/components/org-recent-changes.tsx:92
+msgid "Nobody changed anything in the last 24 hours."
+msgstr "Nobody changed anything in the last 24 hours."
+
 #: app/features/billing/components/application-review.tsx:498
 #: app/features/billing/components/contract-editor/contract-fee-list.tsx:192
 #: app/features/organization/components/org-health-strip.tsx:106
@@ -6109,7 +6094,6 @@ msgstr "Notes, emails, and account history for this contact will appear here."
 msgid "Nothing has reported a warning in the last 24 hours."
 msgstr "Nothing has reported a warning in the last 24 hours."
 
-#: app/features/organization/components/org-recent-changes.tsx:110
 #: app/features/organization/components/org-warning-events.tsx:89
 msgid "Nothing in the last 24 hours in what could be read."
 msgstr "Nothing in the last 24 hours in what could be read."
@@ -6151,10 +6135,6 @@ msgstr "Nothing past due"
 #: app/features/dashboard/components/home/home-columns.tsx:149
 msgid "Nothing waiting on review"
 msgstr "Nothing waiting on review"
-
-#: app/features/organization/components/org-recent-changes.tsx:114
-msgid "Nothing was changed in the last 24 hours."
-msgstr "Nothing was changed in the last 24 hours."
 
 #: app/features/milo/components/navbar/milo-user-menu.tsx:77
 msgid "Notifications"
@@ -6416,7 +6396,7 @@ msgstr "or"
 msgid "Organization"
 msgstr "Organization"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-activity-card.tsx:74
+#: app/features/billing/components/billing-account-dashboard/billing-account-activity-card.tsx:67
 msgid "Organization activity log"
 msgstr "Organization activity log"
 
@@ -6574,10 +6554,6 @@ msgstr "Patch"
 #: app/features/milo/components/navbar/milo-assistant-trigger.tsx:15
 msgid "Patch AI"
 msgstr "Patch AI"
-
-#: app/features/organization/components/org-recent-changes.tsx:20
-msgid "patched"
-msgstr "patched"
 
 #: app/features/project/components/project-suspension-card.tsx:83
 msgid "Pause this project and everything it is running. Data is preserved and the project can be reinstated at any time."
@@ -8409,7 +8385,6 @@ msgid "Step {0}"
 msgstr "Step {0}"
 
 #: app/features/organization/components/org-needs-attention.tsx:527
-#: app/features/organization/components/org-recent-changes.tsx:97
 msgid "Still checking…"
 msgstr "Still checking…"
 
@@ -8771,10 +8746,6 @@ msgstr "The offer's fees change from the account's next billing date."
 msgid "The offer's start date."
 msgstr "The offer's start date."
 
-#: app/features/organization/components/org-recent-changes.tsx:122
-msgid "The organization's own audit log couldn't be read."
-msgstr "The organization's own audit log couldn't be read."
-
 #: app/features/organization/components/org-warning-events.tsx:181
 msgid "The organization's own events couldn't be read."
 msgstr "The organization's own events couldn't be read."
@@ -8885,7 +8856,7 @@ msgstr "This can only be raised. None of it was added by staff."
 msgid "This contact belongs to <0>{name}</0>. The user page shows their primary contact; the notes and contact groups here are this contact's own."
 msgstr "This contact belongs to <0>{name}</0>. The user page shows their primary contact; the notes and contact groups here are this contact's own."
 
-#: app/routes/marketing/contact/detail/activity.tsx:91
+#: app/routes/marketing/contact/detail/activity.tsx:39
 msgid "This contact is not linked to a platform user, so there is no activity to show."
 msgstr "This contact is not linked to a platform user, so there is no activity to show."
 
@@ -9233,10 +9204,6 @@ msgstr "Update"
 msgid "Update your DNS provider with the provided record, or use the HTTP token method."
 msgstr "Update your DNS provider with the provided record, or use the HTTP token method."
 
-#: app/features/organization/components/org-recent-changes.tsx:18
-msgid "updated"
-msgstr "updated"
-
 #: app/features/dns/components/dns-zone-status.tsx:88
 #: app/features/service-catalog/components/conditions-card.tsx:51
 msgid "Updated"
@@ -9533,7 +9500,7 @@ msgstr "Welcome back, {givenName}."
 msgid "Welcome back."
 msgstr "Welcome back."
 
-#: app/features/organization/components/org-recent-changes.tsx:71
+#: app/features/organization/components/org-recent-changes.tsx:65
 msgid "What changed"
 msgstr "What changed"
 

@@ -22,7 +22,10 @@ interface DetailShellProps extends EntityHeaderProps {
  */
 export function DetailShell({ tabs, banner, ...header }: DetailShellProps) {
   return (
-    <div className="flex flex-col">
+    // A tab that marks itself `data-page-fill` (the Events and Audit Logs
+    // explorers) gets the rest of `<main>`'s height: the shell then grows to
+    // fill the column. Other tabs keep their own height, as before.
+    <div className="flex flex-col has-[>[data-page-fill]]:flex-1">
       <div className="px-4 pt-4">
         <EntityHeader {...header} />
       </div>

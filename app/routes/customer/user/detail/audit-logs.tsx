@@ -1,11 +1,8 @@
 import { useUserDetailData } from '../shared';
 import type { Route } from './+types/audit-logs';
-import {
-  createActivityClientConfig,
-  getUserControlPlanePath,
-} from '@/features/activity/lib/activity-client';
+import { StaffAuditLogsExplorer } from '@/features/activity/datum-ui';
 import { metaObject } from '@/utils/helpers';
-import { AuditLogQueryComponent, ActivityApiClient } from '@datum-cloud/activity-ui';
+import type { ActivityScope } from '@datum-cloud/datum-ui/activity';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMemo } from 'react';
@@ -18,15 +15,9 @@ export const meta: Route.MetaFunction = () => metaObject(t`Audit Logs`);
 
 export default function Page() {
   const { user } = useUserDetailData();
-  const userId = user.metadata?.name ?? '';
-  const client = useMemo(
-    () => new ActivityApiClient(createActivityClientConfig(getUserControlPlanePath(userId))),
-    [userId]
-  );
+  const name = user.metadata?.name ?? '';
+  const scope = useMemo<ActivityScope>(() => ({ type: 'user', userId: name }), [name]);
 
-  return (
-    <div className="p-4">
-      <AuditLogQueryComponent client={client} className="shadow-none" />
-    </div>
-  );
+  // Below the detail header, filling the rest of the page.
+  return name ? <StaffAuditLogsExplorer key={name} scope={scope} className="mt-4" /> : null;
 }

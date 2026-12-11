@@ -1,11 +1,8 @@
 import { useProjectDetailData } from '../../shared';
 import type { Route } from './+types/events';
-import {
-  createActivityClientConfig,
-  getProjectControlPlanePath,
-} from '@/features/activity/lib/activity-client';
+import { StaffEventsExplorer } from '@/features/activity/datum-ui';
 import { metaObject } from '@/utils/helpers';
-import { EventsFeed, ActivityApiClient } from '@datum-cloud/activity-ui';
+import type { ActivityScope } from '@datum-cloud/datum-ui/activity';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMemo } from 'react';
@@ -18,17 +15,9 @@ export const meta: Route.MetaFunction = () => metaObject(t`Events`);
 
 export default function Page() {
   const { project } = useProjectDetailData();
-  const projectName = project?.metadata?.name ?? '';
+  const name = project?.metadata?.name ?? '';
+  const scope = useMemo<ActivityScope>(() => ({ type: 'project', projectId: name }), [name]);
 
-  const client = useMemo(
-    () =>
-      new ActivityApiClient(createActivityClientConfig(getProjectControlPlanePath(projectName))),
-    [projectName]
-  );
-
-  return (
-    <div className="p-4">
-      <EventsFeed client={client} pageSize={50} className="shadow-none" />
-    </div>
-  );
+  // Below the detail header, filling the rest of the page.
+  return name ? <StaffEventsExplorer key={name} scope={scope} className="mt-4" /> : null;
 }
