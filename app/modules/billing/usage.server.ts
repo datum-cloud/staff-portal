@@ -20,7 +20,9 @@ import type {
   UsageFetchResult,
   UsageGroup,
 } from './usage.types';
+import { requestUserAgent } from '@/modules/axios/axios.server';
 import { getOrgControlPlaneBaseURL } from '@/resources/request/client/apis/control-plane';
+import { unwrapServerData } from '@/resources/request/server/unwrap.server';
 import { env } from '@/utils/config/env.server';
 import { logger } from '@/utils/logger';
 import {
@@ -28,7 +30,6 @@ import {
   listBillingMiloapisComV1Alpha1NamespacedBillingAccountBinding,
   readBillingMiloapisComV1Alpha1NamespacedBillingAccount,
 } from '@openapi/billing.miloapis.com/v1alpha1';
-import type { UnwrapProxyResponse } from '@openapi/shared/core/types.gen';
 import {
   createUsageBillingMiloapisComV1Alpha1UsageQuery,
   type ComMiloapisGoBillingApiUsageV1Alpha1UsageQuerySpec as UsageQuerySpec,
@@ -83,7 +84,7 @@ async function readUsageScopeBillingAccount(
     path: { namespace: orgNamespace(orgName), name: accountName },
     headers: { Authorization: `Bearer ${token}` },
   });
-  const account = resp.data as unknown as UnwrapProxyResponse<typeof resp.data>;
+  const account = unwrapServerData(resp);
   return {
     name: account?.metadata?.name,
     uid: account?.metadata?.uid,
@@ -116,7 +117,7 @@ export async function resolveBillingAccountForUsageScope(
       path: { namespace },
       headers: { Authorization: `Bearer ${token}` },
     });
-    const data = resp.data as unknown as UnwrapProxyResponse<typeof resp.data>;
+    const data = unwrapServerData(resp);
     const bindings = data?.items ?? [];
 
     const binding = bindings.find(
@@ -134,7 +135,7 @@ export async function resolveBillingAccountForUsageScope(
     path: { namespace },
     headers: { Authorization: `Bearer ${token}` },
   });
-  const data = resp.data as unknown as UnwrapProxyResponse<typeof resp.data>;
+  const data = unwrapServerData(resp);
   const accounts = data?.items ?? [];
   const ready = accounts.find((a) => a.status?.phase === 'Ready') ?? accounts[0];
   if (!ready) return null;
@@ -176,6 +177,7 @@ async function listMeterDefinitions(token: string): Promise<MeterDefinition[]> {
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: 'application/json',
+        'User-Agent': requestUserAgent(),
       },
       signal: AbortSignal.timeout(METER_DEFINITIONS_TIMEOUT_MS),
     });
@@ -238,7 +240,7 @@ async function queryUsage(
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: { apiVersion: 'usage.billing.miloapis.com/v1alpha1', kind: 'UsageQuery', spec },
   });
-  const query = resp.data as unknown as UnwrapProxyResponse<typeof resp.data>;
+  const query = unwrapServerData(resp);
   return query?.status ?? {};
 }
 

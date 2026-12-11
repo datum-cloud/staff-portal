@@ -1641,6 +1641,10 @@ msgstr "Authorized to apply"
 msgid "Awaiting card payment"
 msgstr "Awaiting card payment"
 
+#: app/routes/admin/offer/detail.tsx:220
+msgid "Back to Billing offers"
+msgstr "Back to Billing offers"
+
 #: app/features/fraud/detail/evaluation-sections.tsx:513
 msgid "Back to evaluations"
 msgstr "Back to evaluations"
@@ -1653,10 +1657,6 @@ msgstr "Back to Home"
 #: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:683
 msgid "Back to latest version"
 msgstr "Back to latest version"
-
-#: app/routes/admin/offer/detail.tsx:220
-msgid "Back to Offers"
-msgstr "Back to Offers"
 
 #: app/features/edge/components/detail/edge-backends-card.tsx:30
 msgid "Backend"
@@ -1787,6 +1787,12 @@ msgstr "Billing makes the change on that day, so the preview below doesn't inclu
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:821
 msgid "Billing makes the change on that day, so the preview below doesn't include it yet. This estimate, from the offer's schedule, does."
 msgstr "Billing makes the change on that day, so the preview below doesn't include it yet. This estimate, from the offer's schedule, does."
+
+#: app/routes/admin/breadcrumb-switchers.tsx:8
+#: app/routes/admin/offer/index.tsx:24
+#: app/routes/admin/offer/layout.tsx:8
+msgid "Billing offers"
+msgstr "Billing offers"
 
 #: app/features/organization/components/org-usage-card.tsx:81
 #: app/features/project/components/project-usage-card.tsx:107
@@ -5444,6 +5450,10 @@ msgstr "No billing accounts"
 msgid "No billing accounts found"
 msgstr "No billing accounts found"
 
+#: app/routes/admin/offer/index.tsx:114
+msgid "No billing offers found."
+msgstr "No billing offers found."
+
 #: app/features/billing/components/billing-account-dashboard/billing-account-offer-card.tsx:118
 msgid "No BillingEntitlement found for this account. New accounts pick up the default Offer automatically when catalog defaults are configured."
 msgstr "No BillingEntitlement found for this account. New accounts pick up the default Offer automatically when catalog defaults are configured."
@@ -5687,10 +5697,6 @@ msgstr "no offer"
 #: app/features/billing/components/contract-editor/contract-fee-list.tsx:81
 msgid "No offer fees."
 msgstr "No offer fees."
-
-#: app/routes/admin/offer/index.tsx:114
-msgid "No offers found."
-msgstr "No offers found."
 
 #: app/features/dashboard/components/home/health-section.tsx:93
 msgid "No organization is near a limit"
@@ -5973,10 +5979,6 @@ msgstr "Not billed."
 msgid "Not default"
 msgstr "Not default"
 
-#: app/features/milo/components/page/list-growth-chart.tsx:132
-msgid "Not enough data yet to show a trend."
-msgstr "Not enough data yet to show a trend."
-
 #: app/features/billing/components/billing-account-dashboard/account-price-list.tsx:101
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:490
 #: app/features/billing/components/contract-editor/price-list-table.tsx:121
@@ -6244,12 +6246,6 @@ msgstr "Offer value"
 #: app/features/billing/components/billing-account-dashboard/offer-version-select.tsx:53
 msgid "Offer version"
 msgstr "Offer version"
-
-#: app/routes/admin/breadcrumb-switchers.tsx:8
-#: app/routes/admin/offer/index.tsx:24
-#: app/routes/admin/offer/layout.tsx:8
-msgid "Offers"
-msgstr "Offers"
 
 #: app/features/billing/components/offer-pricing-table.tsx:80
 msgid "Offers bundle prices that already exist as ServicePricings. Prices are ServicePricing manifests in each service's repo; once Flux applies them, refresh to select them here."
@@ -7668,6 +7664,10 @@ msgstr "Search applications..."
 msgid "Search billing accounts..."
 msgstr "Search billing accounts..."
 
+#: app/routes/admin/offer/index.tsx:113
+msgid "Search billing offers..."
+msgstr "Search billing offers..."
+
 #: app/routes/customer/fraud/index.tsx:260
 msgid "Search by email, name, or ID..."
 msgstr "Search by email, name, or ID..."
@@ -7762,10 +7762,6 @@ msgstr "Search nameservers..."
 #: app/features/contact/components/contact-notes-table.tsx:211
 msgid "Search notes..."
 msgstr "Search notes..."
-
-#: app/routes/admin/offer/index.tsx:113
-msgid "Search offers..."
-msgstr "Search offers..."
 
 #: app/features/billing/components/billing-contact/edit-contact-dialog.tsx:249
 msgid "Search or enter a type, like gb_vat"

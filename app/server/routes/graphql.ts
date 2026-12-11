@@ -1,3 +1,4 @@
+import { upstreamUserAgent } from '@/modules/axios/user-agent.server';
 import { EnvVariables } from '@/server/iface';
 import { isClientAbort } from '@/server/lib/proxy';
 import { authMiddleware, getToken } from '@/server/middleware';
@@ -19,8 +20,6 @@ graphqlRoutes.all('/', authMiddleware(), async (c) => {
   const controller = new AbortController();
   c.req.raw.signal?.addEventListener('abort', () => controller.abort());
 
-  const browserUA = c.req.header('User-Agent');
-
   try {
     const response = await fetch(`${env.GRAPHQL_URL}/graphql`, {
       method: c.req.method,
@@ -30,7 +29,7 @@ graphqlRoutes.all('/', authMiddleware(), async (c) => {
         'X-Request-ID': c.get('requestId') ?? '',
         ...(c.req.header('sentry-trace') ? { 'sentry-trace': c.req.header('sentry-trace')! } : {}),
         ...(c.req.header('baggage') ? { baggage: c.req.header('baggage')! } : {}),
-        ...(browserUA ? { 'User-Agent': browserUA } : {}),
+        'User-Agent': upstreamUserAgent(c.req.header('User-Agent')),
       },
       body: c.req.method !== 'GET' ? await c.req.text() : undefined,
       signal: controller.signal,

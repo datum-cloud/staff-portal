@@ -21,7 +21,7 @@ import type { ComMiloapisBillingV1Alpha1Offer } from '@openapi/billing.miloapis.
 import { useMemo, useState } from 'react';
 
 export const meta: Route.MetaFunction = () => {
-  return metaObject(t`Offers`);
+  return metaObject(t`Billing offers`);
 };
 
 const columnHelper = createColumnHelper<ComMiloapisBillingV1Alpha1Offer>();
@@ -110,8 +110,8 @@ export default function Page() {
         layout="flush"
         getRowId={(row) => row.metadata?.name ?? ''}
         defaultSort={[{ id: 'metadata.creationTimestamp', desc: true }]}
-        searchPlaceholder={t`Search offers...`}
-        emptyMessage={t`No offers found.`}
+        searchPlaceholder={t`Search billing offers...`}
+        emptyMessage={t`No billing offers found.`}
         filterFields={[
           {
             id: 'name',
