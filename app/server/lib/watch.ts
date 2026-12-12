@@ -1,3 +1,4 @@
+import { withMiloKeepAlive } from '@/modules/axios/milo-keep-alive.server';
 import { HttpError, SERVER_ERROR_MESSAGE } from '@/utils/errors';
 
 const DISABLED_VALUES = new Set(['', 'false', '0']);
@@ -19,12 +20,15 @@ export async function proxyWatch(
   { url, method, headers, requestId, signal, body }: WatchProxyOptions,
   fetchImpl: typeof fetch = fetch
 ): Promise<Response> {
-  const upstream = await fetchImpl(url, {
-    method,
-    headers: { ...headers, 'X-Request-ID': requestId ?? '' },
-    signal,
-    ...(body && { body }),
-  });
+  const upstream = await fetchImpl(
+    url,
+    withMiloKeepAlive(url, {
+      method,
+      headers: { ...headers, 'X-Request-ID': requestId ?? '' },
+      signal,
+      ...(body && { body }),
+    })
+  );
 
   const contentType = upstream.headers.get('Content-Type') ?? 'application/json';
 
