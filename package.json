@@ -54,7 +54,7 @@
     "@opentelemetry/auto-instrumentations-node": "^0.83.0",
     "@opentelemetry/exporter-trace-otlp-grpc": "^0.301.0",
     "@opentelemetry/sdk-node": "^0.301.0",
-    "@opentelemetry/sdk-trace": "3.1.1",
+    "@opentelemetry/sdk-trace": "3.1.2",
     "@radix-ui/react-visually-hidden": "^1.2.11",
     "@react-router/fs-routes": "^8.3.1",
     "@react-router/node": "^8.3.1",
