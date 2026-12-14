@@ -15,6 +15,7 @@ import { DevPluginBadge } from './dev-plugin-badge';
 import type { PluginRemoteRef } from './federation-host';
 import { LazyPluginComponent } from './lazy-plugin-component';
 import { normalizePagePath } from './match-extension';
+import { PAGE_FILL_WRAPPER_CLASSES, usePageFillPassthrough } from './page-fill';
 import { PluginErrorBoundary } from './plugin-error-boundary';
 import type { PublicPlugin } from '@/modules/plugins/types';
 import { Button } from '@datum-cloud/datum-ui/button';
@@ -43,7 +44,7 @@ function PluginPageSkeleton() {
 
 function PluginPage({ pluginRef, codeRef }: { pluginRef: PluginRemoteRef; codeRef: string }) {
   return (
-    <div data-testid="plugin-page" className="flex flex-1 flex-col">
+    <div data-testid="plugin-page" className={`flex flex-1 flex-col ${PAGE_FILL_WRAPPER_CLASSES}`}>
       <LazyPluginComponent
         pluginRef={pluginRef}
         codeRef={codeRef}
@@ -88,6 +89,7 @@ export function PluginPageOutlet({
   pages: PluginPageLike[];
 }) {
   const location = useLocation();
+  const [fillRef, fill] = usePageFillPassthrough();
 
   const pluginRef = useMemo<PluginRemoteRef>(
     () => ({
@@ -99,7 +101,12 @@ export function PluginPageOutlet({
   );
 
   return (
-    <div className={`relative flex flex-1 flex-col ${plugin.devMode ? 'pt-9' : ''}`}>
+    // `data-page-fill` is passed up from a filling plugin page so a parent
+    // shell (e.g. `DetailShell`) grows too; see `PluginComponentProps`.
+    <div
+      ref={fillRef}
+      data-page-fill={fill ? '' : undefined}
+      className={`relative flex flex-1 flex-col ${PAGE_FILL_WRAPPER_CLASSES} ${plugin.devMode ? 'pt-9' : ''}`}>
       {plugin.devMode && (
         // A small reserved strip (`pt-9`) rather than overlaying directly on
         // top of the plugin's own first element: plugins commonly render a

@@ -12,6 +12,7 @@
 import { DevPluginBadge } from './dev-plugin-badge';
 import type { PluginRemoteRef } from './federation-host';
 import { LazyPluginComponent } from './lazy-plugin-component';
+import { PAGE_FILL_WRAPPER_CLASSES, usePageFillPassthrough } from './page-fill';
 import { PluginErrorBoundary } from './plugin-error-boundary';
 import type { PageServiceExtension, PublicPlugin } from '@/modules/plugins/types';
 import { Skeleton } from '@datum-cloud/datum-ui/skeleton';
@@ -34,6 +35,7 @@ export function ServiceOverviewOverride({
   plugin: PublicPlugin;
   extension: PageServiceExtension;
 }) {
+  const [fillRef, fill] = usePageFillPassthrough();
   const pluginRef = useMemo<PluginRemoteRef>(
     () => ({
       remoteName: plugin.manifest.name,
@@ -44,7 +46,12 @@ export function ServiceOverviewOverride({
   );
 
   return (
-    <div className="relative flex flex-1 flex-col">
+    // `data-page-fill` is passed up from a filling plugin page so
+    // `DetailShell` grows too; see `PluginComponentProps`.
+    <div
+      ref={fillRef}
+      data-page-fill={fill ? '' : undefined}
+      className={`relative flex flex-1 flex-col ${PAGE_FILL_WRAPPER_CLASSES}`}>
       {plugin.devMode && (
         <div className="absolute top-2 right-4 z-10">
           <DevPluginBadge />
