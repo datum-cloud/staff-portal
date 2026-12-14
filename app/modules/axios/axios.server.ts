@@ -1,4 +1,5 @@
 import { AxiosCurlLibrary } from './axios-curl';
+import { miloAgentsFor } from './milo-keep-alive.server';
 import { upstreamUserAgent } from './user-agent.server';
 import { REQUEST_CONTEXT_STORE_KEY } from '@/modules/graphql/context-key';
 import { env } from '@/utils/config/env.server';
@@ -100,6 +101,12 @@ const onRequest = (config: InternalAxiosRequestConfig): InternalAxiosRequestConf
   // Set here, not as an instance default, so each request carries its own
   // browser's User-Agent. `false` keeps one the caller set itself.
   config.headers.set('User-Agent', requestUserAgent(), false);
+
+  // Milo calls reuse their connection across pauses between clicks; other hosts
+  // keep Node's defaults. An agent the caller set itself wins.
+  const miloAgents =
+    config.httpAgent || config.httpsAgent ? undefined : miloAgentsFor(http.getUri(config));
+  if (miloAgents) Object.assign(config, miloAgents);
 
   // Only log the curl command in development mode
   if (env.isDev) {

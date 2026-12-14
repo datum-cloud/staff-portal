@@ -48,6 +48,8 @@ describe('internal proxy: a watch whose fetch rejects', () => {
 
     // The failure must come from opening the watch, not from building the request.
     expect(rejectingFetch).toHaveBeenCalledOnce();
+    // Opened on Milo's keep-alive pool.
+    expect(rejectingFetch.mock.calls[0][1]).toHaveProperty('dispatcher');
     expect(res.status).toBe(500);
     const body = await res.json();
     expect(body).toMatchObject({ requestId: 'req-watch', error: SERVER_ERROR_MESSAGE });

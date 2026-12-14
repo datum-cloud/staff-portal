@@ -1,4 +1,5 @@
 import { apiRequest } from '@/modules/axios/axios.server';
+import { withMiloKeepAlive } from '@/modules/axios/milo-keep-alive.server';
 import { respondWithApiError } from '@/server/error-response';
 import { EnvVariables } from '@/server/iface';
 import { buildProxyRequest, isClientAbort } from '@/server/lib/proxy';
@@ -24,6 +25,13 @@ import { Hono } from 'hono';
  *
  * Both share `buildProxyRequest` for prep and the same success/error logging.
  */
+/**
+ * `fetch` on Milo's keep-alive pool. Chosen here rather than in `proxyWatch`,
+ * which stays free of server config so component tests can load it.
+ */
+const fetchOnMiloPool: typeof fetch = (input, init = {}) =>
+  fetch(input, withMiloKeepAlive(String(input), init));
+
 export const internalRoutes = new Hono<{ Variables: EnvVariables }>();
 
 internalRoutes.all('/*', authMiddleware(), async (c) => {
@@ -44,14 +52,17 @@ internalRoutes.all('/*', authMiddleware(), async (c) => {
     };
 
     if (req.isWatch) {
-      const watchResponse = await proxyWatch({
-        url: req.url,
-        method: req.method,
-        headers: req.headers,
-        requestId: reqId,
-        signal: c.req.raw.signal,
-        body: req.body,
-      });
+      const watchResponse = await proxyWatch(
+        {
+          url: req.url,
+          method: req.method,
+          headers: req.headers,
+          requestId: reqId,
+          signal: c.req.raw.signal,
+          body: req.body,
+        },
+        fetchOnMiloPool
+      );
       const duration = Math.round(performance.now() - startTime);
 
       // A watch that opened non-2xx is a failed request, not a live stream, and
