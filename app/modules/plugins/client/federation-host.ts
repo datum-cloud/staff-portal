@@ -15,6 +15,7 @@
  * to `/api/plugins/<slug>/`. Plugin origins are never exposed to the browser.
  */
 import { parseCodeRef, pickCodeRefExport } from './code-ref';
+import type { PluginComponentProps } from '@/modules/plugins/types';
 import * as DatumUiBadge from '@datum-cloud/datum-ui/badge';
 import * as DatumUiButton from '@datum-cloud/datum-ui/button';
 import * as DatumUiCard from '@datum-cloud/datum-ui/card';
@@ -52,6 +53,16 @@ const DATUM_UI_SHARED: Record<string, unknown> = {
   '@datum-cloud/datum-ui/card': DatumUiCard,
   '@datum-cloud/datum-ui/icons': DatumUiIcons,
   '@datum-cloud/datum-ui/skeleton': DatumUiSkeleton,
+};
+
+/**
+ * Subpaths too heavy to put in the host's plugin bundle (the Activity feed and
+ * its filters). They are still host-backed singletons, but load only when a
+ * plugin first imports one. Pair `/activity` with the `currentUser` prop the
+ * host passes every plugin component (see `PluginComponentProps`).
+ */
+const DATUM_UI_SHARED_LAZY: Record<string, () => Promise<unknown>> = {
+  '@datum-cloud/datum-ui/activity': () => import('@datum-cloud/datum-ui/activity'),
 };
 
 /**
@@ -109,6 +120,16 @@ function hostShared() {
           version: '1.0.0',
           lib: () => mod,
           shareConfig: { singleton: true, requiredVersion: false as const, eager: true },
+        },
+      ])
+    ),
+    ...Object.fromEntries(
+      Object.entries(DATUM_UI_SHARED_LAZY).map(([specifier, load]) => [
+        specifier,
+        {
+          version: '1.0.0',
+          get: () => load().then((mod) => () => mod),
+          shareConfig: { singleton: true, requiredVersion: false as const },
         },
       ])
     ),
@@ -195,13 +216,13 @@ export function registerPluginRemote(ref: PluginRemoteRef): void {
 export async function loadPluginComponent(
   ref: PluginRemoteRef,
   codeRef: string
-): Promise<ComponentType<unknown>> {
+): Promise<ComponentType<PluginComponentProps>> {
   registerPluginRemote(ref);
 
   const parsed = parseCodeRef(codeRef);
   const loaded = await loadRemote<Record<string, unknown>>(`${ref.remoteName}/${parsed.module}`);
 
-  const component = pickCodeRefExport<ComponentType<unknown>>(loaded, parsed);
+  const component = pickCodeRefExport<ComponentType<PluginComponentProps>>(loaded, parsed);
   if (typeof component !== 'function') {
     throw new Error(
       `Plugin "${ref.slug}" code ref "${codeRef}" did not resolve to a component ` +

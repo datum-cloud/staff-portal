@@ -290,6 +290,51 @@ export interface PageServiceExtension {
   requirements?: PluginExtensionRequirements;
 }
 
+// ═══════════════════════════════════════════════════════════
+// Plugin component contract (what the host renders a `$codeRef` with)
+// ═══════════════════════════════════════════════════════════
+
+/**
+ * The signed-in staff member, as the host's own Activity UI identifies them:
+ * `uid` is the iam.miloapis.com User's `metadata.name` (what an activity's
+ * `spec.actor.uid` holds), `email` its `spec.email`. Structurally the same as
+ * datum-ui's `ActivityCurrentUser`, so a plugin can pass it straight to
+ * `<Activity.Root currentUser>` and the viewer's own changes read "You".
+ */
+export interface PluginCurrentUser {
+  uid?: string;
+  email?: string;
+}
+
+/**
+ * Props the host renders every plugin component with: pages in every outlet
+ * (`portal.page/platform`, `portal.page/project`, `portal.page/service`, and
+ * the `portal.page/service` `path: ""` Overview override).
+ *
+ * The contract is additive. A component that ignores its props keeps
+ * working, and a host that predates a prop simply doesn't pass it, so
+ * plugins must treat every prop as optional.
+ *
+ * **Filling the page height.** A plugin page that should take the rest of
+ * the page's height (a full-height table or explorer that scrolls inside
+ * itself) marks its root element `data-page-fill` and makes it a growing flex
+ * column, as the host's own Events/Audit Logs explorers do:
+ * `<div data-page-fill="" className="flex min-h-[28rem] flex-1 flex-col contain-size">`.
+ * `contain-size` stops the page's own rows from stretching the column, so it
+ * takes exactly the space left; scroll inside it (`min-h-0 overflow-auto` on
+ * the part that scrolls). The floor keeps it usable on a short window, where
+ * the page scrolls instead. The host's outlet wrappers then grow (flex column,
+ * `flex-1`, `min-h-0`) and pass the marker up so a detail shell around them
+ * grows too, filling `<main>` to the bottom of the viewport with no
+ * measuring. The marker may also sit deeper inside the page, as long as
+ * everything between it and the page root is a growing flex column too.
+ * Pages without it render at their natural height, as before.
+ */
+export interface PluginComponentProps {
+  /** The signed-in staff member; `undefined` when unknown (or on an older host). */
+  currentUser?: PluginCurrentUser;
+}
+
 /**
  * An extension type the host does not recognize. Tolerated, not fatal: the
  * registry records it and excludes it from rendering. The `{type, properties,
