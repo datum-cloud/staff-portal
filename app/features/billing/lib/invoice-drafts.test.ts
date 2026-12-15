@@ -1,0 +1,237 @@
+import {
+  canEditLines,
+  currentPreview,
+  defaultLinePeriod,
+  emptyLineFormValues,
+  formFromLine,
+  isInvoicedByBilling,
+  isSettling,
+  LineChangedError,
+  lineFromForm,
+  separateInvoices,
+  upcomingInvoice,
+  withLineReplaced,
+  type InvoiceDraft,
+  type InvoiceDraftLine,
+} from './invoice-drafts';
+import { describe, expect, it, vi } from 'vitest';
+
+// Lingui's macros are compiled away in the app; tests run the source as is.
+vi.mock('@lingui/core/macro', () => ({
+  t: (strings: TemplateStringsArray, ...values: unknown[]) =>
+    String.raw({ raw: strings }, ...values),
+}));
+
+const line = (description: string, rest: Partial<InvoiceDraftLine> = {}): InvoiceDraftLine => ({
+  source: 'Staff',
+  description,
+  quantity: '1',
+  unitAmount: '150.00',
+  amount: '150.00',
+  ...rest,
+});
+
+const draft = (
+  name: string,
+  spec: Partial<NonNullable<InvoiceDraft['spec']>>,
+  status: InvoiceDraft['status'] = {},
+  generation = 1
+): InvoiceDraft => ({
+  metadata: { name, generation, creationTimestamp: `2026-12-15T10:00:0${name.length}Z` },
+  spec: {
+    billingAccountRef: { name: 'acme' },
+    date: '2027-01-01T00:00:00Z',
+    send: 'OnDate',
+    ...spec,
+  },
+  status,
+});
+
+describe('which invoices are which', () => {
+  const held = draft('held', { date: '2027-01-01T00:00:00Z' }, { phase: 'Held' });
+  const next = draft('next', { date: '2027-02-01T00:00:00Z' }, { phase: 'Draft' });
+  const sent = draft('sent', { date: '2026-12-01T00:00:00Z' }, { phase: 'Sent' });
+  const own = draft('own', { send: 'Manual' }, { phase: 'Draft' });
+  const gone = draft('gone', { send: 'Now' }, { phase: 'Sent' });
+
+  it('shows the earliest invoice that has not gone out, so a held one is not missed', () => {
+    expect(upcomingInvoice([next, sent, own, held])).toBe(held);
+    expect(upcomingInvoice([next, sent, own])).toBe(next);
+    expect(upcomingInvoice([sent, own])).toBeUndefined();
+  });
+
+  it('keeps separate invoices apart, without the sent ones', () => {
+    expect(separateInvoices([next, own, gone])).toEqual([own]);
+  });
+
+  it('only lets lines change while a draft is being prepared', () => {
+    expect(canEditLines(own)).toBe(true);
+    expect(canEditLines(held)).toBe(false);
+    expect(canEditLines(draft('now', { send: 'Now' }, { phase: 'Draft' }))).toBe(false);
+  });
+});
+
+describe('isSettling', () => {
+  const manual = { send: 'Manual' as const, lines: [line('Remote hands')] };
+  const preview = { observedGeneration: 2, tax: '0.00' };
+
+  it('waits for the total, then a separate invoice’s tax', () => {
+    expect(isSettling(draft('a', manual, { phase: 'Draft', observedGeneration: 1 }, 2))).toBe(true);
+    expect(isSettling(draft('a', manual, { phase: 'Draft', observedGeneration: 2 }, 2))).toBe(true);
+    expect(
+      isSettling(draft('a', manual, { phase: 'Draft', observedGeneration: 2, preview }, 2))
+    ).toBe(false);
+  });
+
+  it('does not wait for tax on the upcoming invoice, which has no preview', () => {
+    const upcoming = { lines: [line('Remote hands')] };
+    expect(isSettling(draft('a', upcoming, { phase: 'Draft', observedGeneration: 2 }, 2))).toBe(
+      false
+    );
+  });
+
+  it('waits while one is being sent, and stops once it is sent or held', () => {
+    const now = { ...manual, send: 'Now' as const };
+    expect(isSettling(draft('a', now, { phase: 'Frozen' }))).toBe(true);
+    expect(isSettling(draft('a', now, { phase: 'Held' }))).toBe(false);
+    expect(isSettling(draft('a', now, { phase: 'Sent' }))).toBe(false);
+  });
+
+  it('never shows tax worked out for lines that have changed since', () => {
+    expect(currentPreview(draft('a', manual, { preview }, 2))).toBe(preview);
+    expect(currentPreview(draft('a', manual, { preview }, 3))).toBeUndefined();
+  });
+});
+
+describe('a line and the form', () => {
+  it('sends what staff chose, with the period’s end as the day after', () => {
+    expect(
+      lineFromForm({
+        ...emptyLineFormValues(),
+        item: 'pricing:install-v1',
+        description: ' Install, cage 4 ',
+        quantity: '2',
+        unitAmount: '250',
+        pricingUnit: 'port',
+        taxCode: 'txcd_20030000',
+        discountPercent: '10',
+        setPeriod: true,
+        periodStart: '2026-12-30',
+        periodEnd: '2026-12-31',
+        note: 'ticket 123',
+      })
+    ).toEqual({
+      source: 'Staff',
+      description: 'Install, cage 4',
+      servicePricing: 'install-v1',
+      quantity: '2',
+      unitAmount: '250.00',
+      unit: 'port',
+      taxCode: 'txcd_20030000',
+      discountPercent: '10',
+      period: { start: '2026-12-30T00:00:00Z', end: '2027-01-01T00:00:00Z' },
+      note: 'ticket 123',
+    });
+  });
+
+  it('leaves the period, unit and tax for billing to fill in', () => {
+    const sent = lineFromForm({
+      ...emptyLineFormValues(),
+      item: 'Remote hands',
+      description: 'Remote hands',
+      unitAmount: '150',
+    });
+    expect(sent).toEqual({
+      source: 'Staff',
+      description: 'Remote hands',
+      quantity: '1',
+      unitAmount: '150.00',
+    });
+  });
+
+  it('sends a line that is never taxed under its own code, and reads it back', () => {
+    const values = {
+      ...emptyLineFormValues(),
+      item: 'Deposit',
+      description: 'Deposit',
+      unitAmount: '100.00',
+      notTaxable: true,
+      note: 'Refundable',
+    };
+    const sent = lineFromForm(values);
+    expect(sent.taxCode).toBe('txcd_00000000');
+    expect(formFromLine(sent)).toEqual(values);
+  });
+
+  it('gives the same line back when staff change nothing', () => {
+    const saved: InvoiceDraftLine = {
+      source: 'Staff',
+      description: 'Install',
+      servicePricing: 'install-v1',
+      quantity: '2',
+      unitAmount: '250.00',
+      unit: 'port',
+      period: { start: '2026-12-01T00:00:00Z', end: '2027-01-01T00:00:00Z' },
+      amount: '500.00',
+    };
+    const { amount, ...rest } = saved;
+    expect(amount).toBe('500.00');
+    expect(lineFromForm(formFromLine(saved))).toEqual(rest);
+  });
+});
+
+describe('withLineReplaced', () => {
+  const usage = line('Compute', { source: 'Usage' });
+  const hands = line('Remote hands');
+  const cable = line('Cable');
+
+  it('finds the line by what it says, after billing moved it', () => {
+    const seen = { ...hands };
+    expect(withLineReplaced([usage, usage, hands, cable], seen, line('Remote hands, 2h'))).toEqual([
+      usage,
+      usage,
+      line('Remote hands, 2h'),
+      cable,
+    ]);
+  });
+
+  it('removes one of two that are the same', () => {
+    expect(withLineReplaced([hands, hands], hands)).toEqual([hands]);
+  });
+
+  it('matches whatever order the fields come in', () => {
+    const { source, ...rest } = hands;
+    expect(withLineReplaced([hands], { ...rest, source })).toEqual([]);
+  });
+
+  it('refuses when the line changed, rather than changing another', () => {
+    expect(() => withLineReplaced([cable], hands)).toThrow(LineChangedError);
+  });
+});
+
+describe('an account billing invoices', () => {
+  const entitlement = (status: string, invoiceDay?: number) =>
+    ({
+      spec: { invoiceDay },
+      status: { conditions: [{ type: 'InvoiceRun', status }] },
+    }) as never;
+  const account = { spec: { paymentTerms: { invoiceDayOfMonth: 3 } } } as never;
+  const now = new Date('2026-12-15T12:00:00Z');
+
+  it('is one whose InvoiceRun condition is True', () => {
+    expect(isInvoicedByBilling(entitlement('True'))).toBe(true);
+    expect(isInvoicedByBilling(entitlement('False'))).toBe(false);
+    expect(isInvoicedByBilling(null)).toBe(false);
+  });
+
+  it('counts a line’s default period from its own invoice day', () => {
+    expect(defaultLinePeriod(account, entitlement('True', 1), now)).toEqual({
+      start: '2026-12-01',
+      end: '2026-12-31',
+    });
+    expect(defaultLinePeriod(account, entitlement('False', 1), now)).toEqual({
+      start: '2026-12-03',
+      end: '2027-01-02',
+    });
+  });
+});

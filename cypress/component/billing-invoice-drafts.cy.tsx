@@ -1,0 +1,314 @@
+import { InvoiceDraftCards } from '@/features/billing/components/invoice-lines/invoice-draft-cards';
+import type { InvoiceDraft, InvoiceDraftLine } from '@/features/billing/lib/invoice-drafts';
+import type { BillingAccount, BillingEntitlement } from '@/features/billing/utils';
+import { httpClient } from '@/modules/axios/axios.client';
+import { RHFAdapter } from '@datum-cloud/datum-ui/form/adapters/rhf';
+import { client } from '@openapi/shared/client.gen';
+
+// An account billing invoices on the 1st, on 15 December 2026. All of it is
+// made up.
+const NOW = new Date('2026-12-15T10:00:00Z');
+const UPCOMING = 'halcyon-2027-01-01';
+
+const account = {
+  metadata: { name: 'halcyon', namespace: 'organization-halcyon' },
+  spec: {
+    currencyCode: 'USD',
+    contactInfo: { businessName: 'Halcyon' },
+    paymentTerms: { netDays: 30, invoiceDayOfMonth: 1 },
+  },
+  status: {
+    conditions: [{ type: 'InvoiceWriterReady', status: 'True' }],
+    paymentArrangement: { type: 'Invoice' },
+  },
+} as unknown as BillingAccount;
+
+const entitlement = (switched: boolean) =>
+  ({
+    spec: { invoiceDay: 1 },
+    status: { conditions: [{ type: 'InvoiceRun', status: switched ? 'True' : 'False' }] },
+  }) as unknown as BillingEntitlement;
+
+const cabinets: InvoiceDraftLine = {
+  source: 'Service',
+  description: 'Cabinet, 42U',
+  serviceKey: 'cabinet',
+  quantity: '2',
+  unitAmount: '1200.00',
+  amount: '2400.00',
+  period: { start: '2027-01-01T00:00:00Z', end: '2027-02-01T00:00:00Z' },
+};
+
+const ok = (data: unknown, statusCode = 200) => ({
+  statusCode,
+  body: { code: 'OK', path: '/x', data },
+});
+
+/** A small stand-in for billing: it fills lines in, adds them up and previews tax at 10%. */
+const fakeBilling = (drafts: InvoiceDraft[]) => {
+  const settle = (draft: InvoiceDraft) => {
+    const lines = (draft.spec?.lines ?? []).map((line) => {
+      if (line.source !== 'Staff') return line;
+      const amount = Number(line.quantity) * Number(line.unitAmount);
+      const discount = (amount * Number(line.discountPercent ?? 0)) / 100;
+      return {
+        ...line,
+        amount: amount.toFixed(2),
+        ...(discount ? { discount: discount.toFixed(2) } : {}),
+        period: line.period ?? { start: '2026-12-01T00:00:00Z', end: '2027-01-01T00:00:00Z' },
+        addedBy: line.addedBy ?? 'sam@datum.example',
+      };
+    });
+    const total = lines.reduce(
+      (sum, line) => sum + Number(line.amount) - Number(line.discount ?? 0),
+      0
+    );
+    const generation = (draft.metadata?.generation ?? 0) + 1;
+    return {
+      ...draft,
+      metadata: { ...draft.metadata, generation, resourceVersion: String(generation) },
+      spec: { ...draft.spec, lines },
+      status: {
+        phase: draft.spec?.send === 'Now' ? 'Sent' : 'Draft',
+        observedGeneration: generation,
+        total: total.toFixed(2),
+        ...(draft.spec?.send === 'Manual'
+          ? {
+              preview: {
+                observedGeneration: generation,
+                tax: (total / 10).toFixed(2),
+                totalWithTax: (total * 1.1).toFixed(2),
+                amountDue: (total * 1.1).toFixed(2),
+                startingBalance: '0.00',
+              },
+            }
+          : {}),
+      },
+    } as InvoiceDraft;
+  };
+  let store = drafts.map(settle);
+  const nameIn = (url: string) => url.split('/invoicedrafts/')[1].split('?')[0];
+  cy.intercept('GET', '**/invoicedrafts?*', (req) => req.reply(ok({ items: store })));
+  cy.intercept('GET', '**/invoicedrafts/*', (req) =>
+    req.reply(ok(store.find((draft) => draft.metadata?.name === nameIn(req.url))))
+  );
+  cy.intercept('POST', '**/invoicedrafts?*', (req) => {
+    const draft = settle({
+      ...req.body,
+      metadata: { name: 'halcyon-x7k2p', creationTimestamp: NOW.toISOString() },
+      spec: { ...req.body.spec, date: '2026-12-15T00:00:00Z' },
+    });
+    store = [...store, draft];
+    req.reply(ok(draft, 201));
+  }).as('create');
+  cy.intercept('PATCH', '**/invoicedrafts/*', (req) => {
+    const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+    store = store.map((draft) =>
+      draft.metadata?.name === nameIn(req.url)
+        ? settle({ ...draft, spec: { ...draft.spec, ...body.spec } } as InvoiceDraft)
+        : draft
+    );
+    req.reply(ok(store.find((draft) => draft.metadata?.name === nameIn(req.url))));
+  }).as('patch');
+  cy.intercept(
+    'GET',
+    '**/servicepricings*',
+    ok({
+      items: [
+        {
+          metadata: { name: 'xc-install-v1', namespace: 'milo-system' },
+          spec: {
+            chargeType: 'OneTime',
+            displayName: 'Cross connect install',
+            amount: '300',
+            currency: 'USD',
+            sku: 'XC-INSTALL',
+            launchStage: 'GA',
+          },
+        },
+      ],
+    })
+  );
+  cy.intercept('GET', '**/paymentmethods*', ok({ items: [] }));
+};
+
+const upcoming = (lines: InvoiceDraftLine[]) =>
+  ({
+    metadata: { name: UPCOMING, creationTimestamp: '2026-12-15T08:00:00Z' },
+    spec: {
+      billingAccountRef: { name: 'halcyon' },
+      date: '2027-01-01T00:00:00Z',
+      send: 'OnDate',
+      lines,
+    },
+  }) as InvoiceDraft;
+
+const mountCards = (switched = true) => {
+  client.setConfig({ axios: httpClient });
+  // The app wraps every form in RHFAdapter (app/root.tsx).
+  cy.mount(
+    <RHFAdapter>
+      <div className="flex flex-col gap-4 p-4">
+        <InvoiceDraftCards
+          orgName="halcyon"
+          account={account}
+          entitlement={entitlement(switched)}
+          now={NOW}
+        />
+      </div>
+    </RHFAdapter>
+  );
+};
+
+const typeCustomItem = (name: string, price: string) => {
+  cy.contains('[role="dialog"] button', 'Search the catalog, or type a name').click();
+  cy.get('[placeholder="Search by name, SKU or tax code"]').type(name);
+  cy.contains(`Add “${name}” as a custom item`).click();
+  // The menu takes the focus back as it closes.
+  cy.get('[placeholder="Search by name, SKU or tax code"]').should('not.exist');
+  cy.get('input[name="unitAmount"]').type(price);
+  cy.get('input[name="unitAmount"]').should('have.value', price);
+};
+
+describe('InvoiceDraftCards', () => {
+  beforeEach(() => {
+    cy.viewport(1280, 1000);
+    cy.clock(NOW.getTime(), ['Date']);
+  });
+
+  it('shows nothing for an account OpenMeter still invoices', () => {
+    fakeBilling([upcoming([cabinets])]);
+    mountCards(false);
+    cy.contains('Upcoming invoice').should('not.exist');
+  });
+
+  it('adds a line to the upcoming invoice, keeping billing’s', () => {
+    fakeBilling([upcoming([cabinets])]);
+    mountCards();
+    cy.contains('Goes out on').should('contain.text', '2027');
+    cy.contains('Cabinet, 42U').should('be.visible');
+    // Billing's own lines can't be changed.
+    cy.get('[aria-label="Change Cabinet, 42U"]').should('not.exist');
+
+    cy.contains('button', 'Add line').click();
+    typeCustomItem('Remote hands', '150');
+    cy.get('input[name="quantity"]').clear().type('2');
+    cy.contains('[role="dialog"] button', 'Add line').click();
+
+    cy.wait('@patch')
+      .its('request.body.spec.lines')
+      .should((lines) => {
+        expect(lines).to.have.length(2);
+        expect(lines[0].source).to.equal('Service');
+        expect(lines[1]).to.deep.equal({
+          source: 'Staff',
+          description: 'Remote hands',
+          quantity: '2',
+          unitAmount: '150.00',
+        });
+      });
+    cy.get('[role="dialog"]').should('not.exist');
+    cy.contains('$2,700.00').should('be.visible');
+    cy.contains('sam@datum.example').should('be.visible');
+  });
+
+  it('changes and removes a staff line', () => {
+    fakeBilling([
+      upcoming([
+        cabinets,
+        {
+          source: 'Staff',
+          description: 'Remote hands',
+          quantity: '2',
+          unitAmount: '150.00',
+          amount: '300.00',
+        },
+      ]),
+    ]);
+    mountCards();
+    cy.get('[aria-label="Change Remote hands"]').click();
+    cy.get('input[name="quantity"]').should('have.value', '2').clear().type('3');
+    cy.contains('[role="dialog"] button', 'Save line').click();
+    cy.contains('$450.00').should('be.visible');
+
+    cy.get('[aria-label="Remove Remote hands"]').click();
+    cy.contains('[role="dialog"] button', 'Remove line').click();
+    cy.get('[aria-label="Remove Remote hands"]').should('not.exist');
+    cy.contains('Cabinet, 42U').should('be.visible');
+  });
+
+  it('puts what billing refuses on the field it is about', () => {
+    fakeBilling([upcoming([])]);
+    cy.intercept('PATCH', '**/invoicedrafts/*', {
+      statusCode: 422,
+      body: {
+        kind: 'Status',
+        message: 'invalid',
+        details: {
+          causes: [
+            {
+              field: 'spec.lines[0].unitAmount',
+              message: 'Invalid value: "1": too low for this item',
+            },
+          ],
+        },
+      },
+    });
+    mountCards();
+    cy.contains('Nothing on it yet').should('be.visible');
+    cy.contains('button', 'Add line').click();
+    typeCustomItem('Remote hands', '1');
+    cy.contains('[role="dialog"] button', 'Add line').click();
+    cy.contains('Too low for this item').should('be.visible');
+    cy.get('[role="dialog"]').should('exist');
+  });
+
+  it('prepares a separate invoice, shows its tax, and sends it once', () => {
+    fakeBilling([upcoming([cabinets])]);
+    mountCards();
+    cy.contains('button', 'New invoice').click();
+    typeCustomItem('Cage build', '1000');
+    cy.contains('[role="dialog"] button', 'Add line').click();
+    cy.wait('@create').its('request.body.spec.send').should('equal', 'Manual');
+
+    cy.contains('To pay').parent().parent().should('contain.text', '$1,100.00');
+    cy.contains('button', 'Review and send').click();
+    cy.contains("can't be changed or taken back").should('be.visible');
+    cy.get('#invoice-due-days').type('400');
+    cy.contains('A whole number of days').should('be.visible');
+    cy.contains('[role="dialog"] button', 'Send invoice').should('be.disabled');
+    cy.get('#invoice-due-days').clear().type('45');
+    cy.contains('Due').should('be.visible');
+    cy.contains('[role="dialog"] button', 'Send invoice').click();
+
+    cy.wait('@patch')
+      .its('request.body.spec')
+      .should('deep.equal', { send: 'Now', daysUntilDue: 45 });
+    cy.contains('None being prepared.').should('be.visible');
+  });
+
+  it('does not send an invoice someone else changed meanwhile', () => {
+    const own = {
+      metadata: { name: 'halcyon-own', creationTimestamp: '2026-12-15T09:00:00Z' },
+      spec: {
+        billingAccountRef: { name: 'halcyon' },
+        date: '2026-12-15T00:00:00Z',
+        send: 'Manual',
+        lines: [
+          { source: 'Staff', description: 'Cage build', quantity: '1', unitAmount: '1000.00' },
+        ],
+      },
+    } as InvoiceDraft;
+    fakeBilling([own]);
+    mountCards();
+    cy.contains('button', 'Review and send').click();
+    cy.intercept(
+      'GET',
+      '**/invoicedrafts/*',
+      ok({ ...own, metadata: { ...own.metadata, generation: 9 } })
+    );
+    cy.contains('[role="dialog"] button', 'Send invoice').click();
+    cy.contains('Someone changed this invoice').should('be.visible');
+    cy.get('@patch.all').should('have.length', 0);
+  });
+});
