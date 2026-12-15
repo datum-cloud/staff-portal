@@ -7,9 +7,13 @@
  * - Older, or nothing loaded yet: callers wait for the refresh.
  *
  * Only one load runs at a time; callers who arrive meanwhile share it. A failed
- * background refresh keeps the current copy and goes to `onRefreshError`; a
- * failed load that callers are waiting for rejects for them, and the next
- * caller tries again.
+ * background refresh keeps the current copy and goes to `onRefreshError`.
+ *
+ * A load runs with whatever its starter passed in (for the dashboard cards, the
+ * starter's token), so its failure may not apply to the callers who joined it.
+ * A caller who joined a load that fails tries once more with its own `load`
+ * (joining another caller's retry if one has started); the caller who started
+ * it gets the failure.
  *
  * Callers must check that the requester may see the result before calling
  * `get`: the copy is not tied to who loaded it.
@@ -36,7 +40,7 @@ export function createSharedSnapshot<T>({
   freshForMs,
   servableForMs,
   onRefreshError,
-  now = Date.now,
+  now = () => Date.now(),
 }: SharedSnapshotOptions): SharedSnapshot<T> {
   let copy: Copy<T> | undefined;
   let inFlight: Promise<T> | undefined;
@@ -55,6 +59,17 @@ export function createSharedSnapshot<T>({
     return loading;
   };
 
+  /** Waits for a load; a caller who only joined one that fails retries once. */
+  const loadOrJoin = async (load: () => Promise<T>, retried = false): Promise<T> => {
+    const joined = inFlight !== undefined;
+    try {
+      return await refresh(load);
+    } catch (error) {
+      if (joined && !retried) return loadOrJoin(load, true);
+      throw error;
+    }
+  };
+
   return {
     async get(load) {
       const age = copy ? now() - copy.loadedAt : Infinity;
@@ -63,7 +78,7 @@ export function createSharedSnapshot<T>({
         refresh(load).catch(onRefreshError);
         return copy.value;
       }
-      return refresh(load);
+      return loadOrJoin(load);
     },
     clear() {
       copy = undefined;

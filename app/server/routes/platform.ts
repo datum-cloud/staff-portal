@@ -1,6 +1,6 @@
 import { canAccess, type ResourceAccess } from '@/modules/auth/access-review.server';
 import { unwrapServerData } from '@/resources/request/server/unwrap.server';
-import { respondWithApiError } from '@/server/error-response';
+import { respondWithApiError, safeErrorFields } from '@/server/error-response';
 import { EnvVariables } from '@/server/iface';
 import { createSharedSnapshot } from '@/server/lib/shared-snapshot.server';
 import { logApiSuccess } from '@/server/logger';
@@ -174,10 +174,11 @@ async function summarizeEmailDelivery(token: string): Promise<EmailDelivery> {
 const snapshotOptions = (card: string) => ({
   freshForMs: CARD_FRESH_MS,
   servableForMs: CARD_SERVABLE_MS,
-  // The previous copy is still served; the next request after it ages tries again.
+  // The previous copy is still served, and the next request tries again. Milo
+  // failures arrive as a `Response`, so log the fields that keep its status.
   onRefreshError: (error: unknown) =>
     logger.warn(`Platform ${card} card: background refresh failed`, {
-      error: error instanceof Error ? error.message : String(error),
+      error: safeErrorFields(error),
     }),
 });
 

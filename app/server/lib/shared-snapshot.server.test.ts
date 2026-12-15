@@ -92,6 +92,50 @@ describe('createSharedSnapshot', () => {
     expect(retry).toHaveBeenCalledOnce();
   });
 
+  it('gives a caller who joined a failed load one retry with its own load', async () => {
+    const { snapshot } = setup();
+    const starters = deferred();
+    const joinerLoad = vi.fn(async () => 'v1');
+
+    const started = snapshot.get(() => starters.promise);
+    const joined = snapshot.get(joinerLoad);
+    starters.reject(new Error('starter token rejected'));
+
+    await expect(started).rejects.toThrow('starter token rejected');
+    expect(await joined).toBe('v1');
+    expect(joinerLoad).toHaveBeenCalledOnce();
+  });
+
+  it('runs one retry for all the callers who joined a failed load', async () => {
+    const { snapshot } = setup();
+    const first = deferred();
+    const retry = deferred();
+    const joinerLoad = vi.fn(() => retry.promise);
+
+    const started = snapshot.get(() => first.promise).catch(() => 'failed');
+    const joined = Promise.all([snapshot.get(joinerLoad), snapshot.get(joinerLoad)]);
+    first.reject(new Error('down'));
+    await started;
+    retry.resolve('v1');
+
+    expect(await joined).toEqual(['v1', 'v1']);
+    expect(joinerLoad).toHaveBeenCalledOnce();
+  });
+
+  it('passes the failure on when the retry fails too', async () => {
+    const { snapshot } = setup();
+    const first = deferred();
+
+    const started = snapshot.get(() => first.promise).catch(() => 'failed');
+    const joined = snapshot.get(async () => {
+      throw new Error('still down');
+    });
+    first.reject(new Error('down'));
+
+    expect(await started).toBe('failed');
+    await expect(joined).rejects.toThrow('still down');
+  });
+
   it('rejects for callers waiting on a failed load, and the next caller loads again', async () => {
     const { snapshot } = setup();
 

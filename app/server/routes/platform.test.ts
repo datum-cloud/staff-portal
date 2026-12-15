@@ -2,12 +2,12 @@ import { clearPlatformSnapshots, platformRoutes } from './platform';
 import { clearAccessReviewCache } from '@/modules/auth/access-review.server';
 import { http } from '@/modules/axios/axios.server';
 import { SERVER_ERROR_MESSAGE } from '@/utils/errors';
-import { captureApiError } from '@/utils/logger';
+import { captureApiError, logger } from '@/utils/logger';
 import { client } from '@openapi/shared/client.gen';
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { Hono } from 'hono';
 import { requestId } from 'hono/request-id';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const session = vi.hoisted(() => ({ token: 'token' }));
 
@@ -288,5 +288,45 @@ describe.each([
     await getAs('cai', path);
     // One full walk for both sessions: the same number of calls as a lone walk.
     expect(milo.mock.calls.length - firstWalks).toBe(firstWalks);
+  });
+});
+
+describe('GET /api/platform/email-delivery when a shared walk fails', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("retries with a joining session's own token when the first session's walk is rejected", async () => {
+    milo.mockImplementation((config) =>
+      config.headers.get('Authorization') === 'Bearer ana'
+        ? answer(config, 401, { message: 'Unauthorized', reason: 'Unauthorized' })
+        : answer(config, 200, recentEmails())
+    );
+
+    session.token = 'ana';
+    const anas = get('/email-delivery');
+    const bens = getAs('ben', '/email-delivery');
+    const [ana, ben] = await Promise.all([anas, bens]);
+
+    expect(ana.status).toBe(401);
+    expect(ben.status).toBe(200);
+    expect((await ben.json()).data.pending).toBe(1);
+  });
+
+  it('keeps serving the copy when a background refresh fails, logging its status', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    milo.mockImplementation((config) => answer(config, 200, recentEmails()));
+    await getAs('ana', '/email-delivery');
+
+    vi.setSystemTime(Date.now() + 6 * 60 * 1000);
+    milo.mockImplementation((config) => answer(config, 503, { message: INTERNAL }));
+    const res = await getAs('ben', '/email-delivery');
+
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.pending).toBe(1);
+    await vi.waitFor(() =>
+      expect(logger.warn).toHaveBeenCalledWith(
+        'Platform email delivery card: background refresh failed',
+        { error: expect.objectContaining({ status: 503 }) }
+      )
+    );
   });
 });
