@@ -50,6 +50,10 @@ const envSchema = z.object({
   WIKI_API_URL: z.url().optional(),
   WIKI_API_TOKEN: z.string().optional(),
 
+  // feedback-uploads, which serves feedback attachments. Defaults to the
+  // API host with `api.` replaced by `feedback-uploads.`.
+  FEEDBACK_UPLOADS_URL: z.url().optional(),
+
   // Staff access control
   STAFF_GROUP_NAME: z.string().default('staff-users'),
 
