@@ -30,6 +30,7 @@
 - [x] Run `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm build` and `pnpm check:shell`
 
 ## Later PRs on #974
+- [x] Delete a submission and its attachments from its review page, for spam and abuse (milo-os/feedback#88)
 - [ ] Posts: list, hide and unhide, voters
 - [ ] Insights
 - [ ] Assistant tools: read the queue and a submission, find similar posts, draft the public title and body

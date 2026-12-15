@@ -489,6 +489,41 @@ describe('SubmissionReview', () => {
     cy.get('[data-e2e="feedback-approve"]').should('not.exist');
   });
 
+  it('deletes spam for good, after typing DELETE, whatever was decided', () => {
+    stubApi(
+      submission({ phase: 'Rejected', reason: 'Spam.' }),
+      review({ decision: 'Rejected', reason: 'Spam.' }, { applied: true })
+    );
+    cy.intercept('DELETE', `**/submissions/${NAME}*`, proxy({ kind: 'Submission' })).as('delete');
+    mountReview();
+
+    cy.contains('Delete this feedback');
+    cy.contains('To turn feedback down, reject it instead');
+    cy.contains('button', /^Delete$/).click();
+    dialog().should('contain.text', "and its attachments. It can't be undone");
+    // Nothing is deleted until DELETE is typed.
+    dialog()
+      .contains('button', /^Delete$/)
+      .should('be.disabled');
+    cy.get('@delete.all').should('have.length', 0);
+    cy.get('#confirmation-input').type('DELETE');
+    dialog()
+      .contains('button', /^Delete$/)
+      .click();
+
+    cy.wait('@delete')
+      .its('request.url')
+      .should('match', new RegExp(`/submissions/${NAME}$`));
+  });
+
+  it('offers delete on feedback that is still waiting too', () => {
+    stubApi();
+    mountReview();
+
+    cy.get('[data-e2e="feedback-approve"]').should('exist');
+    cy.contains('Delete this feedback');
+  });
+
   it('says so when the submission is gone', () => {
     cy.intercept('GET', `**/submissions/${NAME}*`, {
       statusCode: 404,

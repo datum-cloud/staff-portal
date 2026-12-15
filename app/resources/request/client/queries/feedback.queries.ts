@@ -1,5 +1,6 @@
 import {
   decideFeedbackSubmission,
+  deleteFeedbackSubmission,
   getFeedbackAttachmentText,
   getFeedbackPost,
   getFeedbackSubmission,
@@ -123,3 +124,19 @@ export const useFeedbackAttachmentTextQuery = (submissionName: string, uploadRef
     staleTime: Infinity,
     retry: false,
   });
+
+export const useDeleteFeedbackSubmissionMutation = (name: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => deleteFeedbackSubmission(name),
+    onSuccess: async () => {
+      // It's gone: don't refetch it, and don't keep showing it.
+      queryClient.removeQueries({ queryKey: feedbackQueryKeys.submissions.detail(name) });
+      queryClient.removeQueries({ queryKey: feedbackQueryKeys.reviews.detail(name) });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: feedbackQueryKeys.submissions.list() }),
+        queryClient.invalidateQueries({ queryKey: feedbackQueryKeys.reviews.list() }),
+      ]);
+    },
+  });
+};
