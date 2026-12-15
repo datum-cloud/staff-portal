@@ -1,19 +1,45 @@
+import { canAccess, type ResourceAccess } from '@/modules/auth/access-review.server';
 import { unwrapServerData } from '@/resources/request/server/unwrap.server';
-import { respondWithApiError } from '@/server/error-response';
+import { respondWithApiError, safeErrorFields } from '@/server/error-response';
 import { EnvVariables } from '@/server/iface';
+import { createSharedSnapshot } from '@/server/lib/shared-snapshot.server';
 import { logApiSuccess } from '@/server/logger';
 import { authMiddleware, getToken } from '@/server/middleware';
 import { createSuccessResponse } from '@/server/response';
+import { AuthorizationError } from '@/utils/errors';
 import { DAY_MS } from '@/utils/helpers/time.helper';
-import { createRequestLogger } from '@/utils/logger';
+import { createRequestLogger, logger } from '@/utils/logger';
 import { createActivityMiloapisComV1Alpha1AuditLogQuery } from '@openapi/activity.miloapis.com/v1alpha1';
 import { listNotificationMiloapisComV1Alpha1NamespacedEmail } from '@openapi/notification.miloapis.com/v1alpha1';
 import { Hono } from 'hono';
-import { createHash } from 'node:crypto';
 
 const platform = new Hono<{ Variables: EnvVariables }>();
 
-const CACHE_TTL_MS = 5 * 60 * 1000;
+/**
+ * The cards show platform-wide counts, the same for every staff member allowed
+ * to see them, so each is kept as one copy per server rather than per session
+ * (#971): a new sign-in no longer waits for the walks. The copy is served as is
+ * for 5 minutes, then served at once while one refresh runs, for up to 30.
+ */
+const CARD_FRESH_MS = 5 * 60 * 1000;
+const CARD_SERVABLE_MS = 30 * 60 * 1000;
+
+/**
+ * What each card's walk needs from Milo. The copy is shared, so before serving
+ * it the caller's own permission is checked (`canAccess`), as their own walk
+ * used to check it.
+ */
+const GROWTH_ACCESS: ResourceAccess = {
+  group: 'activity.miloapis.com',
+  resource: 'auditlogqueries',
+  verb: 'create',
+};
+const EMAIL_ACCESS: ResourceAccess = {
+  group: 'notification.miloapis.com',
+  resource: 'emails',
+  verb: 'list',
+  namespace: 'milo-system',
+};
 // The activity API has no count/aggregate endpoint, so totals come from paging
 // create events. Cap the walk so a sign-up spike can't stall the landing page;
 // a capped count is flagged `truncated` and rendered as "N+".
@@ -41,10 +67,6 @@ interface GrowthCount {
 }
 
 export type PlatformGrowth = Record<GrowthResource, GrowthCount>;
-
-// Keyed by a hash of the caller's token so a cached result is only ever served
-// back to the session that was allowed to read it.
-const growthCache = new Map<string, { data: PlatformGrowth; expiresAt: number }>();
 
 async function countCreates(resource: string, token: string): Promise<GrowthCount> {
   const now = Date.now();
@@ -149,11 +171,55 @@ async function summarizeEmailDelivery(token: string): Promise<EmailDelivery> {
   return summary;
 }
 
+const snapshotOptions = (card: string) => ({
+  freshForMs: CARD_FRESH_MS,
+  servableForMs: CARD_SERVABLE_MS,
+  // The previous copy is still served, and the next request tries again. Milo
+  // failures arrive as a `Response`, so log the fields that keep its status.
+  onRefreshError: (error: unknown) =>
+    logger.warn(`Platform ${card} card: background refresh failed`, {
+      error: safeErrorFields(error),
+    }),
+});
+
+const growthSnapshot = createSharedSnapshot<PlatformGrowth>(snapshotOptions('growth'));
+const emailSnapshot = createSharedSnapshot<EmailDelivery>(snapshotOptions('email delivery'));
+
+/** Test hook: forget both shared copies. */
+export function clearPlatformSnapshots(): void {
+  growthSnapshot.clear();
+  emailSnapshot.clear();
+}
+
+/** Throws a 403 unless this session may make the Milo calls behind a card. */
+async function requireAccess(
+  token: string,
+  access: ResourceAccess,
+  requestId: string
+): Promise<void> {
+  if (!(await canAccess(token, access))) {
+    throw new AuthorizationError(
+      `Not authorized to ${access.verb} ${access.resource}.${access.group}`,
+      requestId
+    );
+  }
+}
+
+async function loadGrowth(token: string): Promise<PlatformGrowth> {
+  const [users, organizations, projects] = await Promise.all([
+    countCreates(RESOURCES.users, token),
+    countCreates(RESOURCES.organizations, token),
+    countCreates(RESOURCES.projects, token),
+  ]);
+  return { users, organizations, projects };
+}
+
 /**
  * GET /api/platform/growth
  *
  * New users / organizations / projects over the last 7 and 30 days, counted
- * from audit-log create events. Cached for five minutes per session.
+ * from audit-log create events. One copy shared by staff who may query the
+ * audit log; see `CARD_FRESH_MS`.
  */
 platform.get('/growth', authMiddleware(), async (c) => {
   const startTime = performance.now();
@@ -163,25 +229,9 @@ platform.get('/growth', authMiddleware(), async (c) => {
 
   try {
     const token = getToken(c);
-    const cacheKey = createHash('sha256').update(token).digest('hex');
-    const cached = growthCache.get(cacheKey);
-
-    let data: PlatformGrowth;
-    if (cached && cached.expiresAt > Date.now()) {
-      data = cached.data;
-    } else {
-      const [users, organizations, projects] = await Promise.all([
-        countCreates(RESOURCES.users, token),
-        countCreates(RESOURCES.organizations, token),
-        countCreates(RESOURCES.projects, token),
-      ]);
-      data = { users, organizations, projects };
-
-      for (const [key, entry] of growthCache) {
-        if (entry.expiresAt <= Date.now()) growthCache.delete(key);
-      }
-      growthCache.set(cacheKey, { data, expiresAt: Date.now() + CACHE_TTL_MS });
-    }
+    await requireAccess(token, GROWTH_ACCESS, reqId);
+    // A due refresh runs with this caller's token, which was just checked.
+    const data = await growthSnapshot.get(() => loadGrowth(token));
 
     logApiSuccess(reqLogger, {
       path,
@@ -199,13 +249,11 @@ platform.get('/growth', authMiddleware(), async (c) => {
   }
 });
 
-const emailCache = new Map<string, { data: EmailDelivery; expiresAt: number }>();
-
 /**
  * GET /api/platform/email-delivery
  *
  * Delivered / failed / pending counts for emails sent in the last 24 hours.
- * Cached for five minutes per session.
+ * One copy shared by staff who may list `milo-system` emails.
  */
 platform.get('/email-delivery', authMiddleware(), async (c) => {
   const startTime = performance.now();
@@ -215,19 +263,8 @@ platform.get('/email-delivery', authMiddleware(), async (c) => {
 
   try {
     const token = getToken(c);
-    const cacheKey = createHash('sha256').update(token).digest('hex');
-    const cached = emailCache.get(cacheKey);
-
-    let data: EmailDelivery;
-    if (cached && cached.expiresAt > Date.now()) {
-      data = cached.data;
-    } else {
-      data = await summarizeEmailDelivery(token);
-      for (const [key, entry] of emailCache) {
-        if (entry.expiresAt <= Date.now()) emailCache.delete(key);
-      }
-      emailCache.set(cacheKey, { data, expiresAt: Date.now() + CACHE_TTL_MS });
-    }
+    await requireAccess(token, EMAIL_ACCESS, reqId);
+    const data = await emailSnapshot.get(() => summarizeEmailDelivery(token));
 
     logApiSuccess(reqLogger, {
       path,
