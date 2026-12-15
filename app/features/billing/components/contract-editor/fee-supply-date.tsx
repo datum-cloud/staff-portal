@@ -1,5 +1,5 @@
-import { isoDay } from '../../lib/charges';
 import { contractStartFromDate, startOfUtcDay } from '../../lib/contract';
+import { isoDay } from '../../lib/invoice-line-values';
 import { supplyDateText } from '../contract-fee-text';
 import { ItemOptions, SupplyDateField } from '../item-options';
 import { Form } from '@datum-cloud/datum-ui/form';

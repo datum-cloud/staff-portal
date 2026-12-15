@@ -6,8 +6,7 @@ import {
   summarizeArrangement,
   summarizeBalance,
   summarizeBillingActivity,
-  summarizeCharge,
-  summarizeCharges,
+  summarizeInvoiceDrafts,
   summarizeContract,
   summarizeContractDraft,
   summarizeContractTerm,
@@ -20,7 +19,7 @@ import {
   summarizeOrganizationOverview,
   summarizeUsage,
 } from './billing-summaries';
-import type { Charge, ChargeDraft } from '@/features/billing/lib/charges';
+import type { InvoiceDraft } from '@/features/billing/lib/invoice-drafts';
 import type { OrgUsageDashboardData } from '@/modules/billing/usage.types';
 import type { ComMiloapisGoActivityPkgApisActivityV1Alpha1Activity } from '@openapi/activity.miloapis.com/v1alpha1';
 import type {
@@ -816,243 +815,88 @@ describe('summarizeContractDraft', () => {
   });
 });
 
-// ─── Charges ─────────────────────────────────────────────────────────────────
+// ─── Invoices that haven't gone out ─────────────────────────────────────────
 
-const charge = (
-  name: string,
-  spec: Record<string, unknown>,
-  status: Record<string, unknown> = {},
-  metadata: Record<string, unknown> = {}
-): Charge =>
-  ({
-    metadata: { name, creationTimestamp: '2026-11-18T10:00:00Z', ...metadata },
-    spec: {
-      billingAccountRef: { name: 'acme' },
-      description: 'Cross connect install',
-      quantity: '2',
-      unitAmount: '250.00',
-      currency: 'USD',
-      invoice: 'NextInvoice',
-      ...spec,
-    },
-    status,
-  }) as unknown as Charge;
+describe('summarizeInvoiceDrafts', () => {
+  const draft = (
+    name: string,
+    spec: Record<string, unknown>,
+    status: Record<string, unknown> = {}
+  ): InvoiceDraft =>
+    ({
+      metadata: { name, generation: 2 },
+      spec: { billingAccountRef: { name: 'acme' }, date: '2027-01-01T00:00:00Z', ...spec },
+      status: { phase: 'Draft', ...status },
+    }) as unknown as InvoiceDraft;
+  const hands = {
+    source: 'Staff',
+    description: 'Remote hands',
+    quantity: '2',
+    unit: 'hr',
+    unitAmount: '150.00',
+    amount: '300.00',
+    discount: '30.00',
+    period: { start: '2026-12-15T00:00:00Z', end: '2026-12-17T00:00:00Z' },
+    addedBy: 'staff@datum.net',
+    note: ' ticket 123 ',
+  };
 
-describe('summarizeCharge', () => {
-  it('says when a held charge is invoiced and that it can still be removed', () => {
-    const summary = summarizeCharge(
-      charge(
-        'install-x7k2p',
-        { discountPercent: '10', note: 'Agreed with Sam on the call' },
-        {
-          phase: 'Scheduled',
-          amount: '500.00',
-          amountDue: '450.00',
-          invoiceAt: '2026-12-01T00:00:00Z',
-          removableUntil: '2026-11-30T23:00:00Z',
-        },
-        { annotations: { 'billing.miloapis.com/added-by': 'staff@datum.net' } }
-      )
-    );
-    expect(summary).toEqual({
-      name: 'install-x7k2p',
-      description: 'Cross connect install',
-      catalogItem: null,
-      quantity: '2',
-      unitAmount: '250.00',
-      pricingUnit: null,
-      discountPercent: '10',
-      amount: '450.00',
-      currency: 'USD',
-      servicePeriod: null,
-      state: 'NextInvoice',
-      invoiceAt: '2026-12-01T00:00:00Z',
-      daysUntilDue: null,
-      removable: true,
-      removableUntil: '2026-11-30T23:00:00Z',
-      invoice: null,
-      addedBy: 'staff@datum.net',
-      addedAt: '2026-11-18T10:00:00Z',
-      note: 'Agreed with Sam on the call',
-    });
-  });
-
-  it('gives the unit, a price in fractions of a cent rounded to the cent, and its own due date', () => {
-    const summary = summarizeCharge(
-      charge('gpu-x7k2p', {
-        quantity: '192',
-        unitAmount: '26.480729',
-        pricingUnit: 'hr',
-        invoice: 'Now',
-        daysUntilDue: 15,
-      })
-    );
-    expect(summary).toMatchObject({
-      quantity: '192',
-      unitAmount: '26.480729',
-      pricingUnit: 'hr',
-      amount: '5084.30',
-      daysUntilDue: 15,
-    });
-  });
-
-  it('cannot be removed once it is on its invoice', () => {
-    const summary = summarizeCharge(
-      charge(
-        'c',
-        {},
-        {
-          phase: 'Scheduled',
-          invoiceAt: '2026-12-01T00:00:00Z',
-          conditions: [{ type: 'OnInvoice', status: 'True', reason: 'Added' }],
-        }
-      )
-    );
-    expect(summary).toMatchObject({ state: 'NextInvoice', removable: false, removableUntil: null });
-  });
-
-  it("names an invoiced charge's invoice by the number printed on it", () => {
-    const invoices = [
-      {
-        metadata: {
-          name: 'acme-2026-11-abc',
-          annotations: { 'openmeter.miloapis.com/stripeInvoiceNumber': '1042-0007' },
-        },
-        status: { documentUri: 'https://invoice.example/1042-0007' },
-      },
-    ] as unknown as Invoice[];
-    const summary = summarizeCharge(
-      charge(
-        'c',
-        { invoice: 'Now' },
-        { phase: 'Invoiced', invoiceRef: { name: 'acme-2026-11-abc' } }
-      ),
-      invoices
-    );
-    expect(summary).toMatchObject({
-      state: 'Invoiced',
-      removable: false,
-      invoice: {
-        name: 'acme-2026-11-abc',
-        number: '1042-0007',
-        documentUrl: 'https://invoice.example/1042-0007',
-      },
-    });
-  });
-
-  it('works the amount out until billing has, and says what a charge waits for or why it failed', () => {
-    const waiting = summarizeCharge(
-      charge(
-        'c',
-        { discountPercent: '10' },
-        {
-          conditions: [
-            {
-              type: 'Ready',
-              status: 'False',
-              reason: 'WaitingForInvoiceGroup',
-              message: '1 of 3 added',
-            },
-          ],
-        }
-      )
-    );
-    expect(waiting).toMatchObject({
-      state: 'Waiting',
-      amount: '450.00',
-      removable: true,
-      waitingFor: 'WaitingForInvoiceGroup',
-      waitingMessage: '1 of 3 added',
-    });
-
-    const failed = summarizeCharge(
-      charge(
-        'c',
-        {},
-        {
-          phase: 'Failed',
-          conditions: [
-            { type: 'Ready', status: 'False', reason: 'Refused', message: 'No tax code' },
-          ],
-        }
-      )
-    );
-    expect(failed).toMatchObject({ state: 'Failed', failure: 'No tax code' });
-  });
-});
-
-describe('summarizeCharges', () => {
-  const draft = {
-    metadata: {
-      name: 'draft-1',
-      creationTimestamp: '2026-11-19T10:00:00Z',
-      annotations: {
-        'staff-portal.datum.net/charge-send': JSON.stringify({ names: ['sent-1', 'sent-2'] }),
-      },
-    },
-    spec: {
-      billingAccountRef: { name: 'acme' },
-      invoice: 'Now',
-      lines: [
-        { description: 'Remote hands', quantity: '3', unitAmount: '100.00', note: 'Ticket 4411' },
-        { description: 'Cabling', quantity: '1', unitAmount: '50.00', discountPercent: '50' },
-      ],
-    },
-  } as unknown as ChargeDraft;
-
-  it('lists charges newest first, with the drafts not sent yet', () => {
-    const summary = summarizeCharges({
-      charges: [
-        charge('old', {}, {}, { creationTimestamp: '2026-11-01T00:00:00Z' }),
-        charge('sent-1', {}, {}, { creationTimestamp: '2026-11-19T10:05:00Z' }),
-      ],
-      drafts: [draft],
-      invoices: [],
-    });
-    expect(summary.chargeCount).toBe(2);
-    expect(summary.charges.map((c) => c.name)).toEqual(['sent-1', 'old']);
-    expect(summary.drafts).toEqual([
-      {
-        name: 'draft-1',
-        savedAt: '2026-11-19T10:00:00Z',
-        invoiceTiming: 'Now',
-        daysUntilDue: null,
-        lineCount: 2,
-        // $300 and half of $50.
-        total: '325.00',
-        currency: 'USD',
-        // A send stopped after the first line's charge was added.
-        linesAlreadyAdded: 1,
-        lines: [
-          {
-            description: 'Remote hands',
-            quantity: '3',
-            unitAmount: '100.00',
-            pricingUnit: null,
-            discountPercent: null,
-            servicePeriod: null,
-            note: 'Ticket 4411',
-          },
-          {
-            description: 'Cabling',
-            quantity: '1',
-            unitAmount: '50.00',
-            pricingUnit: null,
-            discountPercent: '50',
-            servicePeriod: null,
-            note: null,
-          },
-        ],
-        moreLines: 0,
-      },
+  it('says what is on the next invoice, and which lines staff added', () => {
+    const { upcoming, separate } = summarizeInvoiceDrafts([
+      draft('acme-2027-01-01', { send: 'OnDate', lines: [hands] }, { total: '270.00' }),
+      draft('acme-2026-12-01', { send: 'OnDate', date: '2026-12-01T00:00:00Z' }, { phase: 'Sent' }),
     ]);
+    expect(upcoming).toMatchObject({
+      name: 'acme-2027-01-01',
+      date: '2027-01-01T00:00:00Z',
+      total: '270.00',
+      tax: null,
+      lines: [
+        {
+          source: 'Staff',
+          description: 'Remote hands',
+          servicePeriod: { start: '2026-12-15', end: '2026-12-16' },
+          amount: '300.00',
+          discount: '30.00',
+          addedBy: 'staff@datum.net',
+          note: 'ticket 123',
+        },
+      ],
+    });
+    expect(separate).toEqual([]);
   });
 
-  it('counts the charges past its cap', () => {
-    const many = Array.from({ length: 34 }, (_, i) => charge(`c-${i}`, {}));
-    const summary = summarizeCharges({ charges: many, drafts: [], invoices: [] });
-    expect(summary.charges).toHaveLength(30);
-    expect(summary.moreCharges).toBe(4);
+  it('gives a separate invoice its tax, but never for lines that have changed since', () => {
+    const preview = { observedGeneration: 2, tax: '27.00', amountDue: '297.00' };
+    const own = (observedGeneration: number) =>
+      summarizeInvoiceDrafts([
+        draft(
+          'own',
+          { send: 'Manual', lines: [hands], daysUntilDue: 45 },
+          { total: '270.00', preview: { ...preview, observedGeneration } }
+        ),
+      ]);
+    expect(own(2).upcoming).toBeNull();
+    expect(own(2).separate).toMatchObject([
+      { name: 'own', daysUntilDue: 45, tax: '27.00', amountDue: '297.00' },
+    ]);
+    expect(own(1).separate).toMatchObject([{ tax: null, amountDue: null }]);
+  });
+
+  it('says why an invoice is held, and counts what it leaves out', () => {
+    const { upcoming } = summarizeInvoiceDrafts([
+      draft(
+        'held',
+        { send: 'OnDate', lines: Array.from({ length: 33 }, () => hands) },
+        { phase: 'Held', holds: [{ check: 'MissingDays', message: 'usage is late' }] }
+      ),
+    ]);
+    expect(upcoming).toMatchObject({
+      phase: 'Held',
+      heldBecause: ['usage is late'],
+      moreLines: 3,
+    });
+    expect(upcoming?.lines).toHaveLength(30);
   });
 });
 

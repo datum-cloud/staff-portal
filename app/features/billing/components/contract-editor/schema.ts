@@ -1,12 +1,4 @@
 import {
-  CHARGE_PERIOD_MAX_YEARS_AHEAD,
-  CHARGE_PERIOD_MAX_YEARS_BACK,
-  CHARGE_PERIOD_MAX_YEARS_LONG,
-  formatUtcDay,
-  servicePeriodShapeProblems,
-  type ServicePeriodProblem,
-} from '../../lib/charges';
-import {
   contractInvoiceDay,
   contractStartFromDate,
   feeEndedBefore,
@@ -23,6 +15,14 @@ import {
 } from '../../lib/contract';
 import type { ListFeeRow } from '../../lib/contract-list-fees';
 import { RATE_AMOUNT_PATTERN, type UsageRow } from '../../lib/contract-usage';
+import {
+  CHARGE_PERIOD_MAX_YEARS_AHEAD,
+  CHARGE_PERIOD_MAX_YEARS_BACK,
+  CHARGE_PERIOD_MAX_YEARS_LONG,
+  formatUtcDay,
+  servicePeriodShapeProblems,
+  type ServicePeriodProblem,
+} from '../../lib/invoice-line-values';
 import { t } from '@lingui/core/macro';
 import { z } from 'zod';
 

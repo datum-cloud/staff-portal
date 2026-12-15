@@ -12,18 +12,13 @@ import {
   billingArrangementListForOrgQuery,
   billingEntitlementForAccountQuery,
   changeContractFees,
-  chargeDraftListForAccountQuery,
   changeInvoiceDraft,
-  chargeListForAccountQuery,
   contractDraftQuery,
   contractOfferListQuery,
-  createCharge,
   createBillingArrangement,
   createBillingArrangementDecline,
   createOffer,
   createSeparateInvoice,
-  deleteCharge,
-  deleteChargeDraft,
   deleteInvoiceDraft,
   discardContractDraft,
   invoiceDraftListForAccountQuery,
@@ -35,7 +30,6 @@ import {
   patchBillingAccountContact,
   patchBillingArrangement,
   previewNextInvoice,
-  saveChargeDraft,
   publishContractDraft,
   publishOffer,
   saveContractDraft,
@@ -50,7 +44,6 @@ import {
   type SaveContractDraftInput,
   type SetUpContractInput,
 } from '../apis/billing.api';
-import type { ChargeDraft, ChargeDraftSpec, ChargeSpec } from '@/features/billing/lib/charges';
 import type { ContactMergePatch } from '@/features/billing/lib/contact-details';
 import {
   isSettling,
@@ -81,10 +74,6 @@ export const billingQueryKeys = {
   paymentMethods: (orgName: string) => ['billing-accounts', 'payment-methods', orgName] as const,
   paymentMethodsAll: ['billing-accounts', 'payment-methods', 'all'] as const,
   invoices: (orgName: string) => ['billing-accounts', 'invoices', orgName] as const,
-  charges: (orgName: string, accountName: string) =>
-    ['billing-accounts', 'charges', orgName, accountName] as const,
-  chargeDrafts: (orgName: string, accountName: string) =>
-    ['billing-accounts', 'charge-drafts', orgName, accountName] as const,
   invoiceDrafts: (orgName: string, accountName: string) =>
     ['billing-accounts', 'invoice-drafts', orgName, accountName] as const,
   offers: {
@@ -431,15 +420,13 @@ export const useDiscardContractDraftMutation = (orgName: string, accountName: st
 export const usePreviewNextInvoiceMutation = (
   orgName: string,
   accountName: string,
-  contractDraft?: ContractDraftPreview,
-  chargeDraft?: string
+  contractDraft?: ContractDraftPreview
 ) =>
   useMutation({
     mutationFn: (options?: { draft?: boolean }) =>
       previewNextInvoice(orgName, accountName, {
         draft: options?.draft,
         contractDraft,
-        chargeDraft,
       }),
   });
 
@@ -572,75 +559,6 @@ export const useDeclineBillingArrangementApplicationMutation = (
 // ─── Charges ─────────────────────────────────────────────────────────────────
 
 /** The account's charges, and whether the API serves charges at all. */
-export const useChargeListForAccountQuery = (orgName: string, accountName: string) =>
-  useQuery({
-    queryKey: billingQueryKeys.charges(orgName, accountName),
-    queryFn: () => chargeListForAccountQuery(orgName, accountName),
-    enabled: !!orgName && !!accountName,
-    staleTime: 60 * 1000,
-  });
-
-export const useCreateChargeMutation = (orgName: string, accountName: string) => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ spec, name }: { spec: ChargeSpec; name: string }) =>
-      createCharge(orgName, spec, name),
-    // Refreshed after a failure too: a create can land even when its
-    // response is lost, and staff should see it before trying again.
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: billingQueryKeys.charges(orgName, accountName) }),
-  });
-};
-
-export const useChargeDraftListForAccountQuery = (orgName: string, accountName: string) =>
-  useQuery({
-    queryKey: billingQueryKeys.chargeDrafts(orgName, accountName),
-    queryFn: () => chargeDraftListForAccountQuery(orgName, accountName),
-    enabled: !!orgName && !!accountName,
-    staleTime: 60 * 1000,
-  });
-
-/** Saves a charge draft: a new one, or the one read, as `draft`. */
-export const useSaveChargeDraftMutation = (orgName: string, accountName: string) => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      spec,
-      draft,
-      annotations,
-    }: {
-      spec: ChargeDraftSpec;
-      draft?: ChargeDraft;
-      /** Set annotations replace the draft's; undefined ones are removed. */
-      annotations?: Record<string, string | undefined>;
-    }) => saveChargeDraft(orgName, accountName, spec, draft, annotations),
-    onSettled: () =>
-      queryClient.invalidateQueries({
-        queryKey: billingQueryKeys.chargeDrafts(orgName, accountName),
-      }),
-  });
-};
-
-export const useDeleteChargeDraftMutation = (orgName: string, accountName: string) => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (draftName: string) => deleteChargeDraft(orgName, draftName),
-    onSettled: () =>
-      queryClient.invalidateQueries({
-        queryKey: billingQueryKeys.chargeDrafts(orgName, accountName),
-      }),
-  });
-};
-
-export const useDeleteChargeMutation = (orgName: string, accountName: string) => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (chargeName: string) => deleteCharge(orgName, chargeName),
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: billingQueryKeys.charges(orgName, accountName) }),
-  });
-};
-
 /** How soon the page looks again while billing works out a total, tax or a send. */
 const INVOICE_DRAFT_SETTLING_INTERVAL = 4000;
 

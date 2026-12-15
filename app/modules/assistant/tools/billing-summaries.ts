@@ -6,17 +6,6 @@ import {
   type HealthSeverity,
 } from '@/features/billing/lib/account-health';
 import {
-  chargeAmounts,
-  chargeDraftAddedCount,
-  chargeDraftTotal,
-  centsText,
-  getChargeStatus,
-  isChargeRemovable,
-  sortChargesNewestFirst,
-  type Charge,
-  type ChargeDraft,
-} from '@/features/billing/lib/charges';
-import {
   CONTRACT_CURRENCY,
   contractBillingDay,
   contractInvoiceDay,
@@ -40,6 +29,13 @@ import {
   upcomingInvoices,
   type ScheduledInvoice,
 } from '@/features/billing/lib/contract-schedule';
+import {
+  currentPreview,
+  linePeriod,
+  separateInvoices,
+  upcomingInvoice,
+  type InvoiceDraft,
+} from '@/features/billing/lib/invoice-drafts';
 import {
   getAmountOwed,
   getDaysOverdue,
@@ -596,114 +592,42 @@ export function summarizeUsage(dashboard: OrgUsageDashboardData) {
   };
 }
 
-/** Most charges listed for an account, newest first. */
-const MAX_CHARGES = 30;
-/** Most charge drafts listed, and most lines of each. */
-const MAX_CHARGE_DRAFTS = 5;
-const MAX_DRAFT_LINES = 10;
-
-/** Set by billing's webhook: who added the charge. */
-const CHARGE_ADDED_BY_ANNOTATION = 'billing.miloapis.com/added-by';
-
-/** Where a charge is, in words the assistant can repeat. */
-const CHARGE_STATE = {
-  // On the account's next invoice.
-  next: 'NextInvoice',
-  // On an invoice of its own, being issued.
-  now: 'InvoicingNow',
-  invoiced: 'Invoiced',
-  // Not on an invoice yet; `waitingFor` says why.
-  waiting: 'Waiting',
-  // The billing provider refused it; staff remove it and add a corrected one.
-  failed: 'Failed',
-} as const;
+/** Most separate invoices listed, and most lines of each invoice. */
+const MAX_SEPARATE_INVOICES = 10;
+const MAX_DRAFT_LINES = 30;
 
 /**
- * One charge staff added to the account. `invoices` are the account's, to
- * give an invoiced charge its invoice's number and document.
+ * An invoice that hasn't gone out: the account's upcoming one, or one staff
+ * are preparing. The customer can't see it until it's sent.
  */
-export function summarizeCharge(charge: Charge, invoices: readonly Invoice[] = []) {
-  const { spec } = charge;
-  const status = getChargeStatus(charge);
-  const computed = chargeAmounts(spec.quantity, spec.unitAmount ?? '', spec.discountPercent);
-  const invoice =
-    status.kind === 'invoiced'
-      ? invoices.find((candidate) => candidate.metadata?.name === status.invoiceName)
-      : undefined;
-  return {
-    name: charge.metadata?.name ?? '',
-    // What the invoice calls it.
-    description: spec.description || spec.servicePricingRef?.name || '',
-    // The catalog item it's for; null for a custom charge.
-    catalogItem: spec.servicePricingRef?.name ?? null,
-    quantity: spec.quantity,
-    unitAmount: spec.unitAmount ?? null,
-    // What the price is per ("hr"); for staff, never printed on the invoice.
-    pricingUnit: spec.pricingUnit || null,
-    discountPercent: spec.discountPercent ?? null,
-    // What's billed, after the discount and before tax, rounded to the cent.
-    amount: charge.status?.amountDue ?? (computed.ok ? centsText(computed.amountDue) : null),
-    currency: spec.currency ?? 'USD',
-    servicePeriod: spec.servicePeriod ?? null,
-    state: CHARGE_STATE[status.kind],
-    // When it's invoiced, for a charge on the next invoice.
-    invoiceAt: status.kind === 'next' ? (status.invoiceAt ?? null) : null,
-    // An invoice-now charge's own due date, in days after its invoice is
-    // sent; null when it's due by the account's payment terms.
-    daysUntilDue: spec.daysUntilDue ?? null,
-    // Staff can remove a charge until the provider puts it on its invoice;
-    // after that a mistake is corrected with a credit note.
-    removable: isChargeRemovable(charge),
-    removableUntil: status.kind === 'next' ? (status.removableUntil ?? null) : null,
-    invoice:
-      status.kind === 'invoiced'
-        ? {
-            name: status.invoiceName,
-            number: invoice
-              ? getStripeInvoiceNumber(invoice) || invoice.status?.number || null
-              : null,
-            documentUrl: invoice?.status?.documentUri ?? null,
-          }
-        : null,
-    ...(status.kind === 'waiting' && (status.reason || status.message)
-      ? { waitingFor: status.reason ?? null, waitingMessage: status.message ?? null }
-      : {}),
-    ...(status.kind === 'failed' ? { failure: status.message ?? null } : {}),
-    addedBy: charge.metadata?.annotations?.[CHARGE_ADDED_BY_ANNOTATION] ?? null,
-    addedAt: charge.metadata?.creationTimestamp ?? null,
-    // Staff-only context; never repeat it to the customer.
-    note: spec.note?.trim() || null,
-  };
-}
-
-/**
- * Charges staff are preparing and haven't sent: nothing in a draft is
- * billed. `chargeNames` are the account's charges, to tell a draft whose
- * send stopped partway.
- */
-export function summarizeChargeDraft(draft: ChargeDraft, chargeNames: ReadonlySet<string>) {
-  const total = chargeDraftTotal(draft);
-  const lines = draft.spec.lines;
+export function summarizeInvoiceDraft(draft: InvoiceDraft) {
+  const lines = draft.spec?.lines ?? [];
+  const preview = currentPreview(draft);
   return {
     name: draft.metadata?.name ?? '',
-    savedAt: draft.metadata?.creationTimestamp ?? null,
-    // When its charges would be invoiced once sent: NextInvoice or Now.
-    invoiceTiming: draft.spec.invoice ?? 'NextInvoice',
-    // Days after the invoice is sent that it's due; null for the account's terms.
-    daysUntilDue: draft.spec.daysUntilDue ?? null,
-    lineCount: lines.length,
-    // Before tax; null while a line is left to its catalog item's price.
-    total: total === null ? null : centsText(total),
+    // When the upcoming invoice goes out; the day a separate one was started.
+    date: draft.spec?.date ?? null,
+    // Draft, Frozen (about to go out) or Held (waiting for staff).
+    phase: draft.status?.phase ?? 'Draft',
+    heldBecause: (draft.status?.holds ?? []).map((hold) => hold.message),
+    daysUntilDue: draft.spec?.daysUntilDue ?? null,
     currency: 'USD',
-    // Lines already added as charges by a send that stopped partway.
-    linesAlreadyAdded: chargeDraftAddedCount(draft, chargeNames),
+    // After discounts, before tax.
+    total: draft.status?.total ?? null,
+    // Only on a separate invoice, once Stripe has worked it out.
+    tax: preview?.tax ?? null,
+    amountDue: preview?.amountDue ?? null,
     lines: lines.slice(0, MAX_DRAFT_LINES).map((line) => ({
-      description: line.description || line.servicePricingRef?.name || '',
-      quantity: line.quantity,
+      // Staff for a line someone added; Service, Usage or Credit for billing's own.
+      source: line.source,
+      description: line.description,
+      servicePeriod: linePeriod(line) ?? null,
+      quantity: line.quantity ?? null,
+      unit: line.unit ?? null,
       unitAmount: line.unitAmount ?? null,
-      pricingUnit: line.pricingUnit || null,
-      discountPercent: line.discountPercent ?? null,
-      servicePeriod: line.servicePeriod ?? null,
+      amount: line.amount,
+      discount: line.discount ?? null,
+      addedBy: line.addedBy ?? null,
       // Staff-only context; never repeat it to the customer.
       note: line.note?.trim() || null,
     })),
@@ -711,29 +635,14 @@ export function summarizeChargeDraft(draft: ChargeDraft, chargeNames: ReadonlySe
   };
 }
 
-/** An account's charges, newest first, and its charge drafts. */
-export function summarizeCharges({
-  charges,
-  drafts,
-  invoices,
-}: {
-  charges: Charge[];
-  drafts: ChargeDraft[];
-  invoices: readonly Invoice[];
-}) {
-  const sorted = sortChargesNewestFirst(charges);
-  const names = new Set(charges.map((charge) => charge.metadata?.name ?? ''));
-  const newestDrafts = [...drafts].sort((a, b) =>
-    (b.metadata?.creationTimestamp ?? '').localeCompare(a.metadata?.creationTimestamp ?? '')
-  );
+/** An account's invoices that haven't gone out: the upcoming one and those staff are preparing. */
+export function summarizeInvoiceDrafts(drafts: InvoiceDraft[]) {
+  const upcoming = upcomingInvoice(drafts);
+  const separate = separateInvoices(drafts);
   return {
-    chargeCount: charges.length,
-    charges: sorted.slice(0, MAX_CHARGES).map((charge) => summarizeCharge(charge, invoices)),
-    moreCharges: Math.max(0, sorted.length - MAX_CHARGES),
-    drafts: newestDrafts
-      .slice(0, MAX_CHARGE_DRAFTS)
-      .map((draft) => summarizeChargeDraft(draft, names)),
-    moreDrafts: Math.max(0, newestDrafts.length - MAX_CHARGE_DRAFTS),
+    upcoming: upcoming ? summarizeInvoiceDraft(upcoming) : null,
+    separate: separate.slice(0, MAX_SEPARATE_INVOICES).map(summarizeInvoiceDraft),
+    moreSeparate: Math.max(0, separate.length - MAX_SEPARATE_INVOICES),
   };
 }
 

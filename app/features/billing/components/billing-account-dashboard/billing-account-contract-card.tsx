@@ -1,5 +1,4 @@
 import { useAccountInvoices, useContractNextInvoice } from '../../hooks';
-import { formatUnitPrice, parseUnitPrice } from '../../lib/charges';
 import {
   CONTRACT_CURRENCY,
   contractBillingDay,
@@ -19,6 +18,7 @@ import {
   type ScheduledInvoice,
 } from '../../lib/contract-schedule';
 import { invoiceForBillingDate } from '../../lib/contract-view';
+import { formatUnitPrice, parseUnitPrice } from '../../lib/invoice-line-values';
 import {
   DEFAULT_SERVICE_PRICING_NAMESPACE,
   formatMoney,

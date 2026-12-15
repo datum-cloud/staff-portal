@@ -362,70 +362,53 @@ describe('getBillingAccountContract', () => {
   });
 });
 
-describe('listBillingAccountCharges', () => {
-  const charge = (name: string, accountName: string) => ({
-    metadata: { name, creationTimestamp: '2026-11-18T10:00:00Z' },
+describe('getBillingAccountUpcomingInvoices', () => {
+  const draft = (name: string, accountName: string) => ({
+    metadata: { name },
     spec: {
       billingAccountRef: { name: accountName },
-      description: 'Install',
-      quantity: '1',
-      unitAmount: '100.00',
-      invoice: 'NextInvoice',
+      date: '2027-01-01T00:00:00Z',
+      send: 'OnDate',
+      lines: [{ source: 'Staff', description: 'Install', amount: '100.00' }],
     },
-    status: { phase: 'Scheduled' },
+    status: { phase: 'Draft', total: '100.00' },
   });
+  const ask = () =>
+    run('getBillingAccountUpcomingInvoices', { orgName: 'org-acme', billingAccountName: 'acme' });
 
-  it("lists only the account's charges, and whether it takes more", async () => {
+  it("gives only the account's own invoices", async () => {
     serve({
-      [`${ORG_BILLING}/billingaccounts/acme`]: account('acme', {
-        conditions: [{ type: 'InvoiceWriterReady', status: 'True' }],
-      }),
-      [`${ORG_BILLING}/charges`]: {
+      [`${ORG_BILLING}/billingaccounts/acme`]: account(),
+      [`${ORG_BILLING}/invoicedrafts`]: {
         items: [
-          charge('mine', 'acme'),
-          charge('theirs', 'other'),
-          { ...charge('going', 'acme'), metadata: { name: 'going', deletionTimestamp: 'x' } },
+          { ...draft('going', 'acme'), metadata: { name: 'going', deletionTimestamp: 'x' } },
+          draft('theirs', 'other'),
+          draft('mine', 'acme'),
         ],
       },
-      // Milo answers 403 for a resource it doesn't serve yet: no drafts.
-      [`${ORG_BILLING}/chargedrafts`]: forbidden,
-      [`${ORG_BILLING}/invoices`]: { items: [] },
     });
-    const result = await run('listBillingAccountCharges', {
-      orgName: 'org-acme',
-      billingAccountName: 'acme',
-    });
-    expect(result).toMatchObject({
+    expect(await ask()).toMatchObject({
       served: true,
-      acceptsCharges: true,
-      chargeCount: 1,
-      charges: [{ name: 'mine', state: 'NextInvoice', removable: true, amount: '100.00' }],
-      drafts: [],
+      upcoming: { name: 'mine', total: '100.00', lines: [{ source: 'Staff' }] },
+      separate: [],
       truncatedList: false,
-      url: '/customers/billing-accounts/org-acme/acme',
+      url: '/customers/billing-accounts/org-acme/acme/invoices',
     });
   });
 
-  it("says charges aren't there when the API doesn't serve them", async () => {
+  it("says they aren't there when the API doesn't serve them", async () => {
     serve({ [`${ORG_BILLING}/billingaccounts/acme`]: account() });
-    const result = await run('listBillingAccountCharges', {
-      orgName: 'org-acme',
-      billingAccountName: 'acme',
-    });
+    const result = await ask();
     expect(result).toMatchObject({ served: false });
-    expect(result).not.toHaveProperty('charges');
+    expect(result).not.toHaveProperty('upcoming');
   });
 
   it('passes on any other failure', async () => {
     serve({
       [`${ORG_BILLING}/billingaccounts/acme`]: account(),
-      [`${ORG_BILLING}/charges`]: forbidden,
+      [`${ORG_BILLING}/invoicedrafts`]: forbidden,
     });
-    const result = await run('listBillingAccountCharges', {
-      orgName: 'org-acme',
-      billingAccountName: 'acme',
-    });
-    expect(result).toEqual(forbidden);
+    expect(await ask()).toEqual(forbidden);
   });
 });
 

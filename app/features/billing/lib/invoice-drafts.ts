@@ -7,9 +7,8 @@ import {
   currentBillingPeriod,
   decimalText,
   priceText,
-  type ChargeFormValues,
   type ServicePeriod,
-} from './charges';
+} from './invoice-line-values';
 import type {
   ComMiloapisBillingV1Alpha1BillingAccount,
   ComMiloapisBillingV1Alpha1InvoiceDraft,
@@ -88,8 +87,27 @@ export const currentPreview = (draft: InvoiceDraft) => {
 
 // ─── Lines ───────────────────────────────────────────────────────────────────
 
-/** A staff line as the line dialog holds it. */
-export type LineFormValues = Omit<ChargeFormValues, 'invoice' | 'dueBy' | 'daysUntilDue'>;
+/** A staff line as the line dialog holds it, as typed. */
+export interface LineFormValues {
+  /**
+   * The item: CATALOG_ITEM_PREFIX and a pricing's name, or a custom item's
+   * name; empty until one is picked.
+   */
+  item: string;
+  description: string;
+  quantity: string;
+  unitAmount: string;
+  /** What the price is per, such as "hr"; empty for "unit". Shown in the portals only. */
+  pricingUnit: string;
+  taxCode: string;
+  notTaxable: boolean;
+  discountPercent: string;
+  /** Staff chose the supply date; unticked, billing stores the current billing period. */
+  setPeriod: boolean;
+  periodStart: string;
+  periodEnd: string;
+  note: string;
+}
 
 export const emptyLineFormValues = (): LineFormValues => ({
   item: '',
