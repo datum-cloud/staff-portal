@@ -78,6 +78,9 @@ overrides:
   # chrome-remote-interface.
   ws@7: ^7.5.14
   ws@8: ^8.23.0
+  # GHSA-rfgr-cjwv-66j6. @hey-api/shared pins 7.8.4 exactly, so the lockfile can't move
+  # it on its own.
+  semver@7: ^7.8.6
   # Peers the latest releases have not caught up with; npm ignored them
   # through legacy-peer-deps. Each already ran on these versions under npm.
   '@datum-cloud/activity-ui>monaco-editor': 'catalog:'
