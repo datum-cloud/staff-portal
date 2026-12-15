@@ -1,6 +1,10 @@
-import { formatChargeAmount, formatServicePeriod, formatUnitPrice } from '../../lib/charges';
 import { currentPreview, linePeriod, type InvoiceDraft } from '../../lib/invoice-drafts';
 import type { InvoiceDraftLine } from '../../lib/invoice-drafts';
+import {
+  formatChargeAmount,
+  formatServicePeriod,
+  formatUnitPrice,
+} from '../../lib/invoice-line-values';
 import { formatMoney } from '../../utils';
 import { ACTION_ICONS } from '@/utils/config/icons.config';
 import { Badge } from '@datum-cloud/datum-ui/badge';

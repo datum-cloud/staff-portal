@@ -10,39 +10,31 @@ import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import type {
   ComMiloapisBillingV1Alpha1BillingAccount,
-  ComMiloapisBillingV1Alpha1Charge,
-  ComMiloapisBillingV1Alpha1ChargeDraft,
   ComMiloapisBillingV1Alpha1ServicePricing,
 } from '@openapi/billing.miloapis.com/v1alpha1';
 
 /**
- * Charges staff add to a billing account: a catalog item or a custom one,
- * billed once on the account's next invoice or straight away. See
- * milo-os/billing docs/enhancements/staff-charges.md.
+ * What a line staff add to an invoice is made of: its quantity and price, its
+ * dates, and the price list item it's for. The rules are billing's, checked
+ * as staff type.
  */
 
-export type Charge = ComMiloapisBillingV1Alpha1Charge;
-export type ChargeSpec = Charge['spec'];
-/** Charges staff saved to check and send later: several lines, still editable. */
-export type ChargeDraft = ComMiloapisBillingV1Alpha1ChargeDraft;
-export type ChargeDraftSpec = ChargeDraft['spec'];
-export type ChargeDraftLine = ChargeDraftSpec['lines'][number];
 type BillingAccount = ComMiloapisBillingV1Alpha1BillingAccount;
 type ServicePricing = ComMiloapisBillingV1Alpha1ServicePricing;
 
 /**
  * Set by openmeter-provider once the account's invoices are written by the
- * invoice writer. Billing refuses charges on any other account.
+ * invoice writer. Billing can't send a separate invoice to any other account.
  */
 export const INVOICE_WRITER_READY_CONDITION = 'InvoiceWriterReady';
 
-/** Whether the account takes charges: its InvoiceWriterReady condition is True. */
+/** Whether the account can be sent an invoice: its InvoiceWriterReady condition is True. */
 export const isInvoiceWriterReady = (account: BillingAccount): boolean =>
   account.status?.conditions?.some(
     (condition) => condition.type === INVOICE_WRITER_READY_CONDITION && condition.status === 'True'
   ) ?? false;
 
-/** Labels the pricing custom charges bill as, which the item picker leaves out. */
+/** Labels the pricing custom items bill as, which the item picker leaves out. */
 export const CHARGE_PURPOSE_LABEL = 'billing.miloapis.com/purpose';
 export const CUSTOM_CHARGE_PURPOSE = 'custom-charge';
 
@@ -310,13 +302,6 @@ export const billingPeriodContaining = (billingDay: number, date: Date): Service
 export const currentBillingPeriod = (account: BillingAccount, now: Date): ServicePeriod =>
   billingPeriodContaining(chargeBillingDay(account, now), now);
 
-/** The billing period after the current one. */
-export const nextBillingPeriod = (account: BillingAccount, now: Date): ServicePeriod => {
-  const current = currentBillingPeriod(account, now);
-  const nextStart = parseIsoDay(addDays(current.end, 1)) ?? now;
-  return billingPeriodContaining(chargeBillingDay(account, now), nextStart);
-};
-
 /** Whether a supply date ends before the current billing period starts. */
 export const isBeforePeriod = (end: string, current: ServicePeriod): boolean =>
   Boolean(parseIsoDay(end)) && end < current.start;
@@ -390,75 +375,12 @@ export const CATALOG_ITEM_PREFIX = 'pricing:';
 export const catalogPricingName = (item: string): string | undefined =>
   item.startsWith(CATALOG_ITEM_PREFIX) ? item.slice(CATALOG_ITEM_PREFIX.length) : undefined;
 
-export type ChargeInvoiceTiming = NonNullable<ChargeSpec['invoice']>;
-
-/** The add charge form's values, as typed. */
-export interface ChargeFormValues {
-  /**
-   * The item: CATALOG_ITEM_PREFIX and a pricing's name, or a custom item's
-   * name; empty until one is picked.
-   */
-  item: string;
-  description: string;
-  quantity: string;
-  unitAmount: string;
-  /** What the price is per, such as "hr"; empty for "unit". Shown in the portals only. */
-  pricingUnit: string;
-  taxCode: string;
-  notTaxable: boolean;
-  discountPercent: string;
-  /** Staff chose the supply date; unticked, billing stores the current billing period. */
-  setPeriod: boolean;
-  periodStart: string;
-  periodEnd: string;
-  note: string;
-  /** When every line is invoiced; the form's, not each line's. */
-  invoice: ChargeInvoiceTiming;
-  /**
-   * When an invoice-now invoice is due, for an account on payment terms: by
-   * its terms, or in `daysUntilDue` days. For every line, like `invoice`.
-   */
-  dueBy: ChargeDueBy;
-  daysUntilDue: string;
-}
-
-/** How an invoice-now invoice's due date is set: the account's terms, or a number of days. */
-export type ChargeDueBy = 'terms' | 'days';
-
 /** The most characters billing takes in a charge's pricingUnit. */
 export const MAX_CHARGE_PRICING_UNIT = 32;
 
 /** The fewest and most days billing takes in daysUntilDue. */
 export const MIN_DAYS_UNTIL_DUE = 1;
 export const MAX_DAYS_UNTIL_DUE = 365;
-
-export const emptyChargeFormValues = (): ChargeFormValues => ({
-  item: '',
-  description: '',
-  quantity: '1',
-  unitAmount: '',
-  pricingUnit: '',
-  taxCode: '',
-  notTaxable: false,
-  discountPercent: '',
-  setPeriod: false,
-  periodStart: '',
-  periodEnd: '',
-  note: '',
-  invoice: 'NextInvoice',
-  dueBy: 'terms',
-  daysUntilDue: '',
-});
-
-/** The form's fields that hold when every line is invoiced and due. */
-export type ChargeTimingValues = Pick<ChargeFormValues, 'invoice' | 'dueBy' | 'daysUntilDue'>;
-
-/** The timing fields of the form's values, to carry over to another line. */
-export const chargeTimingValues = (values: ChargeTimingValues): ChargeTimingValues => ({
-  invoice: values.invoice,
-  dueBy: values.dueBy,
-  daysUntilDue: values.daysUntilDue,
-});
 
 /**
  * Whether the account is on payment terms: its invoices are sent, to be
@@ -474,21 +396,6 @@ export const parseDaysUntilDue = (value: string | undefined): number | null => {
   if (!/^\d{1,3}$/.test(trimmed)) return null;
   const days = Number(trimmed);
   return days >= MIN_DAYS_UNTIL_DUE && days <= MAX_DAYS_UNTIL_DUE ? days : null;
-};
-
-/**
- * The daysUntilDue to send: only for charges invoiced now, to an account on
- * payment terms, when staff chose a number of days. Billing refuses it
- * otherwise; left out, the invoice is due by the account's terms.
- */
-export const chargeDaysUntilDue = (
-  values: ChargeTimingValues,
-  account: BillingAccount
-): number | undefined => {
-  if (values.invoice !== 'Now' || values.dueBy !== 'days' || !isOnPaymentTerms(account)) {
-    return undefined;
-  }
-  return parseDaysUntilDue(values.daysUntilDue) ?? undefined;
 };
 
 /** The UTC day `days` days after `now`, which an invoice sent today is due on. */
@@ -508,276 +415,6 @@ export const decimalText = (value: string): string => {
 export const priceText = (value: string): string => {
   const parsed = parseUnitPrice(value);
   return parsed === null ? value.trim() : unitPriceText(parsed);
-};
-
-/**
- * The Charge's spec from the form. A catalog item's description, price and
- * tax are sent as staff left them, so what's stored is what they saw; a
- * catalog item without a tax code is sent as taxable, so billing doesn't
- * fill in the pricing's code staff removed. An unticked supply date is
- * left out, for billing to store the account's current billing period. An
- * empty unit is left out too: billing fills in the catalog item's.
- * `daysUntilDue` (see chargeDaysUntilDue) is sent only on a charge invoiced
- * now.
- */
-export const buildChargeSpec = (
-  values: ChargeFormValues,
-  accountName: string,
-  invoiceGroup?: ChargeInvoiceGroup,
-  daysUntilDue?: number
-): ChargeSpec => {
-  const pricingName = catalogPricingName(values.item);
-  const taxCode = values.taxCode.trim();
-  const tax = values.notTaxable
-    ? { taxable: false }
-    : taxCode
-      ? { code: taxCode }
-      : pricingName
-        ? { taxable: true }
-        : undefined;
-  const note = values.note.trim();
-  const discountPercent = values.discountPercent.trim();
-  const pricingUnit = values.pricingUnit.trim();
-  const invoiceNow = values.invoice === 'Now';
-  return {
-    billingAccountRef: { name: accountName },
-    ...(pricingName ? { servicePricingRef: { name: pricingName, namespace: 'milo-system' } } : {}),
-    description: values.description.trim(),
-    quantity: decimalText(values.quantity),
-    unitAmount: priceText(values.unitAmount),
-    ...(pricingUnit ? { pricingUnit } : {}),
-    currency: 'USD',
-    ...(tax ? { tax } : {}),
-    ...(discountPercent ? { discountPercent: decimalText(discountPercent) } : {}),
-    ...(values.setPeriod
-      ? { servicePeriod: { start: values.periodStart, end: values.periodEnd } }
-      : {}),
-    ...(note ? { note } : {}),
-    invoice: values.invoice,
-    ...(invoiceGroup && invoiceNow ? { invoiceGroup } : {}),
-    ...(daysUntilDue !== undefined && invoiceNow ? { daysUntilDue } : {}),
-  };
-};
-
-export type ChargeInvoiceGroup = NonNullable<ChargeSpec['invoiceGroup']>;
-
-/**
- * The invoice group for lines added together, or undefined when they don't
- * need one: a single line, or lines going on the next invoice, which they
- * join anyway. The name is picked once per dialog, so a retry joins the
- * same group.
- */
-export const chargeInvoiceGroup = (
-  invoice: ChargeInvoiceTiming,
-  lines: number,
-  name: string
-): ChargeInvoiceGroup | undefined =>
-  invoice === 'Now' && lines > 1 ? { name, size: lines } : undefined;
-
-/** A name for an invoice group: "invoice-x7k2p". */
-export const chargeInvoiceGroupName = (suffix: string = randomNameSuffix()): string =>
-  `invoice-${suffix}`;
-
-/**
- * The annotation on a charge draft that records a send under way: each
- * line's charge name, in the draft's line order, and the invoice group
- * they join. It's written before the first charge is added, so a send that
- * stops partway can be picked up from the draft: lines whose charges exist
- * are already added (a create under the same name is a no-op), and the rest
- * join the same group.
- */
-export const CHARGE_DRAFT_SEND_ANNOTATION = 'staff-portal.datum.net/charge-send';
-
-export interface ChargeDraftSend {
-  /** Each line's charge name, in the draft's line order. */
-  names: string[];
-  group?: ChargeInvoiceGroup;
-}
-
-/** The annotations recording a send on a draft. */
-export const chargeDraftSendAnnotations = (send: ChargeDraftSend): Record<string, string> => ({
-  [CHARGE_DRAFT_SEND_ANNOTATION]: JSON.stringify(send),
-});
-
-/**
- * How many of a draft's lines are added already: those whose recorded
- * charge exists among the account's charges.
- */
-export const chargeDraftAddedCount = (
-  draft: ChargeDraft,
-  chargeNames: ReadonlySet<string>
-): number => readChargeDraftSend(draft)?.names.filter((name) => chargeNames.has(name)).length ?? 0;
-
-/**
- * A draft's recorded send, if it has one that fits its lines. A record that
- * doesn't parse, or names a different number of lines, is ignored: the
- * draft is then sent afresh.
- */
-export const readChargeDraftSend = (
-  draft: ChargeDraft | undefined
-): ChargeDraftSend | undefined => {
-  const raw = draft?.metadata?.annotations?.[CHARGE_DRAFT_SEND_ANNOTATION];
-  if (!raw || !draft) return undefined;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed !== 'object' || parsed === null) return undefined;
-    const { names, group } = parsed as { names?: unknown; group?: unknown };
-    if (!Array.isArray(names) || !names.every((name) => typeof name === 'string' && name)) {
-      return undefined;
-    }
-    if (names.length !== draft.spec.lines.length) return undefined;
-    if (group === undefined) return { names };
-    const g = group as { name?: unknown; size?: unknown };
-    if (typeof g.name !== 'string' || typeof g.size !== 'number') return undefined;
-    return { names, group: { name: g.name, size: g.size } };
-  } catch {
-    return undefined;
-  }
-};
-
-/**
- * A charge draft's spec from the dialog's lines: each line as its Charge
- * would be sent, without the account and timing the draft gives them all.
- * `daysUntilDue` (see chargeDaysUntilDue) is the draft's, for every line,
- * and kept only when they're invoiced now.
- */
-export const buildChargeDraftSpec = (
-  lines: ChargeFormValues[],
-  invoice: ChargeInvoiceTiming,
-  accountName: string,
-  daysUntilDue?: number
-): ChargeDraftSpec => ({
-  billingAccountRef: { name: accountName },
-  invoice,
-  ...(daysUntilDue !== undefined && invoice === 'Now' ? { daysUntilDue } : {}),
-  lines: lines.map((values) => {
-    const {
-      billingAccountRef,
-      invoice: _invoice,
-      invoiceGroup,
-      daysUntilDue: _daysUntilDue,
-      ...line
-    } = buildChargeSpec({ ...values, invoice }, accountName);
-    return line;
-  }),
-});
-
-/** A draft's timing as the add charge form holds it: when it's invoiced and due. */
-export const chargeTimingFromDraft = (spec: ChargeDraftSpec | undefined): ChargeTimingValues => {
-  const invoice = spec?.invoice ?? 'NextInvoice';
-  const days = invoice === 'Now' ? spec?.daysUntilDue : undefined;
-  return {
-    invoice,
-    dueBy: days !== undefined ? 'days' : 'terms',
-    daysUntilDue: days !== undefined ? String(days) : '',
-  };
-};
-
-/** A draft's line as the add charge form holds it, to change or send. */
-export const chargeFormValuesFromLine = (
-  line: ChargeDraftLine,
-  timing: ChargeTimingValues
-): ChargeFormValues => ({
-  item: line.servicePricingRef
-    ? `${CATALOG_ITEM_PREFIX}${line.servicePricingRef.name}`
-    : (line.description ?? ''),
-  description: line.description ?? '',
-  quantity: line.quantity,
-  unitAmount: line.unitAmount ?? '',
-  pricingUnit: line.pricingUnit ?? '',
-  taxCode: line.tax?.taxable === false ? '' : (line.tax?.code ?? ''),
-  notTaxable: line.tax?.taxable === false,
-  discountPercent: line.discountPercent ?? '',
-  setPeriod: Boolean(line.servicePeriod),
-  periodStart: line.servicePeriod?.start ?? '',
-  periodEnd: line.servicePeriod?.end ?? '',
-  note: line.note ?? '',
-  ...chargeTimingValues(timing),
-});
-
-/**
- * What a draft's lines come to before tax, from their quantities, prices
- * and discounts, or null while one of them isn't priced: a catalog line
- * left to its item's price is priced when it's sent.
- */
-export const chargeDraftTotal = (draft: ChargeDraft): bigint | null => {
-  let total = 0n;
-  for (const line of draft.spec.lines) {
-    if (!line.unitAmount) return null;
-    const amounts = chargeAmounts(line.quantity, line.unitAmount, line.discountPercent);
-    if (!amounts.ok) return null;
-    total += amounts.amountDue;
-  }
-  return total;
-};
-
-/** Whether the add charge form holds nothing yet: no item, description or price. */
-export const isEmptyChargeForm = (values: ChargeFormValues): boolean =>
-  !values.item.trim() && !values.description.trim() && !values.unitAmount.trim();
-
-/** The characters Kubernetes uses for generateName suffixes: no vowels, no look-alikes. */
-const NAME_SUFFIX_ALPHABET = 'bcdfghjklmnpqrstvwxz2456789';
-
-/** Five random characters, as Kubernetes adds to a generateName. */
-export const randomNameSuffix = (): string => {
-  const bytes = crypto.getRandomValues(new Uint8Array(5));
-  return Array.from(bytes, (byte) => NAME_SUFFIX_ALPHABET[byte % NAME_SUFFIX_ALPHABET.length]).join(
-    ''
-  );
-};
-
-/**
- * A Charge's name, from a slug of its description and a random suffix:
- * "cross-connect-install-x7k2p". The add charge dialog picks it once and
- * sends the same name on every try, so a retry after a lost response finds
- * the charge already there instead of adding a second one.
- */
-export const chargeName = (description: string, suffix: string = randomNameSuffix()): string => {
-  const slug = description
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+/, '')
-    .slice(0, 40)
-    .replace(/-+$/, '');
-  return `${slug || 'charge'}-${suffix}`;
-};
-
-/** The line as the customer reads it on the invoice: never the SKU, list price or note. */
-export interface ChargeSummary {
-  description: string;
-  /** "2 × $250.00, less 10%", or empty until the quantity and price are numbers. */
-  line: string;
-  /** The amount after any discount, or empty until it can be worked out. */
-  amount: string;
-  /** The service period's dates. */
-  dates: string;
-}
-
-/** What the invoice line will say, from the form and the account's current period. */
-export const chargeSummary = (
-  values: ChargeFormValues,
-  currentPeriod: ServicePeriod
-): ChargeSummary => {
-  const qty = parseHundredths(values.quantity);
-  // The invoice has its own quantity and unit price columns, and never
-  // prints the unit, so it's left out here.
-  const base =
-    qty !== null && parseUnitPrice(values.unitAmount) !== null
-      ? `${hundredthsText(qty)} × ${formatUnitPrice(values.unitAmount)}`
-      : '';
-  const discount = values.discountPercent.trim();
-  const amounts = chargeAmounts(values.quantity, values.unitAmount, values.discountPercent);
-  const discountText = discount ? decimalText(discount) : '';
-  return {
-    description: values.description.trim(),
-    line: base && discountText ? t`${base}, less ${discountText}%` : base,
-    amount: amounts.ok ? formatChargeMoney(amounts.amountDue) : '',
-    dates: formatServicePeriod(
-      values.setPeriod ? { start: values.periodStart, end: values.periodEnd } : currentPeriod
-    ),
-  };
 };
 
 /** Stripe's smallest card charge in US dollars, in cents. */
@@ -875,170 +512,3 @@ export const sameUnitPrice = (a: string, b: string): boolean => {
   const left = parseUnitPrice(a);
   return left !== null && left === parseUnitPrice(b);
 };
-
-// ─── Status ──────────────────────────────────────────────────────────────────
-
-export type ChargeStatus =
-  | { kind: 'next'; invoiceAt?: string; removableUntil?: string; onInvoice: boolean }
-  | { kind: 'now'; daysUntilDue?: number }
-  | { kind: 'invoiced'; invoiceName: string }
-  | { kind: 'waiting'; reason?: string; message?: string }
-  | { kind: 'failed'; message?: string };
-
-/** The condition the billing provider sets once a charge is on its invoice. */
-export const CHARGE_ON_INVOICE_CONDITION = 'OnInvoice';
-
-/**
- * Whether the billing provider has put the charge on its invoice, or has
- * started to. From then on billing refuses to remove it.
- */
-export const isChargeOnInvoice = (charge: Charge): boolean =>
-  charge.status?.conditions?.some(
-    (condition) => condition.type === CHARGE_ON_INVOICE_CONDITION && condition.status === 'True'
-  ) ?? false;
-
-/** Where a charge is, from its phase and Ready condition. */
-export const getChargeStatus = (charge: Charge): ChargeStatus => {
-  const ready = charge.status?.conditions?.find((condition) => condition.type === 'Ready');
-  switch (charge.status?.phase) {
-    case 'Invoiced':
-      return { kind: 'invoiced', invoiceName: charge.status.invoiceRef?.name ?? '' };
-    case 'Failed':
-      return { kind: 'failed', message: ready?.message || ready?.reason || undefined };
-    case 'Scheduled':
-      return charge.spec.invoice === 'Now'
-        ? charge.spec.daysUntilDue !== undefined
-          ? { kind: 'now', daysUntilDue: charge.spec.daysUntilDue }
-          : { kind: 'now' }
-        : {
-            kind: 'next',
-            invoiceAt: charge.status.invoiceAt,
-            removableUntil: charge.status.removableUntil,
-            onInvoice: isChargeOnInvoice(charge),
-          };
-    default: {
-      const waiting = ready && ready.status !== 'True';
-      return {
-        kind: 'waiting',
-        reason: waiting ? ready.reason || undefined : undefined,
-        message: waiting ? ready.message || undefined : undefined,
-      };
-    }
-  }
-};
-
-/**
- * What a charge is waiting for, by its Ready condition's reason: billing
- * sets WaitingForProvider, and openmeter-provider the rest. Another reason
- * shows the condition's own message.
- */
-const waitingText = (reason: string | undefined, message: string | undefined): string => {
-  switch (reason) {
-    case 'WaitingForProvider':
-      return t`Waiting for billing`;
-    case 'WaitingForInvoiceWriter':
-      return t`Waiting for the account to move to the invoice writer`;
-    case 'WaitingForCustomer':
-      return t`Waiting for the account's billing customer`;
-    case 'WaitingForAmounts':
-      return t`Waiting for billing to work out the amount`;
-    case 'WaitingForInvoiceGroup':
-      return t`Waiting for the other lines on its invoice`;
-    default:
-      return message || t`Waiting`;
-  }
-};
-
-/** A charge's status in words, e.g. "Next invoice, Jan 1, 2027". */
-export const chargeStatusText = (status: ChargeStatus): string => {
-  switch (status.kind) {
-    case 'next':
-      if (!status.invoiceAt) return t`Next invoice`;
-      return t`Next invoice, ${formatUtcDay(status.invoiceAt)}`;
-    case 'now':
-      return status.daysUntilDue !== undefined
-        ? t`Invoicing now, due in ${status.daysUntilDue} days`
-        : t`Invoicing now`;
-    case 'invoiced':
-      return status.invoiceName ? t`Invoiced on ${status.invoiceName}` : t`Invoiced`;
-    case 'waiting':
-      return waitingText(status.reason, status.message);
-    case 'failed':
-      return status.message ? t`Failed: ${status.message}` : t`Failed`;
-  }
-};
-
-/** A UTC time as "Dec 31, 2026, 00:00 UTC". */
-const formatUtcDayTime = (value: string): string =>
-  `${formatUtcDay(value)}, ${new Date(value).toISOString().slice(11, 16)} UTC`;
-
-/**
- * Whether staff can still remove a charge: until the billing provider puts
- * it on its invoice. A next-invoice charge is held in billing until shortly
- * before its invoice date, so it can be removed until then.
- */
-export const isChargeRemovable = (charge: Charge): boolean =>
-  charge.status?.phase !== 'Invoiced' && !isChargeOnInvoice(charge);
-
-/** A short line under a charge's status, with more on hover. */
-export interface ChargeRemovalNote {
-  note: string;
-  detail?: string;
-}
-
-/**
- * A line under a charge's status about removing it: until when a held
- * charge can be removed, or, once it's on its invoice, that it can't be,
- * with how to correct it on hover. Nothing for charges that are invoiced,
- * waiting or failed.
- */
-export const chargeRemovalNote = (charge: Charge): ChargeRemovalNote | undefined => {
-  if (charge.status?.phase !== 'Scheduled') return undefined;
-  if (isChargeOnInvoice(charge)) {
-    return {
-      note: t`Can't be removed`,
-      detail: t`It's on its invoice. Once the invoice is issued, correct it with a credit note.`,
-    };
-  }
-  const until = charge.status.removableUntil;
-  return until ? { note: t`Can be removed until ${formatUtcDayTime(until)}` } : undefined;
-};
-
-/**
- * What removing a charge does. Only charges that aren't on an invoice yet
- * can be removed, so nothing is billed: a held next-invoice charge, or one
- * that's waiting or failed.
- */
-export const chargeRemovalText = (charge: Charge): string => {
-  const name = charge.spec.description || charge.metadata?.name || t`The charge`;
-  const status = getChargeStatus(charge);
-  if (!isChargeRemovable(charge)) {
-    return t`${name} is already on its invoice, so it can't be removed.`;
-  }
-  switch (status.kind) {
-    case 'next':
-      return status.removableUntil
-        ? t`${name} is held until ${formatUtcDayTime(status.removableUntil)} and isn't on an invoice yet, so removing it bills nothing.`
-        : t`${name} isn't on an invoice yet, so removing it bills nothing.`;
-    case 'failed':
-      return t`${name} didn't reach an invoice, so it won't be billed.`;
-    default:
-      return t`${name} isn't on an invoice yet, so it won't be billed.`;
-  }
-};
-
-/**
- * A charge's quantity, with its unit, and unit price as it was entered,
- * e.g. "192 hr × $26.480729" or "2 × $250.00".
- */
-export const chargeQuantityText = (spec: ChargeSpec): string => {
-  const quantity = decimalText(spec.quantity);
-  const unit = spec.pricingUnit?.trim();
-  return `${unit ? `${quantity} ${unit}` : quantity} × ${formatUnitPrice(spec.unitAmount)}`;
-};
-
-/** Charges, newest first. */
-export const sortChargesNewestFirst = (charges: Charge[]): Charge[] =>
-  [...charges].sort((a, b) =>
-    (b.metadata?.creationTimestamp ?? '').localeCompare(a.metadata?.creationTimestamp ?? '')
-  );

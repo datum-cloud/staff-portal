@@ -1,9 +1,3 @@
-import type {
-  Charge,
-  ChargeDraft,
-  ChargeDraftSpec,
-  ChargeSpec,
-} from '@/features/billing/lib/charges';
 import type { ContactMergePatch } from '@/features/billing/lib/contact-details';
 import {
   CONTRACT_BILLING_ACCOUNT_LABEL,
@@ -45,14 +39,10 @@ import {
   createBillingMiloapisComV1Alpha1NamespacedBillingArrangement,
   createBillingMiloapisComV1Alpha1NamespacedBillingArrangementDecline,
   createBillingMiloapisComV1Alpha1NamespacedBillingEntitlement,
-  createBillingMiloapisComV1Alpha1NamespacedCharge,
-  createBillingMiloapisComV1Alpha1NamespacedChargeDraft,
   createBillingMiloapisComV1Alpha1NamespacedInvoiceDraft,
   createBillingMiloapisComV1Alpha1NamespacedInvoiceRequest,
   createBillingMiloapisComV1Alpha1NamespacedServicePricing,
   createBillingMiloapisComV1Alpha1Offer,
-  deleteBillingMiloapisComV1Alpha1NamespacedCharge,
-  deleteBillingMiloapisComV1Alpha1NamespacedChargeDraft,
   deleteBillingMiloapisComV1Alpha1NamespacedInvoiceDraft,
   deleteBillingMiloapisComV1Alpha1NamespacedServicePricing,
   deleteBillingMiloapisComV1Alpha1Offer,
@@ -65,12 +55,9 @@ import {
   listBillingMiloapisComV1Alpha1NamespacedBillingArrangementApplication,
   listBillingMiloapisComV1Alpha1NamespacedBillingArrangementDecline,
   listBillingMiloapisComV1Alpha1NamespacedBillingEntitlement,
-  listBillingMiloapisComV1Alpha1NamespacedCharge,
-  listBillingMiloapisComV1Alpha1NamespacedChargeDraft,
   listBillingMiloapisComV1Alpha1NamespacedInvoiceDraft,
   patchBillingMiloapisComV1Alpha1NamespacedInvoiceDraft,
   readBillingMiloapisComV1Alpha1NamespacedInvoiceDraft,
-  replaceBillingMiloapisComV1Alpha1NamespacedChargeDraft,
   listBillingMiloapisComV1Alpha1NamespacedInvoice,
   listBillingMiloapisComV1Alpha1NamespacedPaymentMethod,
   listBillingMiloapisComV1Alpha1NamespacedServicePricing,
@@ -102,7 +89,7 @@ export type OfferSpec = NonNullable<Offer['spec']>;
 export type ServicePricing = ComMiloapisBillingV1Alpha1ServicePricing;
 type ServicePricingSpec = NonNullable<ServicePricing['spec']>;
 // One set of billing aliases, defined with the billing feature.
-export type { BillingEntitlement, Charge, Invoice, InvoiceRequest };
+export type { BillingEntitlement, Invoice, InvoiceRequest };
 
 export const billingAccountListQuery = async (params?: ListQueryParams) => {
   const response = await listBillingMiloapisComV1Alpha1BillingAccountForAllNamespaces({
@@ -1166,11 +1153,7 @@ export interface ContractDraftPreview {
 export const createInvoicePreviewRequest = async (
   orgName: string,
   accountName: string,
-  {
-    draft = false,
-    contractDraft,
-    chargeDraft,
-  }: { draft?: boolean; contractDraft?: ContractDraftPreview; chargeDraft?: string } = {}
+  { draft = false, contractDraft }: { draft?: boolean; contractDraft?: ContractDraftPreview } = {}
 ) => {
   const namespace = buildOrganizationNamespace(orgName);
   const response = await createBillingMiloapisComV1Alpha1NamespacedInvoiceRequest({
@@ -1197,7 +1180,6 @@ export const createInvoicePreviewRequest = async (
               },
             }
           : {}),
-        ...(chargeDraft ? { chargeDraftRef: { name: chargeDraft } } : {}),
       },
     },
   });
@@ -1216,20 +1198,16 @@ export const previewNextInvoice = async (
     intervalMs = 2000,
     draft = false,
     contractDraft,
-    chargeDraft,
   }: {
     attempts?: number;
     intervalMs?: number;
     draft?: boolean;
     contractDraft?: ContractDraftPreview;
-    /** A charge draft's name, to preview its lines on their own. */
-    chargeDraft?: string;
   } = {}
 ): Promise<InvoiceRequest> => {
   const created = await createInvoicePreviewRequest(orgName, accountName, {
     draft,
     contractDraft,
-    chargeDraft,
   });
   const name = created?.metadata?.name;
   if (!name) throw new Error('The preview request was not created.');
@@ -1417,211 +1395,6 @@ export const createBillingArrangementDecline = async (
     },
   });
   return response.data?.data;
-};
-
-// ─── Charges (org-namespaced, staff-added) ──────────────────────────────────
-
-/** An account's charges, and whether the API serves charges at all. */
-export interface AccountCharges {
-  items: Charge[];
-  /**
-   * False when the control plane has no Charge resource (billing without
-   * charges installed), so there's nothing to show or add.
-   */
-  served: boolean;
-  /** True when the walk stopped at its page limit, so some charges may be missing. */
-  hasMore: boolean;
-}
-
-const CHARGE_PAGE_LIMIT = 500;
-// Safety net against a runaway walk, as for invoices.
-const CHARGE_MAX_PAGES = 20;
-
-/**
- * The account's charges, not being deleted. Charges can't be selected by
- * account on the server, so every page of the org's is read and filtered
- * here. A 404 means the Charge resource isn't installed, which is answered
- * without the error toast.
- */
-export const chargeListForAccountQuery = async (
-  orgName: string,
-  accountName: string
-): Promise<AccountCharges> => {
-  const namespace = buildOrganizationNamespace(orgName);
-  let served = true;
-  const { items, hasMore } = await walkCursorPages<Charge>(
-    async (cursor) => {
-      const response = await listBillingMiloapisComV1Alpha1NamespacedCharge({
-        baseURL: getClientOrgControlPlaneBaseURL(orgName),
-        path: { namespace },
-        query: { limit: CHARGE_PAGE_LIMIT, continue: cursor },
-        validateStatus: (status) => (status >= 200 && status < 300) || status === 404,
-      });
-      if (response.status === 404) {
-        served = false;
-        return { items: [] };
-      }
-      const data = response.data?.data;
-      return { items: data?.items ?? [], continueToken: data?.metadata?.continue };
-    },
-    {
-      maxPages: CHARGE_MAX_PAGES,
-      filterPage: (page) =>
-        filterNotDeleting(page).filter(
-          (charge) => charge.spec?.billingAccountRef?.name === accountName
-        ),
-    }
-  );
-  return served ? { items, served, hasMore } : { items: [], served, hasMore: false };
-};
-
-/**
- * Adds a charge under the name the dialog picked. Billing defaults what the
- * spec leaves out. The name is the same on every try, so a 409 means an
- * earlier try got through and its response was lost: the charge is there,
- * and this one is done. Billing's refusals show on the form's fields, so
- * they skip the generic error toast.
- */
-export const createCharge = async (
-  orgName: string,
-  spec: ChargeSpec,
-  name: string
-): Promise<Charge | undefined> => {
-  const namespace = buildOrganizationNamespace(orgName);
-  try {
-    const response = await createBillingMiloapisComV1Alpha1NamespacedCharge({
-      baseURL: getClientOrgControlPlaneBaseURL(orgName),
-      path: { namespace },
-      query: { fieldManager: FIELD_MANAGER },
-      body: {
-        apiVersion: 'billing.miloapis.com/v1alpha1',
-        kind: 'Charge',
-        metadata: { name, namespace },
-        spec,
-      },
-      skipErrorToast: true,
-    });
-    return response.data?.data;
-  } catch (err) {
-    if (isAxiosError(err) && err.response?.status === 409) return undefined;
-    throw err;
-  }
-};
-
-/**
- * Removes a charge. The billing provider takes it off the account's next
- * invoice first; billing refuses once it's invoiced.
- */
-export const deleteCharge = async (orgName: string, chargeName: string) => {
-  const namespace = buildOrganizationNamespace(orgName);
-  await deleteBillingMiloapisComV1Alpha1NamespacedCharge({
-    baseURL: getClientOrgControlPlaneBaseURL(orgName),
-    path: { namespace, name: chargeName },
-  });
-};
-
-// ─── ChargeDraft (org-namespaced, staff-only) ────────────────────────────────
-
-/** An account's charge drafts, and whether billing serves them at all. */
-export interface AccountChargeDrafts {
-  items: ChargeDraft[];
-  /** False when the control plane has no ChargeDraft resource yet. */
-  served: boolean;
-}
-
-/** The account's charge drafts, newest first. */
-export const chargeDraftListForAccountQuery = async (
-  orgName: string,
-  accountName: string
-): Promise<AccountChargeDrafts> => {
-  const namespace = buildOrganizationNamespace(orgName);
-  // Milo answers 403 for a resource it doesn't serve yet, as well as for
-  // staff without the role: either way, there are no drafts to show.
-  const response = await listBillingMiloapisComV1Alpha1NamespacedChargeDraft({
-    baseURL: getClientOrgControlPlaneBaseURL(orgName),
-    path: { namespace },
-    validateStatus: (status) => (status >= 200 && status < 300) || status === 403 || status === 404,
-    skipErrorToast: true,
-  });
-  if (response.status === 403 || response.status === 404) return { items: [], served: false };
-  const items = filterNotDeleting(response.data?.data?.items ?? [])
-    .filter((draft) => draft.spec?.billingAccountRef?.name === accountName)
-    .sort((a, b) =>
-      (b.metadata?.creationTimestamp ?? '').localeCompare(a.metadata?.creationTimestamp ?? '')
-    );
-  return { items, served: true };
-};
-
-/**
- * Saves a charge draft: a new one when `draft` is undefined, otherwise the
- * draft as it was read, so a change someone else saved meanwhile is refused
- * rather than overwritten. Billing's refusals skip the generic error toast:
- * the dialog shows them.
- */
-export const saveChargeDraft = async (
-  orgName: string,
-  accountName: string,
-  spec: ChargeDraftSpec,
-  draft?: ChargeDraft,
-  annotations?: Record<string, string | undefined>
-): Promise<ChargeDraft | undefined> => {
-  const namespace = buildOrganizationNamespace(orgName);
-  // Set annotations replace the draft's, and undefined ones are removed.
-  const withAnnotations = (current?: Record<string, string>) => {
-    if (!annotations) return current;
-    const merged: Record<string, string> = { ...current };
-    for (const [key, value] of Object.entries(annotations)) {
-      if (value === undefined) delete merged[key];
-      else merged[key] = value;
-    }
-    return Object.keys(merged).length > 0 ? merged : undefined;
-  };
-  if (draft?.metadata?.name) {
-    const response = await replaceBillingMiloapisComV1Alpha1NamespacedChargeDraft({
-      baseURL: getClientOrgControlPlaneBaseURL(orgName),
-      path: { namespace, name: draft.metadata.name },
-      query: { fieldManager: FIELD_MANAGER },
-      body: {
-        ...draft,
-        metadata: { ...draft.metadata, annotations: withAnnotations(draft.metadata.annotations) },
-        spec,
-      },
-      skipErrorToast: true,
-    });
-    return response.data?.data;
-  }
-  const response = await createBillingMiloapisComV1Alpha1NamespacedChargeDraft({
-    baseURL: getClientOrgControlPlaneBaseURL(orgName),
-    path: { namespace },
-    query: { fieldManager: FIELD_MANAGER },
-    body: {
-      apiVersion: 'billing.miloapis.com/v1alpha1',
-      kind: 'ChargeDraft',
-      metadata: {
-        generateName: `${accountName}-draft-`,
-        namespace,
-        annotations: withAnnotations(undefined),
-      },
-      spec,
-    },
-    skipErrorToast: true,
-  });
-  return response.data?.data;
-};
-
-/** Discards a charge draft. One already gone counts as discarded. */
-export const deleteChargeDraft = async (orgName: string, draftName: string) => {
-  const namespace = buildOrganizationNamespace(orgName);
-  try {
-    await deleteBillingMiloapisComV1Alpha1NamespacedChargeDraft({
-      baseURL: getClientOrgControlPlaneBaseURL(orgName),
-      path: { namespace, name: draftName },
-      skipErrorToast: true,
-    });
-  } catch (err) {
-    if (isAxiosError(err) && err.response?.status === 404) return;
-    throw err;
-  }
 };
 
 // ─── InvoiceDraft (org-namespaced, staff-only) ───────────────────────────────

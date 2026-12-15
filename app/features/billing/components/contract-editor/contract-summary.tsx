@@ -1,4 +1,3 @@
-import type { ServicePeriod } from '../../lib/charges';
 import {
   CONTRACT_CURRENCY,
   contractFirstInvoiceTotal,
@@ -23,6 +22,7 @@ import {
   type ListFeeOption,
 } from '../../lib/contract-list-fees';
 import { contractInvoiceSchedule, upcomingInvoices } from '../../lib/contract-schedule';
+import type { ServicePeriod } from '../../lib/invoice-line-values';
 import { formatMoney } from '../../utils';
 import { InlineDate } from '../billing-account-dashboard/card-parts';
 import {

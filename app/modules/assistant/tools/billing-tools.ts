@@ -10,7 +10,7 @@ import {
   summarizeArrangement,
   summarizeBalance,
   summarizeBillingActivity,
-  summarizeCharges,
+  summarizeInvoiceDrafts,
   summarizeContract,
   summarizeContractDraft,
   summarizeCreditGrants,
@@ -32,17 +32,13 @@ import {
 } from './customer-tools';
 import { projectDisplayName } from './display-name';
 import {
-  isInvoiceWriterReady,
-  type Charge,
-  type ChargeDraft,
-} from '@/features/billing/lib/charges';
-import {
   CONTRACT_BILLING_ACCOUNT_LABEL,
   CONTRACT_ORGANIZATION_LABEL,
   isContractDraft,
   isContractResource,
   withDraftSnapshot,
 } from '@/features/billing/lib/contract';
+import type { InvoiceDraft } from '@/features/billing/lib/invoice-drafts';
 import { sortInvoicesPastDueFirst } from '@/features/billing/lib/invoice-summary';
 import { getArrangementsForAccount } from '@/features/billing/lib/payment-terms';
 import {
@@ -975,12 +971,13 @@ export function createBillingTools({ accessToken }: BillingToolDeps) {
       },
     }),
 
-    listBillingAccountCharges: tool({
+    getBillingAccountUpcomingInvoices: tool({
       description:
-        'List the one-off charges staff added to a billing account, newest first, and its charge drafts:' +
-        " what each is for, the amount, when it's invoiced, whether it can still be removed, and the" +
-        ' invoice it went on. Use when the operator asks what was charged, or what is about to be.' +
-        ' Notes are staff-only: never repeat them to a customer.',
+        "Get a billing account's invoices that haven't gone out: the upcoming one, with the lines on it" +
+        ' so far and when it goes out, and separate invoices staff are preparing. Says which lines' +
+        " staff added and who added them. Use when the operator asks what is about to be billed, what's" +
+        ' on the next invoice, or whether a one-off line was added. Customers cannot see these until' +
+        ' they are sent, and notes are staff-only.',
       inputSchema: z.object({
         orgName: z.string().describe('The organization resource name'),
         billingAccountName: z.string().describe('The billing account resource name'),
@@ -993,39 +990,30 @@ export function createBillingTools({ accessToken }: BillingToolDeps) {
         billingAccountName: string;
       }) => {
         const name = normalizeOrgName(orgName);
-        const [accountResult, chargesResult, draftsResult, invoicesResult] = await Promise.all([
+        const [accountResult, draftsResult] = await Promise.all([
           datumGet(orgBillingPath(name, `billingaccounts/${billingAccountName}`), accessToken),
-          datumListAll(orgBillingPath(name, 'charges?limit=500'), accessToken),
-          datumGet(orgBillingPath(name, 'chargedrafts'), accessToken),
-          datumGet(orgBillingPath(name, 'invoices?limit=500'), accessToken),
+          datumListAll(orgBillingPath(name, 'invoicedrafts?limit=500'), accessToken),
         ]);
         if (accountResult.error) return accountResult;
-        // The account's page: charges have no page of their own in the portal.
-        const url = billingAccountRoutes.detail(name, billingAccountName);
-        if ('error' in chargesResult) {
-          // A control plane without the Charge resource has no charges to show.
-          return chargesResult.status === 404
-            ? { served: false, message: "This environment doesn't have staff charges yet.", url }
-            : chargesResult;
+        const url = billingAccountRoutes.invoices(name, billingAccountName);
+        if ('error' in draftsResult) {
+          // A control plane without invoice drafts, or an account OpenMeter still invoices.
+          return draftsResult.status === 404
+            ? {
+                served: false,
+                message: "This environment doesn't have upcoming invoices yet.",
+                url,
+              }
+            : draftsResult;
         }
-
-        const forAccount = <T extends { spec?: { billingAccountRef?: { name?: string } } }>(
-          items: T[]
-        ) => items.filter((item) => item.spec?.billingAccountRef?.name === billingAccountName);
+        const drafts = filterNotDeleting(draftsResult.items as InvoiceDraft[]).filter(
+          (draft) => draft.spec?.billingAccountRef?.name === billingAccountName
+        );
         return {
           served: true,
-          // Billing only accepts charges on accounts whose invoices its invoice writer writes.
-          acceptsCharges: isInvoiceWriterReady(
-            accountResult as ComMiloapisBillingV1Alpha1BillingAccount
-          ),
-          ...summarizeCharges({
-            charges: forAccount(filterNotDeleting(chargesResult.items as Charge[])),
-            // Unreadable or unserved drafts read as none, as on the charges card.
-            drafts: forAccount(itemsOrNone<ChargeDraft>(draftsResult)),
-            invoices: itemsOrNone<Invoice>(invoicesResult),
-          }),
-          // Stopped paging before the end of the organization's charges.
-          truncatedList: chargesResult.truncated,
+          ...summarizeInvoiceDrafts(drafts),
+          // Stopped paging before the end of the organization's drafts.
+          truncatedList: draftsResult.truncated,
           url,
         };
       },

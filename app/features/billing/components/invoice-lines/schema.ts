@@ -1,3 +1,4 @@
+import type { LineFormValues } from '../../lib/invoice-drafts';
 import {
   CHARGE_PERIOD_MAX_YEARS_AHEAD,
   CHARGE_PERIOD_MAX_YEARS_BACK,
@@ -13,8 +14,7 @@ import {
   priceText,
   servicePeriodProblems,
   type ServicePeriodProblem,
-} from '../../lib/charges';
-import type { LineFormValues } from '../../lib/invoice-drafts';
+} from '../../lib/invoice-line-values';
 import { t } from '@lingui/core/macro';
 import { z } from 'zod';
 

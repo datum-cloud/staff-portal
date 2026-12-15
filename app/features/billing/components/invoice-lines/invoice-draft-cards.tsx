@@ -1,4 +1,3 @@
-import { formatUtcDay, isInvoiceWriterReady } from '../../lib/charges';
 import {
   canEditLines,
   defaultLinePeriod,
@@ -10,6 +9,7 @@ import {
   type InvoiceDraft,
   type InvoiceDraftLine,
 } from '../../lib/invoice-drafts';
+import { formatUtcDay, isInvoiceWriterReady } from '../../lib/invoice-line-values';
 import { apiFieldErrors } from '../../lib/server-errors';
 import {
   getBillingAccountDisplayName,

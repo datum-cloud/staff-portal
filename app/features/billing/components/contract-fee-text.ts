@@ -1,6 +1,6 @@
-import { formatServicePeriod, type ServicePeriod } from '../lib/charges';
 import { intervalMonths, type FeeBillingTiming, type FeeInterval } from '../lib/contract';
 import type { RateSlotLabel } from '../lib/contract-usage';
+import { formatServicePeriod, type ServicePeriod } from '../lib/invoice-line-values';
 import { i18n } from '@lingui/core';
 import { plural, t } from '@lingui/core/macro';
 

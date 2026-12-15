@@ -1,4 +1,4 @@
-import type { ServicePeriod } from './charges';
+import type { ServicePeriod } from './invoice-line-values';
 import type { PaymentTermsInput } from '@/modules/billing/billing-cycle';
 import type {
   ComMiloapisBillingV1Alpha1BillingEntitlement,

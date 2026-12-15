@@ -1,4 +1,3 @@
-import type { ServicePeriod } from './charges';
 import {
   DEFAULT_FEE_BILLING_TIMING,
   discountText,
@@ -10,6 +9,7 @@ import {
   type FeeBillingTiming,
   type FeeInterval,
 } from './contract';
+import type { ServicePeriod } from './invoice-line-values';
 import type {
   ComMiloapisBillingV1Alpha1Offer,
   ComMiloapisBillingV1Alpha1ServicePricing,
