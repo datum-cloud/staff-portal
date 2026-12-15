@@ -21,7 +21,7 @@ import {
   CardQueryState,
   TableRowsSkeleton,
 } from '../billing-account-dashboard/card-parts';
-import { DraftLines, DraftTotals } from './draft-lines';
+import { DraftLines, DraftTaxStatus } from './draft-lines';
 import { LineDialog } from './line-dialog';
 import { SendInvoiceDialog } from './send-invoice-dialog';
 import { DialogConfirm } from '@/components/dialog';
@@ -348,7 +348,7 @@ function DraftBody({
             onEdit={editable ? (line) => onEdit(draft, line) : undefined}
             onRemove={editable ? (line) => onRemove(draft, line) : undefined}
           />
-          <DraftTotals draft={draft} />
+          <DraftTaxStatus draft={draft} />
         </>
       ) : (
         <CardMessage className="py-0">
