@@ -13,6 +13,7 @@ import {
   billingEntitlementForAccountQuery,
   changeContractFees,
   chargeDraftListForAccountQuery,
+  changeInvoiceDraft,
   chargeListForAccountQuery,
   contractDraftQuery,
   contractOfferListQuery,
@@ -20,9 +21,12 @@ import {
   createBillingArrangement,
   createBillingArrangementDecline,
   createOffer,
+  createSeparateInvoice,
   deleteCharge,
   deleteChargeDraft,
+  deleteInvoiceDraft,
   discardContractDraft,
+  invoiceDraftListForAccountQuery,
   invoiceListForOrgQuery,
   offerDetailQuery,
   offerListQuery,
@@ -42,11 +46,17 @@ import {
   updateOfferDisplayName,
   type ChangeContractFeesInput,
   type CreateOfferInput,
+  type InvoiceDraftChange,
   type SaveContractDraftInput,
   type SetUpContractInput,
 } from '../apis/billing.api';
 import type { ChargeDraft, ChargeDraftSpec, ChargeSpec } from '@/features/billing/lib/charges';
 import type { ContactMergePatch } from '@/features/billing/lib/contact-details';
+import {
+  isSettling,
+  type InvoiceDraft,
+  type InvoiceDraftLine,
+} from '@/features/billing/lib/invoice-drafts';
 import type {
   ArrangementMergePatch,
   BillingArrangementSpec,
@@ -75,6 +85,8 @@ export const billingQueryKeys = {
     ['billing-accounts', 'charges', orgName, accountName] as const,
   chargeDrafts: (orgName: string, accountName: string) =>
     ['billing-accounts', 'charge-drafts', orgName, accountName] as const,
+  invoiceDrafts: (orgName: string, accountName: string) =>
+    ['billing-accounts', 'invoice-drafts', orgName, accountName] as const,
   offers: {
     all: ['offers'] as const,
     list: (params?: ListQueryParams) => ['offers', 'list', params] as const,
@@ -628,3 +640,56 @@ export const useDeleteChargeMutation = (orgName: string, accountName: string) =>
       queryClient.invalidateQueries({ queryKey: billingQueryKeys.charges(orgName, accountName) }),
   });
 };
+
+/** How soon the page looks again while billing works out a total, tax or a send. */
+const INVOICE_DRAFT_SETTLING_INTERVAL = 4000;
+
+/** The account's invoices that haven't gone out, kept fresh while billing works on one. */
+export const useInvoiceDraftListForAccountQuery = (
+  orgName: string,
+  accountName: string,
+  { enabled = true }: { enabled?: boolean } = {}
+) =>
+  useQuery({
+    queryKey: billingQueryKeys.invoiceDrafts(orgName, accountName),
+    queryFn: () => invoiceDraftListForAccountQuery(orgName, accountName),
+    enabled: enabled && !!orgName && !!accountName,
+    staleTime: 30 * 1000,
+    refetchInterval: (query) =>
+      query.state.data?.items.some(isSettling) ? INVOICE_DRAFT_SETTLING_INTERVAL : false,
+  });
+
+// Refreshed after a failure too: a write can land even when its response is
+// lost, and staff should see it before trying again.
+const useInvoiceDraftMutation = <Input, Result>(
+  orgName: string,
+  accountName: string,
+  mutationFn: (input: Input) => Promise<Result>
+) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSettled: () =>
+      queryClient.invalidateQueries({
+        queryKey: billingQueryKeys.invoiceDrafts(orgName, accountName),
+      }),
+  });
+};
+
+export const useCreateSeparateInvoiceMutation = (orgName: string, accountName: string) =>
+  useInvoiceDraftMutation(orgName, accountName, (line: InvoiceDraftLine) =>
+    createSeparateInvoice(orgName, accountName, line)
+  );
+
+export const useChangeInvoiceDraftMutation = (orgName: string, accountName: string) =>
+  useInvoiceDraftMutation(
+    orgName,
+    accountName,
+    ({ name, change }: { name: string; change: (draft: InvoiceDraft) => InvoiceDraftChange }) =>
+      changeInvoiceDraft(orgName, name, change)
+  );
+
+export const useDeleteInvoiceDraftMutation = (orgName: string, accountName: string) =>
+  useInvoiceDraftMutation(orgName, accountName, (name: string) =>
+    deleteInvoiceDraft(orgName, name)
+  );

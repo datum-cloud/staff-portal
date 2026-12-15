@@ -25,6 +25,7 @@ import {
   type FeeInterval,
 } from '@/features/billing/lib/contract';
 import type { UsagePlan } from '@/features/billing/lib/contract-usage';
+import type { InvoiceDraft, InvoiceDraftLine } from '@/features/billing/lib/invoice-drafts';
 import type { OfferDiscount } from '@/features/billing/lib/offer-discounts';
 import type {
   ArrangementMergePatch,
@@ -46,11 +47,13 @@ import {
   createBillingMiloapisComV1Alpha1NamespacedBillingEntitlement,
   createBillingMiloapisComV1Alpha1NamespacedCharge,
   createBillingMiloapisComV1Alpha1NamespacedChargeDraft,
+  createBillingMiloapisComV1Alpha1NamespacedInvoiceDraft,
   createBillingMiloapisComV1Alpha1NamespacedInvoiceRequest,
   createBillingMiloapisComV1Alpha1NamespacedServicePricing,
   createBillingMiloapisComV1Alpha1Offer,
   deleteBillingMiloapisComV1Alpha1NamespacedCharge,
   deleteBillingMiloapisComV1Alpha1NamespacedChargeDraft,
+  deleteBillingMiloapisComV1Alpha1NamespacedInvoiceDraft,
   deleteBillingMiloapisComV1Alpha1NamespacedServicePricing,
   deleteBillingMiloapisComV1Alpha1Offer,
   listBillingMiloapisComV1Alpha1BillingAccountBindingForAllNamespaces,
@@ -64,6 +67,9 @@ import {
   listBillingMiloapisComV1Alpha1NamespacedBillingEntitlement,
   listBillingMiloapisComV1Alpha1NamespacedCharge,
   listBillingMiloapisComV1Alpha1NamespacedChargeDraft,
+  listBillingMiloapisComV1Alpha1NamespacedInvoiceDraft,
+  patchBillingMiloapisComV1Alpha1NamespacedInvoiceDraft,
+  readBillingMiloapisComV1Alpha1NamespacedInvoiceDraft,
   replaceBillingMiloapisComV1Alpha1NamespacedChargeDraft,
   listBillingMiloapisComV1Alpha1NamespacedInvoice,
   listBillingMiloapisComV1Alpha1NamespacedPaymentMethod,
@@ -1611,6 +1617,149 @@ export const deleteChargeDraft = async (orgName: string, draftName: string) => {
       baseURL: getClientOrgControlPlaneBaseURL(orgName),
       path: { namespace, name: draftName },
       skipErrorToast: true,
+    });
+  } catch (err) {
+    if (isAxiosError(err) && err.response?.status === 404) return;
+    throw err;
+  }
+};
+
+// ─── InvoiceDraft (org-namespaced, staff-only) ───────────────────────────────
+
+/** An account's invoices that haven't gone out, and whether billing serves them at all. */
+export interface AccountInvoiceDrafts {
+  items: InvoiceDraft[];
+  /** False when the control plane has no InvoiceDraft resource, or staff can't read it. */
+  served: boolean;
+}
+
+const INVOICE_DRAFT_PAGE_LIMIT = 500;
+const INVOICE_DRAFT_MAX_PAGES = 20;
+
+/**
+ * The account's invoice drafts, sent ones included: its upcoming invoice
+ * and the separate ones staff make.
+ */
+export const invoiceDraftListForAccountQuery = async (
+  orgName: string,
+  accountName: string
+): Promise<AccountInvoiceDrafts> => {
+  const namespace = buildOrganizationNamespace(orgName);
+  let served = true;
+  const { items } = await walkCursorPages<InvoiceDraft>(
+    async (cursor) => {
+      // Milo answers 403 for a resource it doesn't serve yet, as well as for
+      // staff without the role: either way, there are none to show.
+      const response = await listBillingMiloapisComV1Alpha1NamespacedInvoiceDraft({
+        baseURL: getClientOrgControlPlaneBaseURL(orgName),
+        path: { namespace },
+        query: { limit: INVOICE_DRAFT_PAGE_LIMIT, continue: cursor },
+        validateStatus: (status) =>
+          (status >= 200 && status < 300) || status === 403 || status === 404,
+        skipErrorToast: true,
+      });
+      if (response.status === 403 || response.status === 404) {
+        served = false;
+        return { items: [] };
+      }
+      const data = response.data?.data;
+      return { items: data?.items ?? [], continueToken: data?.metadata?.continue };
+    },
+    {
+      maxPages: INVOICE_DRAFT_MAX_PAGES,
+      filterPage: (page) =>
+        filterNotDeleting(page).filter(
+          (draft) => draft.spec?.billingAccountRef?.name === accountName
+        ),
+    }
+  );
+  return served ? { items, served } : { items: [], served };
+};
+
+/**
+ * Makes a separate invoice with its first line. It's kept as a draft until
+ * staff send it. Billing's refusals skip the generic error toast: the dialog
+ * shows them on its fields.
+ */
+export const createSeparateInvoice = async (
+  orgName: string,
+  accountName: string,
+  line: InvoiceDraftLine
+): Promise<InvoiceDraft | undefined> => {
+  const namespace = buildOrganizationNamespace(orgName);
+  const response = await createBillingMiloapisComV1Alpha1NamespacedInvoiceDraft({
+    baseURL: getClientOrgControlPlaneBaseURL(orgName),
+    path: { namespace },
+    query: { fieldManager: FIELD_MANAGER },
+    body: {
+      apiVersion: 'billing.miloapis.com/v1alpha1',
+      kind: 'InvoiceDraft',
+      metadata: { generateName: `${accountName}-`, namespace },
+      // Billing dates it today.
+      spec: {
+        billingAccountRef: { name: accountName },
+        send: 'Manual',
+        lines: [line],
+      } as InvoiceDraft['spec'],
+    },
+    skipErrorToast: true,
+  });
+  return response.data?.data;
+};
+
+/** What staff change on a draft. Null clears the due date, back to the account's terms. */
+export interface InvoiceDraftChange {
+  lines?: InvoiceDraftLine[];
+  daysUntilDue?: number | null;
+  send?: 'Now';
+}
+
+const INVOICE_DRAFT_WRITE_TRIES = 4;
+
+/**
+ * Changes a draft: reads it as it is now, asks `change` what to write, and
+ * writes only that, for the version it read. Billing rebuilds the upcoming
+ * invoice as usage and services change, so a write that loses to it is
+ * worked out again on the newer draft, and never undoes its lines.
+ */
+export const changeInvoiceDraft = async (
+  orgName: string,
+  draftName: string,
+  change: (draft: InvoiceDraft) => InvoiceDraftChange
+): Promise<InvoiceDraft | undefined> => {
+  const path = { namespace: buildOrganizationNamespace(orgName), name: draftName };
+  const baseURL = getClientOrgControlPlaneBaseURL(orgName);
+  for (let attempt = 1; ; attempt++) {
+    const read = await readBillingMiloapisComV1Alpha1NamespacedInvoiceDraft({
+      baseURL,
+      path,
+      skipErrorToast: true,
+    });
+    const draft = read.data?.data as InvoiceDraft;
+    const spec = change(draft);
+    try {
+      const response = await patchBillingMiloapisComV1Alpha1NamespacedInvoiceDraft({
+        baseURL,
+        path,
+        query: { fieldManager: FIELD_MANAGER },
+        headers: { 'Content-Type': 'application/merge-patch+json' },
+        body: { metadata: { resourceVersion: draft.metadata?.resourceVersion }, spec } as never,
+        skipErrorToast: true,
+      });
+      return response.data?.data;
+    } catch (err) {
+      const conflict = isAxiosError(err) && err.response?.status === 409;
+      if (!conflict || attempt >= INVOICE_DRAFT_WRITE_TRIES) throw err;
+    }
+  }
+};
+
+/** Discards a separate invoice that hasn't been sent. One already gone counts as discarded. */
+export const deleteInvoiceDraft = async (orgName: string, draftName: string) => {
+  try {
+    await deleteBillingMiloapisComV1Alpha1NamespacedInvoiceDraft({
+      baseURL: getClientOrgControlPlaneBaseURL(orgName),
+      path: { namespace: buildOrganizationNamespace(orgName), name: draftName },
     });
   } catch (err) {
     if (isAxiosError(err) && err.response?.status === 404) return;
