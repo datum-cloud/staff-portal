@@ -1,0 +1,323 @@
+import { datumGet, datumPost } from './api-helpers';
+import { feedbackRoutes, orgRoutes, projectRoutes, userRoutes } from '@/utils/config/routes.config';
+import { tool } from 'ai';
+import { z } from 'zod';
+
+interface FeedbackToolDeps {
+  accessToken: string;
+}
+
+const FEEDBACK_ROOT = '/apis/feedback.miloapis.com/v1alpha1';
+const SEARCH_PATH = '/apis/search.miloapis.com/v1alpha1/resourcesearchqueries';
+const PAGE_LIMIT = 500;
+const MAX_PAGES = 10;
+// Posts nobody can vote for any more are left out of "what people want".
+const OPEN_POSTS = encodeURIComponent('feedback.miloapis.com/status notin (shipped,closed)');
+
+/**
+ * What the feedback service's security check said about a submission. It runs
+ * inside the service on every submission and sets `status.triage` on the
+ * review when it has; `likelySecurityIssue` is what it found.
+ */
+export type SecurityCheck = 'passed' | 'flagged' | 'not-checked';
+
+export function securityCheckOf(review: any): SecurityCheck {
+  const triage = review?.status?.triage;
+  if (!triage) return 'not-checked';
+  return triage.likelySecurityIssue ? 'flagged' : 'passed';
+}
+
+const WITHHELD: Record<Exclude<SecurityCheck, 'passed'>, string> = {
+  flagged:
+    'This may be a security issue, so its text is not shared with the assistant. Read it on its review page, and move it to security there if it is one.',
+  'not-checked':
+    "The feedback service hasn't run its security check on this yet, so its text is not shared with the assistant. Read it on its review page.",
+};
+
+/**
+ * A submission as the assistant may see it. The model behind the assistant is
+ * an outside service, and a submission's own words (its title, body, file
+ * names and the page it was sent from) only go there once the security check
+ * has passed it. Everything else here is who, when and where.
+ */
+export function toSubmissionResult(submission: any, review: any) {
+  const name: string = submission?.metadata?.name ?? '';
+  const spec = submission?.spec ?? {};
+  const context = spec.context ?? {};
+  const check = securityCheckOf(review);
+  const decision = review?.spec?.decision;
+  const userId: string | undefined = spec.userRef?.name;
+
+  return {
+    name,
+    url: feedbackRoutes.submissions.detail(encodeURIComponent(name)),
+    kind: spec.kind,
+    status: submission?.status?.phase ?? 'PendingReview',
+    needsDecision: (submission?.status?.phase ?? 'PendingReview') === 'PendingReview' && !decision,
+    sentAt: submission?.metadata?.creationTimestamp,
+    sentFrom: context.client,
+    submitter: userId ? { userId, url: userRoutes.detail(encodeURIComponent(userId)) } : undefined,
+    organization: context.organization
+      ? {
+          name: context.organization,
+          url: orgRoutes.detail(encodeURIComponent(context.organization)),
+        }
+      : undefined,
+    project: context.project
+      ? { name: context.project, url: projectRoutes.detail(encodeURIComponent(context.project)) }
+      : undefined,
+    attachmentCount: Array.isArray(spec.attachments) ? spec.attachments.length : 0,
+    securityCheck: check,
+    ...(check === 'passed'
+      ? {
+          title: spec.title,
+          body: spec.body,
+          attachments: (spec.attachments ?? []).map((a: any) => ({
+            name: a.name,
+            contentType: a.contentType,
+          })),
+          clientVersion: context.clientVersion,
+          pageURL: context.pageURL,
+        }
+      : { textWithheld: WITHHELD[check] }),
+    decision: decision
+      ? {
+          decision,
+          carriedOut: Boolean(review?.status?.applied),
+          decidedBy: review?.spec?.reviewer,
+          decidedAt: review?.spec?.reviewedAt,
+          repository: review?.spec?.repository,
+          mergedInto: review?.spec?.mergedInto,
+          // Staff's words about the submission (the public title of an
+          // approval, the reason for a rejection) can repeat what it says,
+          // so they follow the same rule as its text.
+          ...(check === 'passed'
+            ? { publicTitle: review?.spec?.publicTitle, reason: review?.spec?.reason }
+            : {}),
+          issueUrl: review?.status?.issue?.url,
+          post: submission?.status?.postRef?.name,
+        }
+      : undefined,
+    similarPosts:
+      check === 'passed'
+        ? (review?.status?.triage?.similarPosts ?? []).map((p: any) => p.name)
+        : undefined,
+  };
+}
+
+/** A public post, as it is on the roadmap. */
+export function toPostResult(post: any) {
+  const status = post?.status ?? {};
+  return {
+    name: post?.metadata?.name,
+    title: status.title,
+    summary: status.summary,
+    status: status.state,
+    stage: status.delivery?.stage,
+    votes: status.votes?.total,
+    votesOnDatum: status.votes?.datum,
+    votesOnGitHub: status.votes?.github,
+    categories: status.categories,
+    hidden: post?.spec?.hidden || undefined,
+    url: status.github?.url,
+  };
+}
+
+type Listed = { items: any[]; truncated: boolean } | { error: string };
+
+/** Walks every page of a list, up to MAX_PAGES. */
+async function listAll(path: string, token: string): Promise<Listed> {
+  const items: any[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const separator = path.includes('?') ? '&' : '?';
+    const result = await datumGet(
+      `${path}${separator}limit=${PAGE_LIMIT}${cursor ? `&continue=${encodeURIComponent(cursor)}` : ''}`,
+      token
+    );
+    if (result?.error) return { error: result.error };
+    if (Array.isArray(result?.items)) items.push(...result.items);
+    cursor = result?.metadata?.continue || undefined;
+    if (!cursor) return { items, truncated: false };
+  }
+  return { items, truncated: true };
+}
+
+export function createFeedbackTools({ accessToken }: FeedbackToolDeps) {
+  return {
+    listFeedbackQueue: tool({
+      description:
+        'List the feedback customers sent privately that staff review: counts by status, and the submissions themselves, what needs a decision first and the longest waiting at the top.' +
+        " A submission's title and body are only included once the security check has passed it (`securityCheck: passed`); otherwise `textWithheld` says why." +
+        ' Call this for "what feedback is waiting", "how big is the review queue" or "what came in this week".',
+      inputSchema: z.object({
+        status: z
+          .enum(['needs-decision', 'all'])
+          .default('needs-decision')
+          .describe('needs-decision: only what staff still have to decide. all: every submission.'),
+        limit: z.number().int().min(1).max(50).default(20).describe('Max submissions to return'),
+      }),
+      execute: async ({ status, limit }: { status: 'needs-decision' | 'all'; limit: number }) => {
+        const [submissions, reviews] = await Promise.all([
+          listAll(`${FEEDBACK_ROOT}/submissions`, accessToken),
+          listAll(`${FEEDBACK_ROOT}/submissionreviews`, accessToken),
+        ]);
+        if ('error' in submissions) return submissions;
+        if ('error' in reviews) return reviews;
+
+        const reviewByName = new Map(reviews.items.map((r: any) => [r.metadata?.name, r]));
+        const all = submissions.items.map((s: any) =>
+          toSubmissionResult(s, reviewByName.get(s.metadata?.name))
+        );
+        const counts: Record<string, number> = {};
+        for (const row of all) counts[row.status] = (counts[row.status] ?? 0) + 1;
+
+        const waiting = all
+          .filter((row) => row.needsDecision)
+          .sort((a, b) => new Date(a.sentAt ?? 0).getTime() - new Date(b.sentAt ?? 0).getTime());
+        const decided = all
+          .filter((row) => !row.needsDecision)
+          .sort((a, b) => new Date(b.sentAt ?? 0).getTime() - new Date(a.sentAt ?? 0).getTime());
+        const rows = status === 'needs-decision' ? waiting : [...waiting, ...decided];
+
+        return {
+          total: all.length,
+          needsDecision: waiting.length,
+          byStatus: counts,
+          oldestWaitingSentAt: waiting[0]?.sentAt,
+          submissions: rows.slice(0, limit),
+          moreNotShown: Math.max(0, rows.length - limit),
+          truncatedList: submissions.truncated || reviews.truncated || undefined,
+          url: feedbackRoutes.submissions.list(),
+        };
+      },
+    }),
+
+    getFeedbackSubmission: tool({
+      description:
+        'Get one feedback submission: who sent it, when, from where, its review decision and, once the security check has passed it, its title, body and attachment names.' +
+        ' If `textWithheld` is set, do not guess at the text: tell the operator to read it on the review page (`url`).' +
+        ' Use the text to summarise it, to search for posts that already cover it (`searchFeedbackPosts`), or to draft a public title and body for the operator to check.' +
+        ' You cannot decide on a submission; decisions are made on its review page.',
+      inputSchema: z.object({
+        name: z.string().describe('The submission name, e.g. sub-ctvw2'),
+      }),
+      execute: async ({ name }: { name: string }) => {
+        const id = encodeURIComponent(name);
+        const [submission, review] = await Promise.all([
+          datumGet(`${FEEDBACK_ROOT}/submissions/${id}`, accessToken),
+          datumGet(`${FEEDBACK_ROOT}/submissionreviews/${id}`, accessToken),
+        ]);
+        if (submission?.error) return submission;
+        // Without the review there is no check result to go on, so the text stays out.
+        return toSubmissionResult(submission, review?.error ? undefined : review);
+      },
+    }),
+
+    searchFeedbackPosts: tool({
+      description:
+        'Search the public feedback posts (the roadmap) by keyword, best match first. Posts are public GitHub issues with vote counts.' +
+        ' Call this to find a post that already covers a submission, or for "is anyone asking for X".',
+      inputSchema: z.object({
+        query: z.string().min(2).describe('Keywords, e.g. "wildcard hostnames load balancer"'),
+        limit: z.number().int().min(1).max(20).default(8).describe('Max posts to return'),
+      }),
+      execute: async ({ query, limit }: { query: string; limit: number }) => {
+        const result = await datumPost(
+          SEARCH_PATH,
+          {
+            apiVersion: 'search.miloapis.com/v1alpha1',
+            kind: 'ResourceSearchQuery',
+            metadata: { name: `assistant-feedback-posts-${Date.now()}` },
+            spec: {
+              query: query.trim(),
+              limit,
+              targetResources: [
+                { group: 'feedback.miloapis.com', version: 'v1alpha1', kind: 'Post' },
+              ],
+            },
+          },
+          accessToken
+        );
+        if (result?.error) return result;
+        const hits: any[] = Array.isArray(result?.status?.results) ? result.status.results : [];
+        return {
+          // The search index doesn't carry vote counts; getFeedbackPost does.
+          posts: hits
+            .filter((hit) => hit?.resource)
+            .sort((a, b) => (b.relevanceScore ?? 0) - (a.relevanceScore ?? 0))
+            .map((hit) => ({ ...toPostResult(hit.resource), votes: undefined })),
+        };
+      },
+    }),
+
+    getFeedbackPost: tool({
+      description:
+        'Get one public feedback post with its vote counts, delivery stage and, optionally, who voted for it on Datum (user IDs and their organizations, which are private to staff).' +
+        ' The name is `<org>.<repo>.<issue number>`, e.g. datum-cloud.enhancements.912.',
+      inputSchema: z.object({
+        name: z.string().describe('The post name, e.g. datum-cloud.enhancements.912'),
+        includeVoters: z.boolean().default(false).describe('Also list who voted for it on Datum'),
+      }),
+      execute: async ({ name, includeVoters }: { name: string; includeVoters: boolean }) => {
+        const post = await datumGet(
+          `${FEEDBACK_ROOT}/posts/${encodeURIComponent(name)}`,
+          accessToken
+        );
+        if (post?.error) return post;
+        const result: Record<string, unknown> = toPostResult(post);
+        if (!includeVoters) return result;
+
+        const votes = await listAll(
+          `${FEEDBACK_ROOT}/votes?fieldSelector=${encodeURIComponent(`spec.postRef.name=${name}`)}`,
+          accessToken
+        );
+        if ('error' in votes) return { ...result, votersError: votes.error };
+        const organizations: Record<string, number> = {};
+        const voters = votes.items.map((vote: any) => {
+          const userId: string = vote.spec?.userRef?.name ?? '';
+          const orgs: string[] = vote.status?.organizations ?? [];
+          for (const org of orgs) organizations[org] = (organizations[org] ?? 0) + 1;
+          return {
+            userId,
+            url: userRoutes.detail(encodeURIComponent(userId)),
+            organizations: orgs,
+            votedAt: vote.metadata?.creationTimestamp,
+            votedFrom: vote.spec?.source,
+          };
+        });
+        return {
+          ...result,
+          voters,
+          votersByOrganization: organizations,
+          truncatedVoters: votes.truncated || undefined,
+        };
+      },
+    }),
+
+    listTopFeedbackPosts: tool({
+      description:
+        'List the public feedback posts with the most votes that are still open (not shipped or closed).' +
+        ' Call this for "what are customers asking for most" or "top requests".',
+      inputSchema: z.object({
+        limit: z.number().int().min(1).max(30).default(10).describe('Max posts to return'),
+      }),
+      execute: async ({ limit }: { limit: number }) => {
+        const posts = await listAll(
+          `${FEEDBACK_ROOT}/posts?labelSelector=${OPEN_POSTS}`,
+          accessToken
+        );
+        if ('error' in posts) return posts;
+        const ranked = posts.items
+          .filter((post: any) => !post.spec?.hidden)
+          .map(toPostResult)
+          .sort((a, b) => (b.votes ?? 0) - (a.votes ?? 0));
+        return {
+          openPosts: ranked.length,
+          posts: ranked.slice(0, limit),
+          truncatedList: posts.truncated || undefined,
+        };
+      },
+    }),
+  };
+}

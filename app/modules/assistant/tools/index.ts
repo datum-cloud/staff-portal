@@ -3,6 +3,7 @@ import { createBillingTools } from './billing-tools';
 import { createClusterTools } from './cluster-tools';
 import { createContactTools } from './contact-tools';
 import { createCustomerTools } from './customer-tools';
+import { createFeedbackTools } from './feedback-tools';
 import { createFraudTools } from './fraud-tools';
 import { createMetricsTools } from './metrics-tools';
 import { createResourceTools } from './resource-tools';
@@ -23,6 +24,7 @@ export function createAssistantTools({ accessToken }: ToolDeps) {
     ...createResourceTools({ accessToken }),
     ...createActivityTools({ accessToken }),
     ...createFraudTools({ accessToken }),
+    ...createFeedbackTools({ accessToken }),
     ...createMetricsTools({ accessToken }),
     ...createSentryTools(),
     ...createClusterTools(),
