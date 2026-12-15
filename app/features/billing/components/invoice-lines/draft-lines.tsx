@@ -40,8 +40,8 @@ const quantityText = (line: InvoiceDraftLine): string => {
 };
 
 /**
- * A draft's lines as they'll be invoiced, with who added each staff line
- * and its note, which the customer never sees. Staff lines can be changed
+ * A draft's lines as they'll be invoiced, and what they come to, with who
+ * added each staff line and its note, which the customer never sees. Staff lines can be changed
  * and removed when `onEdit` is given; billing keeps its own.
  */
 export function DraftLines({
@@ -149,59 +149,75 @@ export function DraftLines({
               </TableRow>
             );
           })}
+          {/* In the same table as the lines, so they line up with the amounts. */}
+          {totalRows(draft).map(({ label, amount, strong }, index) => (
+            <TableRow
+              key={label}
+              className={cn('border-0 hover:bg-transparent', index === 0 && 'border-t')}>
+              <TableCell colSpan={3} className="py-1 text-right">
+                <Text size="sm" textColor={strong ? undefined : 'muted'}>
+                  {label}
+                </Text>
+              </TableCell>
+              <TableCell className="py-1 text-right tabular-nums">
+                <Text size="sm" weight={strong ? 'medium' : undefined}>
+                  {amount}
+                </Text>
+              </TableCell>
+              {onEdit ? <TableCell /> : null}
+            </TableRow>
+          ))}
         </TableBody>
       </Table>
     </div>
   );
 }
 
+/** The rows under a draft's lines: a label, and an amount in the Amount column. */
+interface TotalRow {
+  label: string;
+  amount: string;
+  strong?: boolean;
+}
+
 /**
  * What a draft comes to: before tax, and on a separate invoice with Stripe's
  * tax and what the customer would pay, once they're worked out.
  */
-export function DraftTotals({ draft }: { draft: InvoiceDraft }) {
+const totalRows = (draft: InvoiceDraft): TotalRow[] => {
   const preview = currentPreview(draft);
   const separate = draft.spec?.send !== 'OnDate';
-  const balance = Number(preview?.startingBalance ?? 0);
-  const rows: { label: string; amount: string; strong?: boolean }[] = [
+  const rows: TotalRow[] = [
     { label: t`Before tax`, amount: draftMoney(draft.status?.total), strong: !separate },
   ];
-  if (separate && preview && !preview.message) {
-    rows.push({ label: t`Tax`, amount: draftMoney(preview.tax) });
-    if (balance !== 0) {
-      rows.push({
-        label: balance < 0 ? t`Credit on the account` : t`Carried over`,
-        amount: draftMoney(preview.startingBalance),
-      });
-    }
-    rows.push({ label: t`To pay`, amount: draftMoney(preview.amountDue), strong: true });
+  if (!separate || !preview || preview.message) return rows;
+  rows.push({ label: t`Tax`, amount: draftMoney(preview.tax) });
+  const balance = Number(preview.startingBalance ?? 0);
+  if (balance !== 0) {
+    rows.push({
+      label: balance < 0 ? t`Credit on the account` : t`Carried over`,
+      amount: draftMoney(preview.startingBalance),
+    });
   }
+  rows.push({ label: t`To pay`, amount: draftMoney(preview.amountDue), strong: true });
+  return rows;
+};
+
+/** Where a separate invoice's tax has got to, until it's worked out. */
+export function DraftTaxStatus({ draft }: { draft: InvoiceDraft }) {
+  if (draft.spec?.send === 'OnDate') return null;
+  const preview = currentPreview(draft);
+  if (!preview) {
+    return (
+      <Text size="xs" textColor="muted" className="text-right" aria-live="polite">
+        <Trans>Working out tax…</Trans>
+      </Text>
+    );
+  }
+  if (!preview.message) return null;
   return (
-    <div className="flex flex-col items-end gap-1">
-      <dl className="grid grid-cols-[auto_auto] items-baseline gap-x-6 gap-y-0.5">
-        {rows.map(({ label, amount, strong }) => (
-          <div key={label} className="contents">
-            <dt>
-              <Text size="sm" textColor={strong ? undefined : 'muted'}>
-                {label}
-              </Text>
-            </dt>
-            <dd className={cn('text-right text-sm tabular-nums', strong && 'font-medium')}>
-              {amount}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      {separate && !preview ? (
-        <Text size="xs" textColor="muted" aria-live="polite">
-          <Trans>Working out tax…</Trans>
-        </Text>
-      ) : null}
-      {separate && preview?.message ? (
-        <Text size="xs" className="text-warning max-w-md text-right">
-          <Trans>Couldn&apos;t work out tax: {preview.message}</Trans>
-        </Text>
-      ) : null}
-    </div>
+    <Text size="xs" className="text-warning text-right">
+      <Trans>Couldn&apos;t work out tax: {preview.message}</Trans>
+    </Text>
   );
 }

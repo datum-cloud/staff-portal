@@ -1719,7 +1719,7 @@ msgstr "Basic Authentication"
 msgid "Before discounts and tax, plus any usage. Check it with a preview once saved."
 msgstr "Before discounts and tax, plus any usage. Check it with a preview once saved."
 
-#: app/features/billing/components/invoice-lines/draft-lines.tsx:167
+#: app/features/billing/components/invoice-lines/draft-lines.tsx:191
 msgid "Before tax"
 msgstr "Before tax"
 
@@ -2056,7 +2056,7 @@ msgstr "Card not expiring"
 msgid "Card setup wasn't finished, so this isn't used for payments"
 msgstr "Card setup wasn't finished, so this isn't used for payments"
 
-#: app/features/billing/components/invoice-lines/draft-lines.tsx:173
+#: app/features/billing/components/invoice-lines/draft-lines.tsx:198
 msgid "Carried over"
 msgstr "Carried over"
 
@@ -2693,7 +2693,7 @@ msgid "Couldn't tell which invoice the offer's first charges went on. The accoun
 msgstr "Couldn't tell which invoice the offer's first charges went on. The account's invoices list them all."
 
 #. placeholder {0}: preview.message
-#: app/features/billing/components/invoice-lines/draft-lines.tsx:202
+#: app/features/billing/components/invoice-lines/draft-lines.tsx:220
 msgid "Couldn't work out tax: {0}"
 msgstr "Couldn't work out tax: {0}"
 
@@ -2829,7 +2829,7 @@ msgstr "Credit limit"
 msgid "credit limit {0}"
 msgstr "credit limit {0}"
 
-#: app/features/billing/components/invoice-lines/draft-lines.tsx:173
+#: app/features/billing/components/invoice-lines/draft-lines.tsx:198
 msgid "Credit on the account"
 msgstr "Credit on the account"
 
@@ -8783,7 +8783,7 @@ msgstr "Target"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:206
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:954
-#: app/features/billing/components/invoice-lines/draft-lines.tsx:170
+#: app/features/billing/components/invoice-lines/draft-lines.tsx:194
 msgid "Tax"
 msgstr "Tax"
 
@@ -9319,7 +9319,7 @@ msgstr "TLS Ready"
 msgid "To"
 msgstr "To"
 
-#: app/features/billing/components/invoice-lines/draft-lines.tsx:177
+#: app/features/billing/components/invoice-lines/draft-lines.tsx:202
 msgid "To pay"
 msgstr "To pay"
 
@@ -9883,7 +9883,7 @@ msgstr "Withdrawn"
 msgid "Within credit limit"
 msgstr "Within credit limit"
 
-#: app/features/billing/components/invoice-lines/draft-lines.tsx:197
+#: app/features/billing/components/invoice-lines/draft-lines.tsx:213
 msgid "Working out tax…"
 msgstr "Working out tax…"
 

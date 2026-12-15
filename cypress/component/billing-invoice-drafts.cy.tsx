@@ -170,6 +170,27 @@ const typeCustomItem = (name: string, price: string) => {
   cy.get('input[name="unitAmount"]').should('have.value', price);
 };
 
+/** The line's amount and the totals under it end at the same place, label and figure level. */
+const totalsLineUp = (within = '') => {
+  cy.get(`${within}table`)
+    .last()
+    .within(() => {
+      cy.contains('p, span, div', /^\$1,000\.00$/).then(($amount) => {
+        const right = $amount[0].closest('td')!.getBoundingClientRect().right;
+        cy.contains('tr', 'To pay')
+          .find('td')
+          .then(($cells) => {
+            expect($cells[1].getBoundingClientRect().right).to.be.closeTo(right, 1);
+            const middle = (cell: Element) => {
+              const box = cell.firstElementChild!.getBoundingClientRect();
+              return box.top + box.height / 2;
+            };
+            expect(middle($cells[0])).to.be.closeTo(middle($cells[1]), 1);
+          });
+      });
+    });
+};
+
 describe('InvoiceDraftCards', () => {
   beforeEach(() => {
     cy.viewport(1280, 1000);
@@ -271,9 +292,11 @@ describe('InvoiceDraftCards', () => {
     cy.contains('[role="dialog"] button', 'Add line').click();
     cy.wait('@create').its('request.body.spec.send').should('equal', 'Manual');
 
-    cy.contains('To pay').parent().parent().should('contain.text', '$1,100.00');
+    cy.contains('tr', 'To pay').should('contain.text', '$1,100.00');
+    totalsLineUp();
     cy.contains('button', 'Review and send').click();
     cy.contains("can't be changed or taken back").should('be.visible');
+    totalsLineUp('[role="dialog"] ');
     cy.get('#invoice-due-days').type('400');
     cy.contains('A whole number of days').should('be.visible');
     cy.contains('[role="dialog"] button', 'Send invoice').should('be.disabled');
