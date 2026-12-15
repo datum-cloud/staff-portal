@@ -1,3 +1,4 @@
+import { resolveSpendConfig } from './tools/spend-tools';
 import {
   activityRoutes,
   billingAccountRoutes,
@@ -187,6 +188,18 @@ const STATIC_SYSTEM_PROMPT = [
   '- Keep responses concise — avoid unnecessary filler',
 ].join('\n');
 
+const SPEND_SYSTEM_PROMPT = [
+  '## Infrastructure spend tools',
+  "You can also report Datum's own infrastructure spend: Google Cloud and edge hosting.",
+  "What Datum itself spends on infrastructure: Google Cloud (from the billing export) and edge hosting (NetActuate, Servers.com, from invoice lines). This is Datum's own cost, not what customers are billed — use the billing tools for that.",
+  '- Use `getGcpSpend` for one Google Cloud invoice month, `getGcpSpendBreakdown` to split it by service or project, `getHostingSpend` for hosting in one month of service, and `getSpendTrend` for completed months side by side.',
+  '- Use these for any infrastructure, cloud or hosting spend or cost question. Never use `queryClusterMetrics`, `queryPrometheus` or any other query tool for spend, and never write your own SQL or MetricsQL for it.',
+  '- Always say which Google Cloud figure you quote (before or after credits) and whether the month is final (`final`), using the `basis` text. A breakdown lists only the top items: give the `other` remainder and the `total`, never present the top items as everything.',
+  '- Link the `dashboardUrl` from the result. For anything these tools cannot answer, point to the dashboard instead of writing a query.',
+  '- If a spend tool returns an error or a note, say so and repeat it; do not estimate spend.',
+  '- If a spend tool returns `stale` or `freshnessUnknown`, say the hosting figures may be out of date or incomplete; never present them as final, and never read missing hosting data as zero cost.',
+].join('\n');
+
 export function buildSystemPrompt(clientOs?: string): SystemModelMessage[] {
   const dynamicLines: string[] = [
     'You are assisting a Datum Cloud staff operator.',
@@ -213,6 +226,7 @@ export function buildSystemPrompt(clientOs?: string): SystemModelMessage[] {
       role: 'system',
       content: STATIC_SYSTEM_PROMPT,
     },
+    ...(resolveSpendConfig() ? [{ role: 'system' as const, content: SPEND_SYSTEM_PROMPT }] : []),
     {
       role: 'system',
       content: dynamicLines.join('\n'),
