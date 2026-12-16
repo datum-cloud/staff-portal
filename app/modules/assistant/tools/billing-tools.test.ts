@@ -480,7 +480,7 @@ describe('getBillingAccountCredits', () => {
 });
 
 describe('getBillingActivity', () => {
-  it("asks the organization's control plane for billing's activity, as the Activity page does", async () => {
+  it("asks the staff timeline for the organization's billing activity, as the Activity page does", async () => {
     datumPost.mockResolvedValue({
       status: {
         continue: 'next-page',
@@ -492,6 +492,17 @@ describe('getBillingActivity', () => {
               changeSource: 'system',
               actor: { type: 'controller', name: 'stripe-provider' },
               resource: { kind: 'Invoice', name: 'acme-2026-10-abc' },
+              tenant: { type: 'Organization', name: 'org-acme' },
+            },
+          },
+          {
+            metadata: { creationTimestamp: '2026-11-18T09:00:00Z' },
+            spec: {
+              summary: 'sam@datum.example added a line to the 1 December 2026 invoice for acme',
+              changeSource: 'system',
+              actor: { type: 'controller', name: 'billing' },
+              resource: { kind: 'BillingAccount', name: 'acme' },
+              tenant: { type: 'platform', name: '' },
             },
           },
         ],
@@ -503,7 +514,7 @@ describe('getBillingActivity', () => {
       cursor: 'page-2',
     });
     expect(datumPost).toHaveBeenCalledWith(
-      `${ORG}/apis/activity.miloapis.com/v1alpha1/activityqueries`,
+      '/apis/activity.miloapis.com/v1alpha1/activityqueries',
       {
         apiVersion: 'activity.miloapis.com/v1alpha1',
         kind: 'ActivityQuery',
@@ -527,8 +538,18 @@ describe('getBillingActivity', () => {
           summary: 'Invoice 1042-0003 was paid',
           actor: 'stripe-provider',
           source: 'system',
+          customerCanSee: true,
           kind: 'Invoice',
           name: 'acme-2026-10-abc',
+        },
+        {
+          time: '2026-11-18T09:00:00Z',
+          summary: 'sam@datum.example added a line to the 1 December 2026 invoice for acme',
+          actor: 'billing',
+          source: 'system',
+          customerCanSee: false,
+          kind: 'BillingAccount',
+          name: 'acme',
         },
       ],
       hasMore: true,
@@ -877,7 +898,7 @@ describe('getOrganizationOverview', () => {
       ])
     );
     const [activityPath, activityBody] = datumPost.mock.calls[0];
-    expect(activityPath).toBe(`${ORG}/apis/activity.miloapis.com/v1alpha1/activityqueries`);
+    expect(activityPath).toBe('/apis/activity.miloapis.com/v1alpha1/activityqueries');
     expect(activityBody.spec.startTime).toBe('now-7d');
     expect(result.billingActivity).toMatchObject({
       window: '7d',

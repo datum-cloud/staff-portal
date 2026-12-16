@@ -1274,7 +1274,7 @@ msgstr "Algorithm"
 msgid "All"
 msgstr "All"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-activity-card.tsx:71
+#: app/features/billing/components/billing-account-dashboard/billing-account-activity-card.tsx:83
 msgid "All activity"
 msgstr "All activity"
 
@@ -1802,7 +1802,7 @@ msgstr "Billing account not found or you do not have permission to view it."
 msgid "Billing Accounts"
 msgstr "Billing Accounts"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-activity-card.tsx:62
+#: app/features/billing/components/billing-account-dashboard/billing-account-activity-card.tsx:70
 msgid "Billing activity"
 msgstr "Billing activity"
 
@@ -4184,9 +4184,9 @@ msgstr "for 1 quarter"
 msgid "for 1 year"
 msgstr "for 1 year"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-activity-card.tsx:63
-msgid "For every billing account in the organization."
-msgstr "For every billing account in the organization."
+#: app/features/billing/components/billing-account-dashboard/billing-account-activity-card.tsx:72
+msgid "For every billing account in the organization. Some entries are only shown to staff."
+msgstr "For every billing account in the organization. Some entries are only shown to staff."
 
 #: app/features/billing/components/payment-terms.tsx:543
 msgid "For example: signed MSA after sales call on 1 October"
@@ -6595,7 +6595,7 @@ msgstr "or"
 msgid "Organization"
 msgstr "Organization"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-activity-card.tsx:67
+#: app/features/billing/components/billing-account-dashboard/billing-account-activity-card.tsx:79
 msgid "Organization activity log"
 msgstr "Organization activity log"
 
