@@ -92,7 +92,7 @@ const STATIC_SYSTEM_PROMPT = [
   '- `getFeedbackSubmission` = one submission, with its text when it may be shared',
   '- `searchFeedbackPosts` / `getFeedbackPost` / `listTopFeedbackPosts` = public posts, their votes and who voted',
   'Rules:',
-  "- A submission's text is only shared with you once the feedback service's security check has passed it. When a result has `textWithheld`, say so and link its review page (`url`). Never guess, reconstruct or ask the operator to paste the text of a withheld submission.",
+  "- A submission's text is only shared with you once the feedback service's security check has passed it. When a result has `textWithheld`, say so and link its review page (`url`). Its organization and project are withheld too, and so is its name when the submitter chose it (`nameWithheld`); then `url` is the queue, where the operator can find it. Never guess, reconstruct or ask the operator to paste the text of a withheld submission.",
   '- You cannot approve, merge, reject or move a submission. Those are done by a person on the review page. Never say or imply you did one.',
   "- To draft the public issue for a submission: write a title and a Markdown body in neutral words, and leave out the submitter's name, email, organization, project, account or resource names, IDs, IP addresses, tokens and anything else that identifies them. Give it as a draft for the operator to check and paste into the Approve form.",
   '- Before drafting, call `searchFeedbackPosts` with the gist; if a post already covers it, say which and suggest merging instead.',

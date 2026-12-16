@@ -34,11 +34,21 @@ const WITHHELD: Record<Exclude<SecurityCheck, 'passed'>, string> = {
     "The feedback service hasn't run its security check on this yet, so its text is not shared with the assistant. Read it on its review page.",
 };
 
+// The name the API gives a submission a client didn't name: "sub-" and five
+// characters. Anything else was chosen by whoever sent it.
+const GENERATED_NAME = /^sub-[a-z0-9]{5}$/;
+
 /**
  * A submission as the assistant may see it. The model behind the assistant is
- * an outside service, and a submission's own words (its title, body, file
- * names and the page it was sent from) only go there once the security check
- * has passed it. Everything else here is who, when and where.
+ * an outside service, and anything the submitter wrote only goes there once
+ * the security check has passed it. That is more than the title and body: the
+ * organization and project are strings the client fills in, with nothing
+ * checking them, and a submission's name can be chosen, so a vulnerability or
+ * an instruction to the model could be put in any of them.
+ *
+ * What is left for an unchecked or flagged submission is set by the service
+ * or picked from a fixed list: who sent it, when, its kind and client, and
+ * how many files it has.
  */
 export function toSubmissionResult(submission: any, review: any) {
   const name: string = submission?.metadata?.name ?? '';
@@ -48,24 +58,20 @@ export function toSubmissionResult(submission: any, review: any) {
   const decision = review?.spec?.decision;
   const userId: string | undefined = spec.userRef?.name;
 
+  // A chosen name is the submitter's words too. Without it there is no link,
+  // so staff find the submission in the queue.
+  const nameShared = check === 'passed' || GENERATED_NAME.test(name);
+
   return {
-    name,
-    url: feedbackRoutes.submissions.detail(encodeURIComponent(name)),
+    ...(nameShared
+      ? { name, url: feedbackRoutes.submissions.detail(encodeURIComponent(name)) }
+      : { nameWithheld: true, url: feedbackRoutes.submissions.list() }),
     kind: spec.kind,
     status: submission?.status?.phase ?? 'PendingReview',
     needsDecision: (submission?.status?.phase ?? 'PendingReview') === 'PendingReview' && !decision,
     sentAt: submission?.metadata?.creationTimestamp,
     sentFrom: context.client,
     submitter: userId ? { userId, url: userRoutes.detail(encodeURIComponent(userId)) } : undefined,
-    organization: context.organization
-      ? {
-          name: context.organization,
-          url: orgRoutes.detail(encodeURIComponent(context.organization)),
-        }
-      : undefined,
-    project: context.project
-      ? { name: context.project, url: projectRoutes.detail(encodeURIComponent(context.project)) }
-      : undefined,
     attachmentCount: Array.isArray(spec.attachments) ? spec.attachments.length : 0,
     securityCheck: check,
     ...(check === 'passed'
@@ -78,6 +84,18 @@ export function toSubmissionResult(submission: any, review: any) {
           })),
           clientVersion: context.clientVersion,
           pageURL: context.pageURL,
+          organization: context.organization
+            ? {
+                name: context.organization,
+                url: orgRoutes.detail(encodeURIComponent(context.organization)),
+              }
+            : undefined,
+          project: context.project
+            ? {
+                name: context.project,
+                url: projectRoutes.detail(encodeURIComponent(context.project)),
+              }
+            : undefined,
         }
       : { textWithheld: WITHHELD[check] }),
     decision: decision
