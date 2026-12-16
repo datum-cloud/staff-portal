@@ -7,8 +7,12 @@ import {
   getFeedbackSubmissionReview,
   listAllFeedbackSubmissionReviews,
   listAllFeedbackSubmissions,
+  listFeedbackPosts,
+  listFeedbackPostVotes,
   listFeedbackSources,
   searchFeedbackPosts,
+  setFeedbackPostHidden,
+  type FeedbackPostScope,
   type FeedbackSubmissionReview,
   type FeedbackSubmissionReviewSpec,
 } from '../apis/feedback.api';
@@ -27,8 +31,12 @@ export const feedbackQueryKeys = {
     detail: (name: string) => ['feedback', 'reviews', 'detail', name] as const,
   },
   posts: {
+    all: () => ['feedback', 'posts'] as const,
+    lists: () => ['feedback', 'posts', 'list'] as const,
+    list: (scope: FeedbackPostScope) => ['feedback', 'posts', 'list', scope] as const,
     detail: (name: string) => ['feedback', 'posts', 'detail', name] as const,
     search: (query: string) => ['feedback', 'posts', 'search', query] as const,
+    votes: (name: string) => ['feedback', 'posts', 'votes', name] as const,
   },
   sources: () => ['feedback', 'sources'] as const,
   attachmentText: (submissionName: string, uploadRef: string) =>
@@ -84,6 +92,39 @@ export const useFeedbackPostDetailQuery = (name: string) =>
     enabled: !!name,
     staleTime: 60 * 1000,
   });
+
+export const useFeedbackPostListQuery = (scope: FeedbackPostScope) =>
+  useQuery({
+    queryKey: feedbackQueryKeys.posts.list(scope),
+    queryFn: ({ signal }) => listFeedbackPosts(scope, signal),
+    staleTime: 60 * 1000,
+  });
+
+export const useFeedbackPostVoteListQuery = (postName: string) =>
+  useQuery({
+    queryKey: feedbackQueryKeys.posts.votes(postName),
+    queryFn: ({ signal }) => listFeedbackPostVotes(postName, signal),
+    enabled: !!postName,
+    staleTime: 60 * 1000,
+  });
+
+export const useSetFeedbackPostHiddenMutation = (name: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (hidden: boolean) => setFeedbackPostHidden(name, hidden),
+    onSuccess: async (post) => {
+      if (post) queryClient.setQueryData(feedbackQueryKeys.posts.detail(name), post);
+      // A hidden post moves between the lists, and search drops or regains it.
+      await Promise.all([
+        post
+          ? undefined
+          : queryClient.invalidateQueries({ queryKey: feedbackQueryKeys.posts.detail(name) }),
+        queryClient.invalidateQueries({ queryKey: feedbackQueryKeys.posts.lists() }),
+        queryClient.invalidateQueries({ queryKey: ['feedback', 'posts', 'search'] }),
+      ]);
+    },
+  });
+};
 
 export const useFeedbackPostSearchQuery = (query: string, minLength: number = 2) =>
   useQuery({

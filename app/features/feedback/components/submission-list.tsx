@@ -1,3 +1,4 @@
+import { useFeedbackViews } from '../feedback-views';
 import {
   joinSubmissionReviews,
   sortReviewQueue,
@@ -36,6 +37,7 @@ const columnHelper = createColumnHelper<QueueRow>();
 export function SubmissionList() {
   const { t } = useLingui();
   const labels = useSubmissionLabels();
+  const views = useFeedbackViews();
   const submissionsQuery = useFeedbackSubmissionListQuery();
   const reviewsQuery = useFeedbackSubmissionReviewListQuery();
   const contactsQuery = useContactAllListQuery();
@@ -126,6 +128,7 @@ export function SubmissionList() {
       columns={columns}
       pageSize={20}
       layout="flush"
+      views={views}
       getRowId={(row) => row.metadata?.name ?? ''}
       searchPlaceholder={t`Search feedback...`}
       emptyMessage={t`No feedback has been sent yet`}

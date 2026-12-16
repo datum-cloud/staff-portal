@@ -126,8 +126,9 @@ export function toSubmissionResult(submission: any, review: any) {
 /** A public post, as it is on the roadmap. */
 export function toPostResult(post: any) {
   const status = post?.status ?? {};
+  const name: string | undefined = post?.metadata?.name;
   return {
-    name: post?.metadata?.name,
+    name,
     title: status.title,
     summary: status.summary,
     status: status.state,
@@ -137,7 +138,10 @@ export function toPostResult(post: any) {
     votesOnGitHub: status.votes?.github,
     categories: status.categories,
     hidden: post?.spec?.hidden || undefined,
+    // The public GitHub issue, and the post's staff portal page, which has
+    // its voters and the switch that hides it.
     url: status.github?.url,
+    portalUrl: name ? feedbackRoutes.posts.detail(encodeURIComponent(name)) : undefined,
   };
 }
 

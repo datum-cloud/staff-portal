@@ -44,6 +44,11 @@ msgstr ", list {listRate}"
 msgid "\"{0}\" comes off the invoice and isn't billed."
 msgstr "\"{0}\" comes off the invoice and isn't billed."
 
+#. placeholder {0}: votes.linked
+#: app/features/feedback/components/post-detail.tsx:271
+msgid "({0} did both and count once)"
+msgstr "({0} did both and count once)"
+
 #. placeholder {0}: selected?.allocated ?? 0
 #: app/features/quota/components/quota-bucket-list.tsx:229
 msgid "({0} in use)"
@@ -176,6 +181,13 @@ msgstr "{0} entries per evaluation"
 msgid "{0} in the last 30 days"
 msgstr "{0} in the last 30 days"
 
+#. placeholder {0}: votes?.total ?? 0
+#. placeholder {1}: votes?.datum ?? 0
+#. placeholder {2}: votes?.github ?? 0
+#: app/features/feedback/components/post-detail.tsx:264
+msgid "{0} in total: {1} on Datum, {2} on GitHub"
+msgstr "{0} in total: {1} on Datum, {2} on GitHub"
+
 #. placeholder {0}: creditMoney(left)
 #: app/features/billing/components/credits/credits-card.tsx:79
 msgid "{0} left. It comes off invoices after tax."
@@ -191,6 +203,12 @@ msgstr "{0} loses platform access until someone approves them again."
 #: app/features/organization/components/org-account-card.tsx:113
 msgid "{0} of {1} complete"
 msgstr "{0} of {1} complete"
+
+#. placeholder {0}: delivery.work.done ?? 0
+#. placeholder {1}: delivery.work.total
+#: app/features/feedback/components/post-detail.tsx:252
+msgid "{0} of {1} pieces of work done"
+msgstr "{0} of {1} pieces of work done"
 
 #. placeholder {0}: filtered.length
 #. placeholder {1}: data?.items?.length ?? 0
@@ -584,6 +602,10 @@ msgstr "{oneTimeTotal} · charged when the offer started"
 msgid "{oneTimeTotal} · charged when the offer starts"
 msgstr "{oneTimeTotal} · charged when the offer starts"
 
+#: app/features/feedback/components/post-detail.tsx:329
+msgid "{organizationCount, plural, one {from # organization} other {from # organizations}}"
+msgstr "{organizationCount, plural, one {from # organization} other {from # organizations}}"
+
 #: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:128
 msgid "{outstanding} across {count} unpaid invoices will be charged to the card on file. Charges this size are likely to be declined."
 msgstr "{outstanding} across {count} unpaid invoices will be charged to the card on file. Charges this size are likely to be declined."
@@ -770,6 +792,10 @@ msgstr "{unread, plural, one {# project's events couldn't be read, so this list 
 msgid "{verb} {target}"
 msgstr "{verb} {target}"
 
+#: app/features/feedback/components/post-detail.tsx:325
+msgid "{voterCount, plural, one {# voter} other {# voters}}"
+msgstr "{voterCount, plural, one {# voter} other {# voters}}"
+
 #: app/features/billing/components/billing-account-dashboard/billing-account-offer-card.tsx:269
 msgid "{what}: {amount}"
 msgstr "{what}: {amount}"
@@ -826,6 +852,10 @@ msgstr "≈{amount} prorated"
 #: app/features/dashboard/components/home/health-section.tsx:81
 msgid "≥ 70% used"
 msgstr "≥ 70% used"
+
+#: app/features/feedback/components/post-detail.tsx:382
+msgid "👍 on GitHub"
+msgstr "👍 on GitHub"
 
 #. placeholder {0}: slots[0].listAmount
 #: app/features/billing/components/contract-editor/price-list-table.tsx:717
@@ -1764,6 +1794,10 @@ msgstr "Backend"
 msgid "Backends"
 msgstr "Backends"
 
+#: app/features/feedback/components/post-labels.tsx:21
+msgid "Backlog"
+msgstr "Backlog"
+
 #: app/features/edge/components/detail/edge-load-balancing-card.tsx:47
 msgid "Base Ejection"
 msgstr "Base Ejection"
@@ -2158,6 +2192,10 @@ msgstr "Case notes, report IDs, context…"
 msgid "Catalog"
 msgstr "Catalog"
 
+#: app/features/feedback/components/post-detail.tsx:287
+msgid "Categories"
+msgstr "Categories"
+
 #: app/features/billing/components/billing-account-dashboard/contract-usage-rates-card.tsx:321
 msgid "Category"
 msgstr "Category"
@@ -2345,6 +2383,15 @@ msgstr "Clear filters"
 #: app/features/user/components/user-recovery-links-dialog.tsx:99
 msgid "Close"
 msgstr "Close"
+
+#: app/features/feedback/components/post-labels.tsx:26
+#: app/features/feedback/components/post-labels.tsx:33
+msgid "Closed"
+msgstr "Closed"
+
+#: app/features/feedback/components/post-labels.tsx:38
+msgid "Closed posts"
+msgstr "Closed posts"
 
 #: app/features/feedback/components/submission-labels.tsx:40
 msgid "Cloud portal"
@@ -2737,6 +2784,10 @@ msgstr "Couldn't load the catalog. You can still add a custom item."
 msgid "Couldn't load the draft's fees."
 msgstr "Couldn't load the draft's fees."
 
+#: app/features/feedback/components/post-detail.tsx:408
+msgid "Couldn't load the feedback behind this post."
+msgstr "Couldn't load the feedback behind this post."
+
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:167
 #: app/features/billing/components/billing-account-dashboard/billing-account-health-cards.tsx:179
 msgid "Couldn't load the offer."
@@ -2770,6 +2821,10 @@ msgstr "Couldn't load this feedback's review, so there is no telling whether it 
 msgid "Couldn't load this list"
 msgstr "Couldn't load this list"
 
+#: app/features/feedback/components/post-detail.tsx:125
+msgid "Couldn't load this post. It may still be there."
+msgstr "Couldn't load this post. It may still be there."
+
 #: app/features/quota/components/quota-bucket-list.tsx:244
 #: app/features/quota/hooks/use-quota-limit-change.ts:53
 msgid "Couldn't load this quota's grants, so it can only be raised."
@@ -2786,6 +2841,10 @@ msgstr "Couldn't load usage."
 #: app/features/organization/components/org-warning-events.tsx:79
 msgid "Couldn't load warning events"
 msgstr "Couldn't load warning events"
+
+#: app/features/feedback/components/post-detail.tsx:354
+msgid "Couldn't load who voted for this post."
+msgstr "Couldn't load who voted for this post."
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:703
 msgid "Couldn't make a Stripe draft."
@@ -3067,6 +3126,22 @@ msgstr "Customer rates"
 #: app/routes/customer/project/detail/layout.tsx:123
 msgid "Customers"
 msgstr "Customers"
+
+#: app/features/feedback/components/post-detail.tsx:231
+msgid "Customers can't see this post in any client or in search, and can't vote for or follow it. Its votes and followers are kept."
+msgstr "Customers can't see this post in any client or in search, and can't vote for or follow it. Its votes and followers are kept."
+
+#: app/features/feedback/components/post-labels.tsx:58
+msgid "Customers can't see this post in any client or in search."
+msgstr "Customers can't see this post in any client or in search."
+
+#: app/features/feedback/components/post-detail.tsx:471
+msgid "Customers will no longer see \"{title}\" in any client or in search, and can't vote for or follow it. Its votes and followers are kept, its followers aren't told about changes while it's hidden, and the GitHub issue isn't touched. You can show it again at any time."
+msgstr "Customers will no longer see \"{title}\" in any client or in search, and can't vote for or follow it. Its votes and followers are kept, its followers aren't told about changes while it's hidden, and the GitHub issue isn't touched. You can show it again at any time."
+
+#: app/features/feedback/components/post-detail.tsx:470
+msgid "Customers will see \"{title}\" again in every client and in search, and can vote for and follow it."
+msgstr "Customers will see \"{title}\" again in every client and in search, and can vote for and follow it."
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-usage-card.tsx:223
 msgid "daily usage"
@@ -3365,6 +3440,16 @@ msgstr "Deletion started"
 #: app/features/email/components/email-list.tsx:67
 msgid "Delivered"
 msgstr "Delivered"
+
+#: app/features/feedback/components/post-detail.tsx:245
+#: app/features/feedback/components/post-list.tsx:76
+#: app/features/feedback/components/post-list.tsx:145
+msgid "Delivery"
+msgstr "Delivery"
+
+#: app/features/feedback/components/post-detail.tsx:443
+msgid "Delivery history"
+msgstr "Delivery history"
 
 #: app/features/service-catalog/hooks/useApprovalDialog.tsx:38
 #: app/routes/admin/service-catalog/detail/approvals.tsx:56
@@ -4254,12 +4339,17 @@ msgstr "Feature Flags"
 msgid "Feed"
 msgstr "Feed"
 
-#: app/features/feedback/components/submission-list.tsx:75
+#: app/features/feedback/components/submission-list.tsx:77
 #: app/routes/customer/breadcrumb-switchers.tsx:20
 #: app/routes/customer/feedback/index.tsx:7
 #: app/routes/customer/feedback/layout.tsx:8
 msgid "Feedback"
 msgstr "Feedback"
+
+#: app/features/feedback/components/post-detail.tsx:405
+#: app/features/feedback/components/post-detail.tsx:417
+msgid "Feedback behind this post"
+msgstr "Feedback behind this post"
 
 #: app/features/feedback/components/submission-review.tsx:427
 msgid "Feedback deleted"
@@ -4268,6 +4358,14 @@ msgstr "Feedback deleted"
 #: app/features/feedback/components/submission-review.tsx:118
 msgid "Feedback not found. It may have been moved to security or deleted."
 msgstr "Feedback not found. It may have been moved to security or deleted."
+
+#: app/routes/customer/feedback/posts/detail.tsx:17
+msgid "Feedback Post"
+msgstr "Feedback Post"
+
+#: app/routes/customer/feedback/posts/index.tsx:7
+msgid "Feedback Posts"
+msgstr "Feedback Posts"
 
 #: app/features/feedback/components/submission-review.tsx:449
 msgid "Feedback rejected"
@@ -4501,7 +4599,7 @@ msgstr "Fraud score (highest owner)"
 
 #: app/features/billing/components/item-options.tsx:127
 #: app/features/billing/components/offer-included-pricing-list.tsx:73
-#: app/features/feedback/components/submission-list.tsx:94
+#: app/features/feedback/components/submission-list.tsx:96
 #: app/features/feedback/components/submission-review.tsx:340
 msgid "From"
 msgstr "From"
@@ -4683,6 +4781,16 @@ msgstr "Held"
 msgid "Here's what's happening across the platform."
 msgstr "Here's what's happening across the platform."
 
+#: app/features/feedback/components/post-labels.tsx:57
+#: app/features/feedback/components/post-list.tsx:159
+#: app/features/feedback/components/post-list.tsx:163
+msgid "Hidden"
+msgstr "Hidden"
+
+#: app/features/feedback/components/post-labels.tsx:39
+msgid "Hidden posts"
+msgstr "Hidden posts"
+
 #: app/components/attention-banner/index.tsx:107
 #: app/features/service-catalog/components/service-pricings-card.tsx:164
 msgid "Hide"
@@ -4701,10 +4809,19 @@ msgstr "Hide details"
 msgid "Hide filters"
 msgstr "Hide filters"
 
+#: app/features/feedback/components/post-detail.tsx:220
+#: app/features/feedback/components/post-detail.tsx:473
+msgid "Hide post"
+msgstr "Hide post"
+
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:406
 #: app/features/billing/components/billing-account-dashboard/contract-usage-rates-card.tsx:194
 msgid "Hide the rates for {meter}"
 msgstr "Hide the rates for {meter}"
+
+#: app/features/feedback/components/post-detail.tsx:467
+msgid "Hide this post?"
+msgstr "Hide this post?"
 
 #: app/features/email/components/email-list.tsx:63
 msgid "High"
@@ -4817,6 +4934,10 @@ msgstr "In arrears"
 #: app/features/billing/components/contract-editor/contract-fee-list.tsx:154
 msgid "In arrears invoices each period's fee at its end, with that period's usage. In advance invoices it when the period starts, as is usual for rent-like charges such as rack space."
 msgstr "In arrears invoices each period's fee at its end, with that period's usage. In advance invoices it when the period starts, as is usual for rent-like charges such as rack space."
+
+#: app/features/feedback/components/post-labels.tsx:24
+msgid "In progress"
+msgstr "In progress"
 
 #: app/features/organization/components/org-onboarding-card.tsx:70
 msgid "In Progress"
@@ -5037,6 +5158,10 @@ msgstr "is none of"
 msgid "ISP"
 msgstr "ISP"
 
+#: app/features/feedback/components/post-detail.tsx:292
+msgid "Issue type"
+msgstr "Issue type"
+
 #: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:157
 msgid "Issued"
 msgstr "Issued"
@@ -5139,8 +5264,8 @@ msgid "Keep the unit to {MAX_CHARGE_PRICING_UNIT} characters."
 msgstr "Keep the unit to {MAX_CHARGE_PRICING_UNIT} characters."
 
 #: app/features/billing/components/credits/give-credit-dialog.tsx:80
-#: app/features/feedback/components/submission-list.tsx:86
-#: app/features/feedback/components/submission-list.tsx:142
+#: app/features/feedback/components/submission-list.tsx:88
+#: app/features/feedback/components/submission-list.tsx:145
 #: app/features/feedback/components/submission-review.tsx:338
 msgid "Kind"
 msgstr "Kind"
@@ -5212,6 +5337,10 @@ msgstr "Last seen"
 #: app/routes/customer/user/index.tsx:141
 msgid "Last signed in with {0}"
 msgstr "Last signed in with {0}"
+
+#: app/features/feedback/components/post-detail.tsx:307
+msgid "Last synced"
+msgstr "Last synced"
 
 #: app/routes/profile/session.tsx:80
 msgid "Last updated"
@@ -5413,6 +5542,10 @@ msgstr "Loading status..."
 msgid "Loading the user's actions…"
 msgstr "Loading the user's actions…"
 
+#: app/features/feedback/components/post-detail.tsx:349
+msgid "Loading voters…"
+msgstr "Loading voters…"
+
 #: app/features/user/components/user-recovery-links-dialog.tsx:58
 #: app/routes/auth/callback.tsx:77
 #: app/routes/auth/login.tsx:41
@@ -5561,6 +5694,10 @@ msgstr "Merge into a post"
 #: app/features/feedback/components/submission-labels.tsx:24
 msgid "Merged"
 msgstr "Merged"
+
+#: app/features/feedback/components/post-detail.tsx:278
+msgid "Merged into"
+msgstr "Merged into"
 
 #: app/features/feedback/components/submission-labels.tsx:34
 msgid "Merged into a post"
@@ -6103,7 +6240,7 @@ msgstr "No export policies found."
 msgid "No feature flags registered."
 msgstr "No feature flags registered."
 
-#: app/features/feedback/components/submission-list.tsx:131
+#: app/features/feedback/components/submission-list.tsx:134
 msgid "No feedback has been sent yet"
 msgstr "No feedback has been sent yet"
 
@@ -6280,6 +6417,14 @@ msgstr "No platform access record exists for this user yet."
 msgid "No platform access record found for this user"
 msgstr "No platform access record found for this user"
 
+#: app/features/feedback/components/post-list.tsx:113
+msgid "No posts are hidden"
+msgstr "No posts are hidden"
+
+#: app/features/feedback/components/post-list.tsx:113
+msgid "No posts here yet"
+msgstr "No posts here yet"
+
 #. placeholder {0}: search.trim()
 #: app/features/billing/components/billing-account-dashboard/account-price-list.tsx:130
 msgid "No price matches “{0}”."
@@ -6412,6 +6557,10 @@ msgstr "No stages configured."
 msgid "No start date yet"
 msgstr "No start date yet"
 
+#: app/features/feedback/components/post-labels.tsx:20
+msgid "No status"
+msgstr "No status"
+
 #: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:207
 msgid "No tax ID on file"
 msgstr "No tax ID on file"
@@ -6452,6 +6601,10 @@ msgstr "No warning events found"
 #: app/features/organization/components/org-recent-changes.tsx:92
 msgid "Nobody changed anything in the last 24 hours."
 msgstr "Nobody changed anything in the last 24 hours."
+
+#: app/features/feedback/components/post-detail.tsx:373
+msgid "Nobody has voted for this post on Datum"
+msgstr "Nobody has voted for this post on Datum"
 
 #: app/features/billing/components/application-review.tsx:498
 #: app/features/billing/components/contract-editor/contract-fee-list.tsx:192
@@ -6523,6 +6676,10 @@ msgstr "Not default"
 #: app/features/billing/components/offer-pricing-table.tsx:286
 msgid "Not for a service"
 msgstr "Not for a service"
+
+#: app/features/feedback/components/post-list.tsx:164
+msgid "Not hidden"
+msgstr "Not hidden"
 
 #. placeholder {0}: plainDay(feesFrom)
 #: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:495
@@ -6818,6 +6975,14 @@ msgstr "Oldest <0/> · newest <1/>"
 msgid "Oldest first ↑"
 msgstr "Oldest first ↑"
 
+#: app/features/feedback/components/post-list.tsx:89
+msgid "On Datum"
+msgstr "On Datum"
+
+#: app/features/feedback/components/post-labels.tsx:23
+msgid "On deck"
+msgstr "On deck"
+
 #: app/features/organization/components/org-account-card.tsx:109
 #: app/features/organization/components/org-onboarding-card.tsx:285
 msgid "Onboarding"
@@ -6912,6 +7077,14 @@ msgstr "Open load balancer"
 msgid "Open menu"
 msgstr "Open menu"
 
+#: app/features/feedback/components/post-detail.tsx:212
+msgid "Open on GitHub"
+msgstr "Open on GitHub"
+
+#: app/features/feedback/components/post-labels.tsx:36
+msgid "Open posts"
+msgstr "Open posts"
+
 #: app/features/organization/components/org-needs-attention.tsx:229
 msgid "Open quota usage"
 msgstr "Open quota usage"
@@ -6931,6 +7104,12 @@ msgstr "Open usage dashboard"
 #: app/features/contact/components/contact-platform-account-card.tsx:51
 msgid "Open user"
 msgstr "Open user"
+
+#: app/features/feedback/components/post-detail.tsx:302
+#: app/features/feedback/components/post-list.tsx:94
+#: app/features/feedback/components/post-list.tsx:175
+msgid "Opened"
+msgstr "Opened"
 
 #: app/routes/operation/layout.tsx:7
 #: app/routes/plugins.tsx:55
@@ -7000,6 +7179,7 @@ msgstr "organizations"
 #: app/features/contact/components/contact-organizations-card.tsx:31
 #: app/features/contact/components/contact-overview-summary.tsx:124
 #: app/features/contact/components/timeline/timeline-filters.tsx:16
+#: app/features/feedback/components/post-detail.tsx:167
 #: app/routes/customer/breadcrumb-switchers.tsx:15
 #: app/routes/customer/organization/index.tsx:30
 #: app/routes/customer/organization/layout.tsx:8
@@ -7249,6 +7429,10 @@ msgstr "Pending snapshot"
 msgid "Pending Validation Checks:"
 msgstr "Pending Validation Checks:"
 
+#: app/features/feedback/components/post-detail.tsx:384
+msgid "People who reacted to the issue on GitHub. Their reactions are public there."
+msgstr "People who reacted to the issue on GitHub. Their reactions are public there."
+
 #: app/features/service-catalog/components/quota-limits-card.tsx:47
 msgid "per"
 msgstr "per"
@@ -7370,6 +7554,10 @@ msgstr "Pick the day of the month it bills on."
 msgid "Pick the day. The first invoice covers the start date to that day, then every invoice covers a whole month."
 msgstr "Pick the day. The first invoice covers the start date to that day, then every invoice covers a whole month."
 
+#: app/features/feedback/components/post-labels.tsx:31
+msgid "Picked up"
+msgstr "Picked up"
+
 #: app/features/fraud/policy/policy-form.tsx:227
 msgid "Pipeline Stages"
 msgstr "Pipeline Stages"
@@ -7381,6 +7569,14 @@ msgstr "Plain Text"
 #: app/features/billing/components/billing-account-dashboard/billing-account-plan-card.tsx:43
 msgid "Plan"
 msgstr "Plan"
+
+#: app/features/feedback/components/post-labels.tsx:30
+msgid "Planned"
+msgstr "Planned"
+
+#: app/features/feedback/components/post-labels.tsx:22
+msgid "Planning"
+msgstr "Planning"
 
 #: app/features/feature-flags/components/feature-flag-list.tsx:144
 msgid "Platform"
@@ -7494,10 +7690,24 @@ msgstr "port, kW"
 msgid "Portal Preferences"
 msgstr "Portal Preferences"
 
+#: app/features/feedback/components/post-detail.tsx:240
+#: app/features/feedback/components/post-list.tsx:57
 #: app/features/feedback/components/submission-review.tsx:276
 #: app/features/feedback/components/submission-review.tsx:583
 msgid "Post"
 msgstr "Post"
+
+#: app/features/feedback/components/post-detail.tsx:195
+msgid "Post hidden"
+msgstr "Post hidden"
+
+#: app/features/feedback/components/post-detail.tsx:121
+msgid "Post not found. Its GitHub issue may have been deleted or moved out of feedback."
+msgstr "Post not found. Its GitHub issue may have been deleted or moved out of feedback."
+
+#: app/features/feedback/components/post-detail.tsx:195
+msgid "Post shown again"
+msgstr "Post shown again"
 
 #: app/features/billing/components/billing-contact/edit-contact-dialog.tsx:203
 msgid "Postal code"
@@ -7510,6 +7720,11 @@ msgstr "Postal Code"
 #: app/features/billing/components/billing-contact/schema.ts:45
 msgid "Postal code is too long (32 characters max)"
 msgstr "Postal code is too long (32 characters max)"
+
+#: app/features/feedback/feedback-views.ts:12
+#: app/routes/customer/feedback/posts/layout.tsx:8
+msgid "Posts"
+msgstr "Posts"
 
 #: app/features/feedback/components/submission-review.tsx:407
 msgid "Posts that may already cover this"
@@ -7989,6 +8204,14 @@ msgstr "Reject User"
 msgid "Rejected"
 msgstr "Rejected"
 
+#: app/features/feedback/components/post-detail.tsx:297
+msgid "Release"
+msgstr "Release"
+
+#: app/features/feedback/components/post-labels.tsx:32
+msgid "Released"
+msgstr "Released"
+
 #: app/features/billing/components/offer-pricing-table.tsx:353
 #: app/features/contact/components/contact-groups-card.tsx:121
 msgid "Remove"
@@ -8048,6 +8271,7 @@ msgstr "Removes it and its attachments for good, and the submitter no longer see
 msgid "Renewals"
 msgstr "Renewals"
 
+#: app/features/feedback/components/post-list.tsx:152
 #: app/features/feedback/components/submission-review.tsx:262
 #: app/features/feedback/components/submission-review.tsx:523
 msgid "Repository"
@@ -8073,6 +8297,10 @@ msgstr "Request ID:"
 #: app/features/feedback/components/submission-review.tsx:391
 msgid "Request IDs"
 msgstr "Request IDs"
+
+#: app/features/feedback/components/post-labels.tsx:29
+msgid "Requested"
+msgstr "Requested"
 
 #: app/routes/admin/service-catalog/detail/approvals.tsx:106
 #: app/routes/admin/service-catalog/detail/consumers.tsx:177
@@ -8184,6 +8412,10 @@ msgstr "Review draft"
 #: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:63
 msgid "Review payment terms"
 msgstr "Review payment terms"
+
+#: app/features/feedback/feedback-views.ts:11
+msgid "Review queue"
+msgstr "Review queue"
 
 #: app/features/billing/hooks/use-billing-account-header-actions.tsx:39
 msgid "Review terms application"
@@ -8406,7 +8638,7 @@ msgstr "Search email activity..."
 msgid "Search export policies..."
 msgstr "Search export policies..."
 
-#: app/features/feedback/components/submission-list.tsx:130
+#: app/features/feedback/components/submission-list.tsx:133
 msgid "Search feedback..."
 msgstr "Search feedback..."
 
@@ -8454,6 +8686,7 @@ msgstr "Search or enter a type, like gb_vat"
 msgid "Search organizations..."
 msgstr "Search organizations..."
 
+#: app/features/feedback/components/post-list.tsx:112
 #: app/features/feedback/components/submission-review.tsx:589
 msgid "Search posts..."
 msgstr "Search posts..."
@@ -8665,8 +8898,8 @@ msgstr "Sending…"
 #: app/features/email/components/email-detail.tsx:80
 #: app/features/email/components/email-list.tsx:112
 #: app/features/email/components/email-list.tsx:178
-#: app/features/feedback/components/submission-list.tsx:116
-#: app/features/feedback/components/submission-list.tsx:156
+#: app/features/feedback/components/submission-list.tsx:118
+#: app/features/feedback/components/submission-list.tsx:159
 #: app/features/feedback/components/submission-review.tsx:355
 msgid "Sent"
 msgstr "Sent"
@@ -8678,8 +8911,8 @@ msgstr "Sent"
 msgid "Sent by {0}"
 msgstr "Sent by {0}"
 
-#: app/features/feedback/components/submission-list.tsx:106
-#: app/features/feedback/components/submission-list.tsx:149
+#: app/features/feedback/components/submission-list.tsx:108
+#: app/features/feedback/components/submission-list.tsx:152
 #: app/features/feedback/components/submission-review.tsx:359
 msgid "Sent from"
 msgstr "Sent from"
@@ -8791,6 +9024,14 @@ msgstr "Share"
 msgid "Share of spend"
 msgstr "Share of spend"
 
+#: app/features/feedback/components/post-labels.tsx:25
+msgid "Shipped"
+msgstr "Shipped"
+
+#: app/features/feedback/components/post-labels.tsx:37
+msgid "Shipped posts"
+msgstr "Shipped posts"
+
 #. placeholder {0}: stage.shortCircuit.skipWhenBelow
 #: app/features/fraud/policy/policy-detail.tsx:246
 msgid "Short-circuit < {0}"
@@ -8851,10 +9092,19 @@ msgstr "Show more"
 msgid "Show older activity"
 msgstr "Show older activity"
 
+#: app/features/feedback/components/post-detail.tsx:220
+#: app/features/feedback/components/post-detail.tsx:473
+msgid "Show post"
+msgstr "Show post"
+
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:406
 #: app/features/billing/components/billing-account-dashboard/contract-usage-rates-card.tsx:194
 msgid "Show the rates for {meter}"
 msgstr "Show the rates for {meter}"
+
+#: app/features/feedback/components/post-detail.tsx:467
+msgid "Show this post again?"
+msgstr "Show this post again?"
 
 #. placeholder {0}: actions.windowsLoaded * 30
 #: app/features/contact/components/timeline/contact-timeline.tsx:128
@@ -9128,8 +9378,11 @@ msgstr "State or region is too long (128 characters max)"
 #: app/features/email/components/email-list.tsx:86
 #: app/features/email/components/email-list.tsx:142
 #: app/features/email/components/email-list.tsx:158
-#: app/features/feedback/components/submission-list.tsx:111
-#: app/features/feedback/components/submission-list.tsx:135
+#: app/features/feedback/components/post-detail.tsx:243
+#: app/features/feedback/components/post-list.tsx:71
+#: app/features/feedback/components/post-list.tsx:138
+#: app/features/feedback/components/submission-list.tsx:113
+#: app/features/feedback/components/submission-list.tsx:138
 #: app/features/feedback/components/submission-review.tsx:234
 #: app/features/feedback/components/submission-review.tsx:337
 #: app/features/fraud/detail/evaluation-sections.tsx:797
@@ -9204,6 +9457,7 @@ msgid "Suite"
 msgstr "Suite"
 
 #: app/features/billing/components/contract-editor/contract-editor.tsx:499
+#: app/features/feedback/components/post-detail.tsx:312
 #: app/routes/marketing/contact-group/index.tsx:159
 msgid "Summary"
 msgstr "Summary"
@@ -9663,6 +9917,10 @@ msgstr "then"
 msgid "Then {recurring}."
 msgstr "Then {recurring}."
 
+#: app/features/feedback/components/post-list.tsx:111
+msgid "There are more posts than the page loads. Search or filter to find one."
+msgstr "There are more posts than the page loads. Search or filter to find one."
+
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:885
 msgid "There's nothing to invoice yet."
 msgstr "There's nothing to invoice yet."
@@ -9924,6 +10182,9 @@ msgid "Trust & Safety"
 msgstr "Trust & Safety"
 
 #: app/features/billing/components/contract-editor/contract-editor.tsx:189
+#: app/features/feedback/components/post-detail.tsx:130
+#: app/features/feedback/components/post-detail.tsx:357
+#: app/features/feedback/components/post-detail.tsx:411
 #: app/features/feedback/components/submission-review.tsx:125
 #: app/features/feedback/components/submission-review.tsx:210
 msgid "Try again"
@@ -10339,6 +10600,24 @@ msgstr "Visibility"
 msgid "Void"
 msgstr "Void"
 
+#: app/features/feedback/components/post-detail.tsx:188
+msgid "Voted"
+msgstr "Voted"
+
+#: app/features/feedback/components/post-detail.tsx:183
+msgid "Voted from"
+msgstr "Voted from"
+
+#: app/features/feedback/components/post-detail.tsx:150
+msgid "Voter"
+msgstr "Voter"
+
+#: app/features/feedback/components/post-detail.tsx:261
+#: app/features/feedback/components/post-list.tsx:84
+#: app/features/feedback/components/post-list.tsx:169
+msgid "Votes"
+msgstr "Votes"
+
 #: app/features/billing/components/offer-pricing-table.tsx:96
 msgid "Wait for Flux to apply it, then refresh this page."
 msgstr "Wait for Flux to apply it, then refresh this page."
@@ -10393,6 +10672,10 @@ msgstr "Welcome back."
 #: app/features/organization/components/org-recent-changes.tsx:65
 msgid "What changed"
 msgstr "What changed"
+
+#: app/features/feedback/components/post-detail.tsx:419
+msgid "What customers sent that was approved as it or merged into it."
+msgstr "What customers sent that was approved as it or merged into it."
 
 #: app/features/billing/components/credits/give-credit-dialog.tsx:92
 msgid "What it's for"
@@ -10449,6 +10732,14 @@ msgstr "Where it came from"
 #: app/features/feedback/components/submission-review.tsx:524
 msgid "Where the issue is created. Only repositories that can take feedback are listed."
 msgstr "Where the issue is created. Only repositories that can take feedback are listed."
+
+#: app/features/feedback/components/post-list.tsx:123
+msgid "Which posts to show"
+msgstr "Which posts to show"
+
+#: app/features/feedback/components/post-detail.tsx:321
+msgid "Who voted on Datum"
+msgstr "Who voted on Datum"
 
 #: app/features/billing/components/application-review.tsx:618
 msgid "Why it was declined. Never shown to the customer."

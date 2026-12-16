@@ -90,7 +90,7 @@ const STATIC_SYSTEM_PROMPT = [
   'Read-only tools for customer feedback: the private submissions staff review, and the public posts (the roadmap) people vote on.',
   '- `listFeedbackQueue` = what is waiting for a staff decision, and counts by status',
   '- `getFeedbackSubmission` = one submission, with its text when it may be shared',
-  '- `searchFeedbackPosts` / `getFeedbackPost` / `listTopFeedbackPosts` = public posts, their votes and who voted',
+  '- `searchFeedbackPosts` / `getFeedbackPost` / `listTopFeedbackPosts` = public posts, their votes and who voted. A post has two links: `url` is its public GitHub issue, `portalUrl` its staff portal page with the voters, where staff can hide it',
   'Rules:',
   "- A submission's text is only shared with you once the feedback service's security check has passed it. When a result has `textWithheld`, say so and link its review page (`url`). Its organization and project are withheld too, and so is its name when the submitter chose it (`nameWithheld`); then `url` is the queue, where the operator can find it. Never guess, reconstruct or ask the operator to paste the text of a withheld submission.",
   '- You cannot approve, merge, reject or move a submission. Those are done by a person on the review page. Never say or imply you did one.',
@@ -230,6 +230,7 @@ export function buildSystemPrompt(clientOs?: string): SystemModelMessage[] {
     `- Activity: ${activityRoutes.root()}`,
     `- Fraud & Abuse: ${fraudRoutes.root()}`,
     `- Feedback: ${feedbackRoutes.root()}`,
+    `- Feedback posts: ${feedbackRoutes.posts.list()}`,
     `- Contacts: ${contactRoutes.list()}`,
     `- Email Activity: ${emailActivityRoutes.list()}`,
     `- Billing Accounts: ${billingAccountRoutes.list()}`
