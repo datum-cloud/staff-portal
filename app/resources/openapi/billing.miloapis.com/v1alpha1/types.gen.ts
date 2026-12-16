@@ -2283,9 +2283,33 @@ export type ComMiloapisBillingV1Alpha1InvoiceDraft = {
      * Send is when the draft is sent: OnDate, the default, on spec.date,
      * for the upcoming invoice billing builds; Manual, not until staff
      * change it to Now, for a separate invoice they're preparing; or Now, as
-     * soon as it passes its checks. Once it's Now it can't be changed back.
+     * soon as it passes its checks. Once it's Now staff can't change it
+     * back. Billing does, when what one with services bills changed as it
+     * was being sent.
      */
     send?: 'OnDate' | 'Manual' | 'Now';
+    /**
+     * SendGeneration is the metadata.generation of the draft staff looked at
+     * when they sent it, for a separate invoice with services. Billing keeps
+     * those lines up to date, so sending it is refused if the draft has
+     * changed since: what's sent is what they saw.
+     */
+    sendGeneration?: number;
+    /**
+     * Services are services to invoice now, on a separate invoice, instead
+     * of on the account's next one: for a credit concern or a very large
+     * order. Billing writes their lines: the periods the account's next
+     * invoice would bill for the first time, or else the service's next
+     * period that hasn't been billed. Once this invoice is sent, the
+     * account's invoices skip those periods.
+     */
+    services?: Array<{
+      /**
+       * Key is the service's key: its Offer line's. Only recurring and
+       * one-time fees can be invoiced this way, not usage.
+       */
+      key: string;
+    }>;
   };
   /**
    * InvoiceDraftStatus is where a draft is.

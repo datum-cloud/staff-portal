@@ -1,12 +1,18 @@
+import { getContractFees, type ContractFee } from '../../lib/contract';
 import { canMoveInvoiceDay } from '../../lib/invoice-day';
 import {
   canEditLines,
+  canSend,
   defaultLinePeriod,
+  draftServiceKeys,
   heldInvoices,
   holdReasons,
+  isBuilt,
   isInvoicedByBilling,
   LineChangedError,
+  putBackReason,
   separateInvoices,
+  servicesWithNothingLeft,
   upcomingInvoice,
   withLineReplaced,
   type InvoiceDraft,
@@ -27,6 +33,7 @@ import {
 import { InvoiceCreditNote } from '../credits/credits-card';
 import { DraftLines, DraftTaxStatus } from './draft-lines';
 import { HoldAlert } from './hold-alert';
+import { InvoiceServicesDialog } from './invoice-services-dialog';
 import { LineDialog } from './line-dialog';
 import { MoveInvoiceDayDialog } from './move-invoice-day-dialog';
 import { ReleaseInvoiceDialog } from './release-invoice-dialog';
@@ -39,8 +46,10 @@ import {
   useCreateSeparateInvoiceMutation,
   useDeleteInvoiceDraftMutation,
   useInvoiceDraftListForAccountQuery,
+  useOfferDetailQuery,
 } from '@/resources/request/client';
 import { ACTION_ICONS } from '@/utils/config/icons.config';
+import { Alert, AlertDescription } from '@datum-cloud/datum-ui/alert';
 import { Button } from '@datum-cloud/datum-ui/button';
 import { Icon } from '@datum-cloud/datum-ui/icons';
 import { toast } from '@datum-cloud/datum-ui/toast';
@@ -54,6 +63,8 @@ import { useEffect, useRef, useState } from 'react';
 /** The dialog that's open, and the draft and line it's for. */
 type Open =
   | { dialog: 'new' }
+  | { dialog: 'new-services' }
+  | { dialog: 'services'; draft: InvoiceDraft }
   | { dialog: 'day' }
   | { dialog: 'add'; draft: InvoiceDraft }
   | { dialog: 'edit'; draft: InvoiceDraft; line: InvoiceDraftLine }
@@ -91,6 +102,9 @@ export function InvoiceDraftCards({
   const deleteDraft = useDeleteInvoiceDraftMutation(orgName, accountName);
   const [open, setOpen] = useState<Open | null>(null);
   const close = () => setOpen(null);
+  // The services staff can invoice now: the fees on the account's Offer.
+  const offerQuery = useOfferDetailQuery(enabled ? (entitlement?.spec?.offerRef?.name ?? '') : '');
+  const fees = getContractFees(offerQuery.data);
 
   // One that has gone out is in the invoices list now, so read that again.
   const queryClient = useQueryClient();
@@ -218,15 +232,27 @@ export function InvoiceDraftCards({
         }
         action={
           isInvoiceWriterReady(account) ? (
-            <Button
-              type="secondary"
-              theme="outline"
-              size="small"
-              htmlType="button"
-              icon={<Icon icon={Plus} size={14} />}
-              onClick={() => setOpen({ dialog: 'new' })}>
-              <Trans>New invoice</Trans>
-            </Button>
+            <div className="flex items-center gap-2">
+              {fees.length > 0 ? (
+                <Button
+                  type="secondary"
+                  theme="outline"
+                  size="small"
+                  htmlType="button"
+                  onClick={() => setOpen({ dialog: 'new-services' })}>
+                  <Trans>Invoice services now</Trans>
+                </Button>
+              ) : null}
+              <Button
+                type="secondary"
+                theme="outline"
+                size="small"
+                htmlType="button"
+                icon={<Icon icon={Plus} size={14} />}
+                onClick={() => setOpen({ dialog: 'new' })}>
+                <Trans>New invoice</Trans>
+              </Button>
+            </div>
           ) : null
         }>
         <CardQueryState
@@ -260,18 +286,29 @@ export function InvoiceDraftCards({
                         onClick={() => setOpen({ dialog: 'discard', draft })}>
                         <Trans>Discard</Trans>
                       </Button>
+                      {fees.length > 0 || draftServiceKeys(draft).length > 0 ? (
+                        <Button
+                          type="secondary"
+                          theme="outline"
+                          size="small"
+                          htmlType="button"
+                          onClick={() => setOpen({ dialog: 'services', draft })}>
+                          <Trans>Services</Trans>
+                        </Button>
+                      ) : null}
                       <AddLineButton onClick={() => actions.onAdd(draft)} />
                       <Button
                         size="small"
                         htmlType="button"
                         icon={<Icon icon={ACTION_ICONS.send} size={14} />}
-                        disabled={(draft.spec?.lines?.length ?? 0) === 0}
+                        disabled={!canSend(draft)}
                         onClick={() => setOpen({ dialog: 'send', draft })}>
                         <Trans>Review and send</Trans>
                       </Button>
                     </div>
                   ) : null}
                 </div>
+                <ServicesNote draft={draft} fees={fees} />
                 <DraftBody orgName={orgName} draft={draft} {...actions} />
               </div>
             ))}
@@ -285,7 +322,31 @@ export function InvoiceDraftCards({
           title={t`New invoice`}
           description={t`Add its first line. It's kept as a draft until you send it to ${name}.`}
           currentPeriod={currentPeriod}
-          onSave={(line) => createInvoice.mutateAsync(line)}
+          onSave={(line) => createInvoice.mutateAsync({ lines: [line] })}
+          onClose={close}
+        />
+      ) : null}
+      {open?.dialog === 'new-services' ? (
+        <InvoiceServicesDialog
+          title={t`Invoice services now`}
+          saveLabel={t`Prepare invoice`}
+          fees={fees}
+          onSave={(keys) => createInvoice.mutateAsync({ services: keys.map((key) => ({ key })) })}
+          onClose={close}
+        />
+      ) : null}
+      {open?.dialog === 'services' ? (
+        <InvoiceServicesDialog
+          title={t`Services on this invoice`}
+          saveLabel={t`Save`}
+          fees={fees}
+          selected={draftServiceKeys(open.draft)}
+          onSave={(keys) =>
+            changeDraft.mutateAsync({
+              name: draftName(open.draft),
+              change: () => ({ services: keys.map((key) => ({ key })) }),
+            })
+          }
           onClose={close}
         />
       ) : null}
@@ -402,6 +463,30 @@ function AddLineButton({ onClick }: { onClick: () => void }) {
   );
 }
 
+/**
+ * What staff should know about the services on a separate invoice: that it
+ * came back when they sent it, or that some have nothing to bill.
+ */
+function ServicesNote({ draft, fees }: { draft: InvoiceDraft; fees: ContractFee[] }) {
+  const putBack = putBackReason(draft);
+  const nothingLeft = servicesWithNothingLeft(draft).map(
+    (key) => fees.find((fee) => fee.key === key)?.label ?? key
+  );
+  if (!putBack && nothingLeft.length === 0) return null;
+  return (
+    <Alert variant="warning">
+      <AlertDescription>
+        {putBack ? <p>{putBack}</p> : null}
+        {nothingLeft.map((label) => (
+          <p key={label}>
+            <Trans>{label} has nothing left to invoice. Take it off before you send this.</Trans>
+          </p>
+        ))}
+      </AlertDescription>
+    </Alert>
+  );
+}
+
 /** A draft's holds, lines and totals. */
 function DraftBody({
   orgName,
@@ -434,7 +519,11 @@ function DraftBody({
         </>
       ) : (
         <CardMessage className="py-0">
-          <Trans>Nothing on it yet. An invoice with nothing on it isn&apos;t sent.</Trans>
+          {draftServiceKeys(draft).length > 0 && !isBuilt(draft) ? (
+            <Trans>Adding the services&apos; lines…</Trans>
+          ) : (
+            <Trans>Nothing on it yet. An invoice with nothing on it isn&apos;t sent.</Trans>
+          )}
         </CardMessage>
       )}
     </div>

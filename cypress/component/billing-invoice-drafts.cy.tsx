@@ -25,7 +25,7 @@ const account = {
 
 const entitlement = (switched: boolean) =>
   ({
-    spec: { invoiceDay: 1 },
+    spec: { invoiceDay: 1, offerRef: { name: 'halcyon-contract' } },
     status: { conditions: [{ type: 'InvoiceRun', status: switched ? 'True' : 'False' }] },
   }) as unknown as BillingEntitlement;
 
@@ -44,10 +44,49 @@ const ok = (data: unknown, statusCode = 200) => ({
   body: { code: 'OK', path: '/x', data },
 });
 
+/** The account's Offer: a cabinet each month, and an install that's already billed. */
+const offer = {
+  metadata: { name: 'halcyon-contract' },
+  spec: {
+    launchStage: 'GA',
+    servicePricings: [
+      {
+        name: 'cabinet-v1',
+        key: 'cabinet',
+        quantity: 2,
+        spec: {
+          chargeType: 'Recurring',
+          interval: 'monthly',
+          amount: '1200.00',
+          currency: 'USD',
+          displayName: 'Cabinet, 42U',
+        },
+      },
+      {
+        name: 'install-v1',
+        key: 'install',
+        spec: {
+          chargeType: 'OneTime',
+          amount: '500.00',
+          currency: 'USD',
+          displayName: 'Cabinet install',
+        },
+      },
+      { name: 'cpu-v1', spec: { chargeType: 'Usage', displayName: 'Compute vCPU' } },
+    ],
+  },
+};
+
 /** A small stand-in for billing: it fills lines in, adds them up and previews tax at 10%. */
 const fakeBilling = (drafts: InvoiceDraft[]) => {
+  cy.intercept('GET', '**/offers/halcyon-contract*', ok(offer));
   const settle = (draft: InvoiceDraft) => {
-    const lines = (draft.spec?.lines ?? []).map((line) => {
+    // Billing writes the lines of a separate invoice's services.
+    const own = (draft.spec?.lines ?? []).filter(
+      (line) => draft.spec?.send === 'OnDate' || line.source === 'Staff'
+    );
+    const billed = draft.spec?.services?.some(({ key }) => key === 'cabinet') ? [cabinets] : [];
+    const lines = [...billed, ...own].map((line) => {
       if (line.source !== 'Staff') return line;
       const amount = Number(line.quantity) * Number(line.unitAmount);
       const discount = (amount * Number(line.discountPercent ?? 0)) / 100;
@@ -313,6 +352,84 @@ describe('InvoiceDraftCards', () => {
       .its('request.body.spec')
       .should('deep.equal', { send: 'Now', daysUntilDue: 45 });
     cy.contains('None being prepared.').should('be.visible');
+  });
+
+  it('invoices a service now, once the ones with nothing left come off', () => {
+    fakeBilling([upcoming([cabinets])]);
+    mountCards();
+    cy.contains('button', 'Invoice services now').click();
+    cy.get('[role="dialog"]').within(() => {
+      cy.contains('Compute vCPU').should('not.exist');
+      cy.contains('label', 'Cabinet, 42U').should('contain.text', '$2,400.00 / month').click();
+      cy.contains('label', 'Cabinet install').click();
+    });
+    cy.screenshot('invoice-services-now');
+    cy.contains('[role="dialog"] button', 'Prepare invoice').click();
+    cy.wait('@create')
+      .its('request.body.spec')
+      .should('deep.equal', {
+        billingAccountRef: { name: 'halcyon' },
+        send: 'Manual',
+        services: [{ key: 'cabinet' }, { key: 'install' }],
+      });
+
+    cy.contains('Cabinet install has nothing left to invoice').should('be.visible');
+    cy.contains('button', 'Review and send').should('be.disabled');
+    cy.screenshot('service-with-nothing-left');
+    cy.contains('button', /^Services$/).click();
+    cy.contains('[role="dialog"] label', 'Cabinet install').click();
+    cy.contains('[role="dialog"] button', 'Save').click();
+    cy.wait('@patch')
+      .its('request.body.spec')
+      .should('deep.equal', { services: [{ key: 'cabinet' }] });
+    cy.contains('has nothing left to invoice').should('not.exist');
+
+    cy.contains('button', 'Review and send').click();
+    cy.contains('[role="dialog"] button', 'Send invoice').click();
+    // The version shown: created, then changed once.
+    cy.wait('@patch')
+      .its('request.body.spec')
+      .should('deep.equal', { send: 'Now', sendGeneration: 2, daysUntilDue: null });
+    cy.contains('None being prepared.').should('be.visible');
+  });
+
+  it('says why an invoice for services came back', () => {
+    fakeBilling([]);
+    cy.intercept(
+      'GET',
+      '**/invoicedrafts?*',
+      ok({
+        items: [
+          {
+            metadata: { name: 'halcyon-own', generation: 4 },
+            spec: {
+              billingAccountRef: { name: 'halcyon' },
+              date: '2026-12-15T00:00:00Z',
+              send: 'Manual',
+              services: [{ key: 'cabinet' }],
+              lines: [cabinets],
+            },
+            status: {
+              phase: 'Draft',
+              observedGeneration: 4,
+              total: '2400.00',
+              preview: { observedGeneration: 4, tax: '0.00', amountDue: '2400.00' },
+              conditions: [
+                {
+                  type: 'Sent',
+                  status: 'False',
+                  reason: 'PutBack',
+                  message: "It wasn't sent: what its services owe changed as it was being sent",
+                },
+              ],
+            },
+          },
+        ],
+      })
+    );
+    mountCards();
+    cy.contains("It wasn't sent: what its services owe changed").should('be.visible');
+    cy.contains('button', 'Review and send').should('be.enabled');
   });
 
   it('does not send an invoice someone else changed meanwhile', () => {

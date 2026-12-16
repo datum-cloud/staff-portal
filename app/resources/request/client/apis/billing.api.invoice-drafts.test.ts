@@ -112,10 +112,20 @@ describe('the rest', () => {
 
   it('makes a separate invoice that is not sent', async () => {
     vi.mocked(create).mockResolvedValue({ data: { data: draft('1', [line]) } } as never);
-    await createSeparateInvoice('acme', 'acme-ops', line);
+    await createSeparateInvoice('acme', 'acme-ops', { lines: [line] });
     expect(vi.mocked(create).mock.calls[0][0].body).toMatchObject({
       metadata: { generateName: 'acme-ops-' },
       spec: { billingAccountRef: { name: 'acme-ops' }, send: 'Manual', lines: [line] },
+    });
+  });
+
+  it('makes one for services without lines, which billing writes', async () => {
+    vi.mocked(create).mockResolvedValue({ data: { data: draft('1', []) } } as never);
+    await createSeparateInvoice('acme', 'acme-ops', { services: [{ key: 'rack' }] });
+    expect(vi.mocked(create).mock.calls[0][0].body?.spec).toEqual({
+      billingAccountRef: { name: 'acme-ops' },
+      send: 'Manual',
+      services: [{ key: 'rack' }],
     });
   });
 

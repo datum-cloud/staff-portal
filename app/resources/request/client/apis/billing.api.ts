@@ -20,7 +20,11 @@ import {
 } from '@/features/billing/lib/contract';
 import type { UsagePlan } from '@/features/billing/lib/contract-usage';
 import type { CreditGrant } from '@/features/billing/lib/credits';
-import type { InvoiceDraft, InvoiceDraftLine } from '@/features/billing/lib/invoice-drafts';
+import type {
+  InvoiceDraft,
+  InvoiceDraftLine,
+  InvoiceDraftService,
+} from '@/features/billing/lib/invoice-drafts';
 import type { OfferDiscount } from '@/features/billing/lib/offer-discounts';
 import type {
   ArrangementMergePatch,
@@ -1530,14 +1534,14 @@ export const heldInvoiceDraftListQuery = async (): Promise<AccountInvoiceDrafts>
 };
 
 /**
- * Makes a separate invoice with its first line. It's kept as a draft until
- * staff send it. Billing's refusals skip the generic error toast: the dialog
+ * Makes a separate invoice with its first line, or for services, whose lines
+ * billing writes. It's kept as a draft until staff send it. Billing's refusals skip the generic error toast: the dialog
  * shows them on its fields.
  */
 export const createSeparateInvoice = async (
   orgName: string,
   accountName: string,
-  line: InvoiceDraftLine
+  first: { lines: InvoiceDraftLine[] } | { services: InvoiceDraftService[] }
 ): Promise<InvoiceDraft | undefined> => {
   const namespace = buildOrganizationNamespace(orgName);
   const response = await createBillingMiloapisComV1Alpha1NamespacedInvoiceDraft({
@@ -1552,7 +1556,7 @@ export const createSeparateInvoice = async (
       spec: {
         billingAccountRef: { name: accountName },
         send: 'Manual',
-        lines: [line],
+        ...first,
       } as InvoiceDraft['spec'],
     },
     skipErrorToast: true,
@@ -1564,7 +1568,11 @@ export const createSeparateInvoice = async (
 export interface InvoiceDraftChange {
   lines?: InvoiceDraftLine[];
   daysUntilDue?: number | null;
+  /** The services billing invoices on it, instead of on the account's next invoice. */
+  services?: InvoiceDraftService[];
   send?: 'Now';
+  /** The generation staff looked at, to send one with services: billing refuses it if it has changed since. */
+  sendGeneration?: number;
   /** Sends a held invoice anyway. It can't be taken back. */
   release?: true;
   /** The generation staff looked at: billing refuses the release if it has changed since. */

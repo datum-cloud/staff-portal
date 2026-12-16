@@ -24,6 +24,7 @@ import type {
 export type InvoiceDraft = ComMiloapisBillingV1Alpha1InvoiceDraft;
 export type InvoiceDraftSpec = NonNullable<InvoiceDraft['spec']>;
 export type InvoiceDraftLine = NonNullable<InvoiceDraftSpec['lines']>[number];
+export type InvoiceDraftService = NonNullable<InvoiceDraftSpec['services']>[number];
 
 /** Stripe's tax code for a line that's never taxed, as billing stores it. */
 export const NONTAXABLE_TAX_CODE = 'txcd_00000000';
@@ -80,6 +81,53 @@ export const canEditLines = (draft: InvoiceDraft): boolean =>
   isHeld(draft)
     ? !isSeparate(draft) && !draft.spec?.release
     : (draft.status?.phase ?? 'Draft') === 'Draft' && draft.spec?.send !== 'Now';
+
+/** The services a separate invoice bills, by service key. */
+export const draftServiceKeys = (draft: InvoiceDraft): string[] =>
+  (draft.spec?.services ?? []).map(({ key }) => key);
+
+/**
+ * Whether billing writes lines on a separate invoice, so it can change under
+ * staff: it has services, or billing hasn't taken their lines off yet.
+ */
+export const billsServices = (draft: InvoiceDraft): boolean =>
+  isSeparate(draft) &&
+  (draftServiceKeys(draft).length > 0 ||
+    (draft.spec?.lines ?? []).some((line) => line.source !== 'Staff'));
+
+/** Whether billing has written a draft's lines and total as it is now. */
+export const isBuilt = (draft: InvoiceDraft): boolean =>
+  draft.status?.observedGeneration === draft.metadata?.generation;
+
+/**
+ * The services on a separate invoice with no line, once billing has written
+ * them: every period of theirs is billed. They have to come off before it's
+ * sent.
+ */
+export const servicesWithNothingLeft = (draft: InvoiceDraft): string[] => {
+  if (!isBuilt(draft)) return [];
+  const billed = new Set(
+    (draft.spec?.lines ?? []).flatMap((line) => (line.source === 'Staff' ? [] : [line.serviceKey]))
+  );
+  return draftServiceKeys(draft).filter((key) => !billed.has(key));
+};
+
+/** Why billing didn't send a separate invoice when staff asked it to, while it's back with them. */
+export const putBackReason = (draft: InvoiceDraft): string | undefined =>
+  draft.spec?.send === 'Manual'
+    ? draft.status?.conditions?.find(
+        ({ type, status, reason }) => type === 'Sent' && status === 'False' && reason === 'PutBack'
+      )?.message
+    : undefined;
+
+/**
+ * Whether staff can send a separate invoice: it has lines, and when billing
+ * writes some of them, it has, and every service has one.
+ */
+export const canSend = (draft: InvoiceDraft): boolean =>
+  canEditLines(draft) &&
+  (draft.spec?.lines?.length ?? 0) > 0 &&
+  (!billsServices(draft) || (isBuilt(draft) && servicesWithNothingLeft(draft).length === 0));
 
 /**
  * Whether billing still has something to work out: the total after a
