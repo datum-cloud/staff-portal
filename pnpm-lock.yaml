@@ -233,10 +233,10 @@ importers:
         version: 4.0.192(react@19.3.1)(zod@4.6.7)
       '@datum-cloud/activity-ui':
         specifier: 0.7.1
-        version: 0.7.1(@datum-cloud/datum-ui@3.16.0(d44a74947065de2074c7477cc15580e6))(@monaco-editor/react@4.7.0(monaco-editor@0.57.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-tooltip@1.2.16(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(monaco-editor@0.57.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 0.7.1(@datum-cloud/datum-ui@3.17.0(d44a74947065de2074c7477cc15580e6))(@monaco-editor/react@4.7.0(monaco-editor@0.57.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-tooltip@1.2.16(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(monaco-editor@0.57.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@datum-cloud/datum-ui':
-        specifier: ^3.16.0
-        version: 3.16.0(d44a74947065de2074c7477cc15580e6)
+        specifier: ^3.17.0
+        version: 3.17.0(d44a74947065de2074c7477cc15580e6)
       '@epic-web/client-hints':
         specifier: ^1.3.5
         version: 1.3.9
@@ -781,13 +781,13 @@ packages:
       react: ^18.0.0 || ^19.0.0
       react-dom: ^18.0.0 || ^19.0.0
 
-  '@datum-cloud/datum-ui-assistant-core@0.2.0':
-    resolution: {integrity: sha512-rB26af539NI6vzfSuMV/Mt0+vx49R8Z3BmnVqh8GsnbCqxMYpHSQ27QFHdGLRcFugs8JjOOl7WLGS5BqdWWOUA==}
+  '@datum-cloud/datum-ui-assistant-core@0.3.0':
+    resolution: {integrity: sha512-f2hJoq0yucntxWWmGDy7YXmu/6/NzBJtXf+ajqJhK/bJR30xaQZLYB+S11DM0IugEJ3TPJE4DFvb6DohOzkpEg==}
     peerDependencies:
       ai: '>=7 <8'
 
-  '@datum-cloud/datum-ui@3.16.0':
-    resolution: {integrity: sha512-9MB0y2d47Xc/+dEkRC1xQykFWYSaENb8sLi2v0q/U99xrqcpuoHYP3hs7Z2jFZEsqExpVRJh0V8hjAShJGQknA==}
+  '@datum-cloud/datum-ui@3.17.0':
+    resolution: {integrity: sha512-jHMM8W+DauDCmLwbdOsKpohIG/p9+nq0iHN3cenlGzLE6F9+SkbWxotlFkv4LDy5iBliIx+Qjygeu8/mF2HzVg==}
     peerDependencies:
       '@conform-to/react': '>=1.19.4 <2'
       '@conform-to/zod': '>=1.19.4 <2'
@@ -8172,9 +8172,9 @@ snapshots:
 
   '@date-fns/tz@1.4.1': {}
 
-  '@datum-cloud/activity-ui@0.7.1(@datum-cloud/datum-ui@3.16.0(d44a74947065de2074c7477cc15580e6))(@monaco-editor/react@4.7.0(monaco-editor@0.57.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-tooltip@1.2.16(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(monaco-editor@0.57.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@datum-cloud/activity-ui@0.7.1(@datum-cloud/datum-ui@3.17.0(d44a74947065de2074c7477cc15580e6))(@monaco-editor/react@4.7.0(monaco-editor@0.57.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@radix-ui/react-tooltip@1.2.16(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(monaco-editor@0.57.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@datum-cloud/datum-ui': 3.16.0(d44a74947065de2074c7477cc15580e6)
+      '@datum-cloud/datum-ui': 3.17.0(d44a74947065de2074c7477cc15580e6)
       '@monaco-editor/react': 4.7.0(monaco-editor@0.57.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-tooltip': 1.2.16(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       class-variance-authority: 0.7.1
@@ -8186,13 +8186,13 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
       tailwind-merge: 3.7.0
 
-  '@datum-cloud/datum-ui-assistant-core@0.2.0(ai@7.0.187(zod@4.6.7))':
+  '@datum-cloud/datum-ui-assistant-core@0.3.0(ai@7.0.187(zod@4.6.7))':
     dependencies:
       ai: 7.0.187(zod@4.6.7)
 
-  '@datum-cloud/datum-ui@3.16.0(d44a74947065de2074c7477cc15580e6)':
+  '@datum-cloud/datum-ui@3.17.0(d44a74947065de2074c7477cc15580e6)':
     dependencies:
-      '@datum-cloud/datum-ui-assistant-core': 0.2.0(ai@7.0.187(zod@4.6.7))
+      '@datum-cloud/datum-ui-assistant-core': 0.3.0(ai@7.0.187(zod@4.6.7))
       '@radix-ui/react-avatar': 1.2.6(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-checkbox': 1.3.11(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-collapsible': 1.1.20(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
