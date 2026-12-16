@@ -536,7 +536,7 @@ msgstr "{more, plural, one {# more service in the usage dashboard} other {# more
 msgid "{name} activity"
 msgstr "{name} activity"
 
-#: app/features/billing/lib/invoice-line-values.ts:450
+#: app/features/billing/lib/invoice-line-values.ts:457
 msgid "{name} has no card on file, so the invoice for {amount} plus tax stays unpaid until one is added."
 msgstr "{name} has no card on file, so the invoice for {amount} plus tax stays unpaid until one is added."
 
@@ -548,11 +548,11 @@ msgstr "{name} invoices"
 msgid "{name} is past due."
 msgstr "{name} is past due."
 
-#: app/features/billing/lib/invoice-line-values.ts:443
+#: app/features/billing/lib/invoice-line-values.ts:450
 msgid "{name} is sent an invoice for {amount} plus tax, due in {days} days."
 msgstr "{name} is sent an invoice for {amount} plus tax, due in {days} days."
 
-#: app/features/billing/lib/invoice-line-values.ts:444
+#: app/features/billing/lib/invoice-line-values.ts:451
 msgid "{name} is sent an invoice for {amount} plus tax."
 msgstr "{name} is sent an invoice for {amount} plus tax."
 
@@ -4772,7 +4772,7 @@ msgstr "ID must be 63 characters or fewer"
 msgid "Idea"
 msgstr "Idea"
 
-#: app/features/billing/lib/invoice-line-values.ts:454
+#: app/features/billing/lib/invoice-line-values.ts:461
 msgid "If {amount} plus tax is under Stripe's {minimum} minimum, Stripe carries it to {name}'s next invoice instead of charging the card."
 msgstr "If {amount} plus tax is under Stripe's {minimum} minimum, Stripe carries it to {name}'s next invoice instead of charging the card."
 
@@ -9397,7 +9397,7 @@ msgstr "The account's payment terms have no end date. Give them one on the billi
 msgid "The ATTN line on invoices."
 msgstr "The ATTN line on invoices."
 
-#: app/features/billing/lib/invoice-line-values.ts:456
+#: app/features/billing/lib/invoice-line-values.ts:463
 msgid "The card on file is charged {amount} plus tax straight away."
 msgstr "The card on file is charged {amount} plus tax straight away."
 
@@ -9467,7 +9467,7 @@ msgstr "The first invoice hasn't come through yet. OpenMeter sends it a few minu
 msgid "The fraud verdict from the score against policy thresholds: Accepted, Review, or Deactivate."
 msgstr "The fraud verdict from the score against policy thresholds: Accepted, Review, or Deactivate."
 
-#: app/features/billing/lib/invoice-line-values.ts:447
+#: app/features/billing/lib/invoice-line-values.ts:454
 msgid "The invoice comes to {amount}, so nothing is charged."
 msgstr "The invoice comes to {amount}, so nothing is charged."
 

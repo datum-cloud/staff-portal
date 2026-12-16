@@ -267,13 +267,20 @@ const billingDateIn = (year: number, month: number, day: number): Date => {
 
 /**
  * The day of the month the account bills on, for a charge's default
- * service period: its contract's billing day once the contract has
- * started, else its payment terms' invoice day, else the 1st. As billing's
- * ChargeBillingDay.
+ * service period: its contract's billing day from the contract's start until
+ * it stops, else its payment terms' invoice day, else the 1st. As billing's
+ * accountBillingDay.
  */
 export const chargeBillingDay = (account: BillingAccount, now: Date): number => {
   const contract = account.status?.contract;
-  if (contract && contract.billingDayOfMonth > 0 && new Date(contract.startsAt) <= now) {
+  const term = contract?.term;
+  const stopsAt = term?.phase === 'Stopped' ? term.endsAt : term?.stopsAt;
+  if (
+    contract &&
+    contract.billingDayOfMonth > 0 &&
+    new Date(contract.startsAt) <= now &&
+    !(stopsAt && new Date(stopsAt) <= now)
+  ) {
     return contract.billingDayOfMonth;
   }
   return accountInvoiceDay(account.spec?.paymentTerms);

@@ -70,6 +70,12 @@ export const discountText = (percentage?: number): string => (percentage ? Strin
 export const CONTRACT_STARTED_ANNOTATION = 'openmeter.miloapis.com/contractStartedAt';
 
 /**
+ * Set by billing once the contract has stopped. From then on the account is
+ * billed as one without a contract, though the entitlement keeps it.
+ */
+export const CONTRACT_STOPPED_ANNOTATION = 'billing.miloapis.com/contract-stopped-at';
+
+/**
  * Labels on the Offers and ServicePricings the staff portal creates for a
  * contract: the account (and its organization) they're for. Such resources
  * are one customer's, so the catalog lists leave them out.
@@ -242,6 +248,8 @@ export interface ContractState {
   billingDayOfMonth?: number;
   /** The contract has started, so a change of fees amends it. */
   started: boolean;
+  /** The contract has stopped, so the account bills on its own terms again. */
+  stopped?: boolean;
   /** When an amendment takes effect, while one is waiting. */
   changeAt?: Date;
 }
@@ -268,6 +276,7 @@ export const getContractState = (
     billingDay,
     ...(billingDayOfMonth ? { billingDayOfMonth } : {}),
     started: Boolean(annotations[CONTRACT_STARTED_ANNOTATION]) || startsAt <= now,
+    ...(annotations[CONTRACT_STOPPED_ANNOTATION] ? { stopped: true } : {}),
     changeAt: changeAt && !Number.isNaN(changeAt.getTime()) ? changeAt : undefined,
   };
 };
@@ -789,13 +798,14 @@ export const contractInvoiceDay = (
 /**
  * The billing cycle an account is on. A contract that has started bills
  * monthly on its start day, whatever the account's payment terms say;
- * before it starts, and without one, the account's terms apply.
+ * before it starts, once it stops, and without one, the account's terms
+ * apply.
  */
 export const billingCycleTerms = (
   terms: PaymentTermsInput | undefined,
   contract: ContractState | null | undefined
 ): PaymentTermsInput | undefined =>
-  contract?.started
+  contract?.started && !contract.stopped
     ? {
         invoiceDayOfMonth: contractBillingDay(
           contract.startsAt,
