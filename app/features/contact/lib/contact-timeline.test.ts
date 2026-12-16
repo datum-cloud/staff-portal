@@ -60,16 +60,58 @@ describe('buildTimelineEvents', () => {
     });
     expect(byId(events, 'email/ns/e1')).toMatchObject({
       type: 'email',
-      subject: 'Welcome',
-      template: 'welcome',
+      title: 'Welcome',
+      template: 'Welcome',
       to: 'kevin@datum.net',
       delivered: true,
     });
-    // No status subject/address → subject falls back to template, recipient to the fallback.
+    // No status subject/address → title falls back to the template, recipient to the fallback.
     expect(byId(events, 'email/ns/e2')).toMatchObject({
-      subject: 'nudge',
+      title: 'Nudge',
       to: 'fallback@datum.net',
       delivered: false,
+    });
+  });
+
+  it('names an email by its template, never the raw resource name', () => {
+    const name = 'emailtemplates.notification.miloapis.com-userwelcomeemailtemplate';
+    const failed = {
+      type: 'Delivered',
+      status: 'False',
+      reason: 'ProviderTemplateNotFound',
+      message: 'no such template',
+    };
+    const events = buildTimelineEvents({
+      emails: [
+        {
+          metadata: { name: 'e1', namespace: 'ns' },
+          spec: { templateRef: { name } },
+          status: { emailAddress: 'kevin@datum.net', conditions: [failed] },
+        },
+        {
+          metadata: { name: 'e2', namespace: 'ns' },
+          spec: { templateRef: { name: 'unread' } },
+          status: {},
+        },
+      ],
+      emailTemplates: {
+        [name]: {
+          metadata: { name, annotations: { 'kubernetes.io/display-name': 'Welcome email' } },
+          spec: { providerTemplateRef: { provider: 'Resend', id: 'welcome' } },
+        },
+      },
+    });
+    expect(byId(events, 'email/ns/e1')).toMatchObject({
+      title: 'Welcome email',
+      template: 'Welcome email',
+      providerTemplate: 'Resend: welcome',
+      delivered: false,
+      delivery: failed,
+    });
+    expect(byId(events, 'email/ns/e2')).toMatchObject({
+      title: 'Unread',
+      template: 'Unread',
+      providerTemplate: undefined,
     });
   });
 

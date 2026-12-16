@@ -1,5 +1,6 @@
 import { timeLabel, type TimelineEvent, type TimelineEventType } from '../../lib/contact-timeline';
 import { BadgeState } from '@/components/badge';
+import { EmailFailureReason, EmailMetaLine } from '@/features/email';
 import { FraudDecisionBadge } from '@/features/fraud';
 import { ENTITY_ICONS } from '@/utils/config/icons.config';
 import { fraudRoutes } from '@/utils/config/routes.config';
@@ -77,7 +78,7 @@ export function TimelineItem({ event }: { event: TimelineEvent }) {
       );
       break;
     case 'email': {
-      const subject = event.subject || t`Email`;
+      const subject = event.title || t`Email`;
       const recovery = event.recovery;
       title = !recovery ? (
         <Trans>Email sent · “{subject}”</Trans>
@@ -91,13 +92,19 @@ export function TimelineItem({ event }: { event: TimelineEvent }) {
       body = (
         <div className="bg-card flex flex-col gap-1 rounded-lg border px-3.5 py-2.5">
           <div className="flex items-center gap-2">
-            <Text size="sm" textColor="muted" className="min-w-0 flex-1 truncate">
-              {event.template ? `${event.template} · ${event.to}` : event.to}
-            </Text>
+            <EmailMetaLine
+              template={event.template}
+              to={event.to}
+              providerTemplate={event.providerTemplate}
+              className="flex-1"
+            />
             {event.delivered ? (
               <BadgeState state="success" message={t`Delivered`} className="shrink-0" />
+            ) : event.delivery?.status === 'False' ? (
+              <BadgeState state="false" message={t`Not delivered`} className="shrink-0" />
             ) : null}
           </div>
+          <EmailFailureReason condition={event.delivery} />
           {recovery?.requester ? (
             <Text size="sm">
               <Trans>Sent by {recovery.requester}</Trans>

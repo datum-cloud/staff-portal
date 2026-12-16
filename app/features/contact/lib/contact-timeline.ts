@@ -9,6 +9,14 @@ import {
   type TimelineFraudEvaluation,
   type TimelinePlatformAccess,
 } from './timeline-sources';
+import {
+  emailTitle,
+  getEmailCondition,
+  providerTemplateLabel,
+  templateDisplayName,
+  type DeliveryConditionLike,
+  type EmailTemplateLike,
+} from '@/features/email/email-utils';
 import { format } from 'date-fns';
 
 /** The kinds of events the contact timeline merges, each with its own dot + copy. */
@@ -30,10 +38,16 @@ export type TimelineEvent =
   | (BaseEvent & { type: 'note'; creator: string; content: string })
   | (BaseEvent & {
       type: 'email';
-      subject: string;
+      /** The subject, or the template's friendly name when there is none. */
+      title: string;
+      /** The template's friendly name (never the raw resource name). */
       template?: string;
+      /** The provider-hosted template it was sent as, e.g. `Resend: welcome`. */
+      providerTemplate?: string;
       to: string;
       delivered: boolean;
+      /** The `Delivered` condition, for the failure reason when it is `False`. */
+      delivery?: DeliveryConditionLike;
       /** Set when the email is a passkey recovery link. */
       recovery?: RecoveryLinkInfo;
     })
@@ -94,7 +108,7 @@ interface TimelineEmail {
   status?: {
     subject?: string;
     emailAddress?: string;
-    conditions?: { type?: string; status?: string }[];
+    conditions?: { type?: string; status?: string; reason?: string; message?: string }[];
   };
 }
 interface TimelineOrgMembership {
@@ -113,6 +127,8 @@ export interface BuildTimelineInput {
   /** Resolved note-creator display names, keyed by creator id. */
   creatorNames?: Record<string, string>;
   emails?: TimelineEmail[];
+  /** The EmailTemplates the emails were sent with, keyed by name; any may be missing. */
+  emailTemplates?: Record<string, EmailTemplateLike>;
   orgs?: TimelineOrgMembership[];
   groups?: TimelineGroupMembership[];
   /** Fallback recipient for an email with no resolved address. */
@@ -147,6 +163,7 @@ export function buildTimelineEvents(input: BuildTimelineInput): TimelineEvent[] 
     notes = [],
     creatorNames = {},
     emails = [],
+    emailTemplates = {},
     orgs = [],
     groups = [],
     recipientEmail = '',
@@ -173,16 +190,21 @@ export function buildTimelineEvents(input: BuildTimelineInput): TimelineEvent[] 
   }
 
   for (const e of emails) {
+    const templateName = e.spec?.templateRef?.name;
+    const template = templateName ? emailTemplates[templateName] : undefined;
+    const condition = getEmailCondition(e);
     out.push({
       id: `email/${e.metadata?.namespace}/${e.metadata?.name}`,
       type: 'email',
       timestamp: ts(e.metadata?.creationTimestamp),
-      subject: e.status?.subject || e.spec?.templateRef?.name || '',
-      template: e.spec?.templateRef?.name,
+      title: emailTitle(e, template),
+      template: templateName ? templateDisplayName(templateName, template) : undefined,
+      providerTemplate: providerTemplateLabel(template),
       to: e.status?.emailAddress || recipientEmail,
       delivered: Boolean(
         e.status?.conditions?.some((c) => c.type === 'Delivered' && c.status === 'True')
       ),
+      delivery: condition,
       recovery: recoveryLinkInfo(e.metadata),
     });
   }

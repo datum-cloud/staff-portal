@@ -2,6 +2,7 @@ import { buildTimelineEvents } from '../../lib/contact-timeline';
 import { auditWindowCount } from '../../lib/timeline-sources';
 import {
   useContactGroupMembershipListQuery,
+  useEmailTemplatesQuery,
   useFraudEvaluationListQuery,
   useNoteCreatorNamesQuery,
   useNotesQuery,
@@ -69,6 +70,12 @@ export function useContactTimelineEvents(
   const { data: emailData, isLoading: emailsLoading } = useUserEmailListQuery(userId, email, {
     enabled: linked && !!email,
   });
+  const emailTemplates = useEmailTemplatesQuery(
+    React.useMemo(
+      () => (emailData?.items ?? []).map((e) => e.spec?.templateRef?.name),
+      [emailData?.items]
+    )
+  );
   const orgsQuery = useUserOrganizationListQuery(userId);
   const groupsQuery = useContactGroupMembershipListQuery(contactName);
   const { data: platformAccess, isLoading: accessLoading } = usePlatformAccessQuery(userId);
@@ -104,6 +111,7 @@ export function useContactTimelineEvents(
         notes,
         creatorNames,
         emails: emailData?.items,
+        emailTemplates,
         orgs: orgsQuery.data?.items,
         groups: groupsQuery.data?.items,
         recipientEmail: email,
@@ -121,6 +129,7 @@ export function useContactTimelineEvents(
       notes,
       creatorNames,
       emailData,
+      emailTemplates,
       orgsQuery.data,
       groupsQuery.data,
       platformAccess,

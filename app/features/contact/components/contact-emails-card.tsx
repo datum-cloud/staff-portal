@@ -1,9 +1,17 @@
 import { BadgeState } from '@/components/badge';
 import { DateTime } from '@/components/date';
 import { EmptyState } from '@/components/empty-state';
-import { extractTemplateName, getEmailCondition } from '@/features/email';
+import {
+  deliveryStatusLabel,
+  EmailFailureReason,
+  EmailMetaLine,
+  emailTitle,
+  getEmailCondition,
+  providerTemplateLabel,
+  templateDisplayName,
+} from '@/features/email';
 import { SectionCard } from '@/features/milo';
-import { useUserEmailListQuery } from '@/resources/request/client';
+import { useEmailTemplatesQuery, useUserEmailListQuery } from '@/resources/request/client';
 import { ENTITY_ICONS } from '@/utils/config/icons.config';
 import { routes } from '@/utils/config/routes.config';
 import { startCase } from '@/utils/helpers';
@@ -43,12 +51,9 @@ export function ContactEmailsCard({ userId, email, viewAllHref, className }: Pro
   const query = useUserEmailListQuery(userId, email, { enabled: !!email || !!userId });
   const items = useMemo(() => query.data?.items ?? [], [query.data?.items]);
   const recent = useMemo(() => [...items].sort(byNewest).slice(0, MAX_ROWS), [items]);
-
-  const statusLabel: Record<string, string> = {
-    true: t`Delivered`,
-    false: t`Failed`,
-    unknown: t`Pending`,
-  };
+  const templates = useEmailTemplatesQuery(
+    useMemo(() => recent.map((e) => e.spec?.templateRef?.name), [recent])
+  );
 
   return (
     <SectionCard
@@ -78,8 +83,8 @@ export function ContactEmailsCard({ userId, email, viewAllHref, className }: Pro
           {recent.map((emailItem) => {
             const namespace = emailItem.metadata?.namespace ?? '';
             const name = emailItem.metadata?.name ?? '';
-            const subject = emailItem.status?.subject;
-            const templateName = extractTemplateName(emailItem.spec?.templateRef?.name);
+            const templateRef = emailItem.spec?.templateRef?.name;
+            const template = templateRef ? templates[templateRef] : undefined;
             const condition = getEmailCondition(emailItem);
             const status = condition?.status?.toLowerCase() ?? '';
             return (
@@ -90,16 +95,26 @@ export function ContactEmailsCard({ userId, email, viewAllHref, className }: Pro
                   <Link
                     to={routes.emailActivityDetail(namespace, name)}
                     className="truncate text-sm">
-                    {subject || t`(no subject)`}
+                    {emailTitle(emailItem, template) || t`(no subject)`}
                   </Link>
-                  <Text size="xs" textColor="muted" className="truncate">
-                    {templateName} · <DateTime date={emailItem.metadata?.creationTimestamp} />
-                  </Text>
+                  <EmailMetaLine
+                    template={templateRef ? templateDisplayName(templateRef, template) : undefined}
+                    to={emailItem.status?.emailAddress || emailItem.spec?.recipient?.emailAddress}
+                    providerTemplate={providerTemplateLabel(template)}
+                  />
                 </div>
-                <BadgeState
-                  state={status}
-                  message={statusLabel[status] ?? startCase(condition?.reason ?? '')}
-                />
+                <div className="flex max-w-[45%] shrink-0 flex-col items-end gap-0.5">
+                  <div className="flex items-center gap-2">
+                    <Text size="xs" textColor="muted">
+                      <DateTime date={emailItem.metadata?.creationTimestamp} />
+                    </Text>
+                    <BadgeState
+                      state={status}
+                      message={deliveryStatusLabel(status) || startCase(condition?.reason ?? '')}
+                    />
+                  </div>
+                  <EmailFailureReason condition={condition} className="max-w-full" />
+                </div>
               </li>
             );
           })}

@@ -1,12 +1,19 @@
 import { BadgeState } from '@/components/badge';
 import { DateTime } from '@/components/date';
-import { getEmailCondition } from '@/features/email/email-utils';
+import { EmailFailureReason, EmailMetaLine } from '@/features/email/components/email-row-parts';
+import {
+  deliveryStatusLabel,
+  emailTitle,
+  getEmailCondition,
+  providerTemplateLabel,
+  templateDisplayName,
+  type EmailTemplateLike,
+} from '@/features/email/email-utils';
 import { ListTable, ListColumnHeader } from '@/features/milo';
+import { useEmailTemplatesQuery } from '@/resources/request/client';
 import { routes } from '@/utils/config/routes.config';
 import { startCase } from '@/utils/helpers';
 import { createColumnHelper } from '@/utils/table';
-import { DataTable } from '@datum-cloud/datum-ui/data-table';
-import { Text } from '@datum-cloud/datum-ui/typography';
 import { t } from '@lingui/core/macro';
 import {
   ComMiloapisNotificationV1Alpha1Email,
@@ -29,20 +36,25 @@ function listQueryKey(prefix: string | string[]) {
   return Array.isArray(prefix) ? [...prefix, 'list'] : [prefix, 'list'];
 }
 
-function rowsForTable(items: ComMiloapisNotificationV1Alpha1Email[]) {
-  return items.map((row) => ({
-    ...row,
-    priority: row.spec?.priority,
-    deliveryStatus: getEmailCondition(row)?.status,
-  }));
+function rowsForTable(
+  items: ComMiloapisNotificationV1Alpha1Email[],
+  templates: Record<string, EmailTemplateLike>
+) {
+  return items.map((row) => {
+    const templateRef = row.spec?.templateRef?.name;
+    const template = templateRef ? templates[templateRef] : undefined;
+    return {
+      ...row,
+      priority: row.spec?.priority,
+      deliveryStatus: getEmailCondition(row)?.status,
+      title: emailTitle(row, template),
+      templateName: templateRef ? templateDisplayName(templateRef, template) : undefined,
+      providerTemplate: providerTemplateLabel(template),
+    };
+  });
 }
 
-const columnHelper = createColumnHelper<
-  ComMiloapisNotificationV1Alpha1Email & {
-    priority?: string;
-    deliveryStatus?: string;
-  }
->();
+const columnHelper = createColumnHelper<ReturnType<typeof rowsForTable>[number]>();
 
 export default function EmailList({
   queryKeyPrefix,
@@ -56,7 +68,16 @@ export default function EmailList({
     queryFn: ({ signal }) => fetchFn({ signal }),
   });
 
-  const data = useMemo(() => rowsForTable(tableQuery.data?.items ?? []), [tableQuery.data?.items]);
+  const templates = useEmailTemplatesQuery(
+    useMemo(
+      () => (tableQuery.data?.items ?? []).map((e) => e.spec?.templateRef?.name),
+      [tableQuery.data?.items]
+    )
+  );
+  const data = useMemo(
+    () => rowsForTable(tableQuery.data?.items ?? [], templates),
+    [tableQuery.data?.items, templates]
+  );
 
   const priorityOptions = [
     { value: 'normal', label: t`Normal` },
@@ -70,40 +91,40 @@ export default function EmailList({
   ];
 
   const columns = [
-    columnHelper.accessor('status.emailAddress', {
-      header: ({ column }) => <ListColumnHeader column={column} title={t`Recipient`} />,
+    columnHelper.accessor('title', {
+      header: ({ column }) => <ListColumnHeader column={column} title={t`Email`} />,
       cell: ({ row, getValue }) => (
-        <Link
-          to={routes.emailActivityDetail(
-            row.original.metadata?.namespace ?? '',
-            row.original.metadata?.name ?? ''
-          )}>
-          {getValue()}
-        </Link>
+        <div className="flex max-w-md min-w-0 flex-col">
+          <Link
+            className="truncate"
+            title={getValue()}
+            to={routes.emailActivityDetail(
+              row.original.metadata?.namespace ?? '',
+              row.original.metadata?.name ?? ''
+            )}>
+            {getValue() || '-'}
+          </Link>
+          <EmailMetaLine
+            template={row.original.templateName}
+            to={row.original.status?.emailAddress || row.original.spec?.recipient?.emailAddress}
+            providerTemplate={row.original.providerTemplate}
+          />
+        </div>
       ),
     }),
-    columnHelper.accessor('status', {
+    columnHelper.accessor('deliveryStatus', {
       header: ({ column }) => <ListColumnHeader column={column} title={t`Status`} />,
       cell: ({ row }) => {
         const condition = getEmailCondition(row.original);
         return (
-          <BadgeState
-            state={condition?.status?.toLowerCase() ?? ''}
-            message={startCase(condition?.reason ?? '')}
-          />
-        );
-      },
-    }),
-    columnHelper.accessor('status.subject', {
-      header: ({ column }) => <ListColumnHeader column={column} title={t`Subject`} />,
-      cell: ({ getValue }) => {
-        const subject = getValue();
-        return subject ? (
-          <Text size="sm" className="max-w-xs truncate" title={subject}>
-            {subject}
-          </Text>
-        ) : (
-          <Text textColor="muted">-</Text>
+          <div className="flex max-w-xs min-w-0 flex-col items-start gap-0.5">
+            <BadgeState
+              state={condition?.status?.toLowerCase() ?? ''}
+              message={deliveryStatusLabel(condition?.status) || startCase(condition?.reason ?? '')}
+              tooltip={condition?.message}
+            />
+            <EmailFailureReason condition={condition} className="max-w-full" />
+          </div>
         );
       },
     }),
@@ -184,7 +205,13 @@ export default function EmailList({
       searchFn={(row, search) => {
         const q = search.trim().toLowerCase();
         if (!q) return true;
-        return [row.status?.emailAddress, row.spec?.recipient?.emailAddress, row.status?.subject]
+        return [
+          row.status?.emailAddress,
+          row.spec?.recipient?.emailAddress,
+          row.status?.subject,
+          row.title,
+          row.templateName,
+        ]
           .map((v) => (v ?? '').toLowerCase())
           .some((v) => v.includes(q));
       }}
