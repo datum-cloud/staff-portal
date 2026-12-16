@@ -168,6 +168,12 @@ function isWholeList(result: { metadata?: { continue?: string } }): boolean {
 const MAX_ACTIVITY_LIMIT = 50;
 const ACTIVITY_RANGE = 'now-30d';
 
+/**
+ * The staff timeline, as the account's Activity page reads: an organization's
+ * own timeline leaves out what its customers aren't shown.
+ */
+const ACTIVITY_QUERIES_PATH = '/apis/activity.miloapis.com/v1alpha1/activityqueries';
+
 /** How far back the organization overview's billing activity looks. */
 const OVERVIEW_ACTIVITY_RANGE = 'now-7d';
 /** Most billing activity entries the overview lists. */
@@ -1072,8 +1078,9 @@ export function createBillingTools({ accessToken }: BillingToolDeps) {
       description:
         "Get an organization's billing activity for the last 30 days, newest first, as the billing" +
         " account's Activity page shows it: what people changed (accounts, payment methods, payment" +
-        ' terms, contracts, charges) and what happened to the bills (invoices issued, emailed, paid,' +
-        ' declined, past due, voided). Use for "what happened to this account\'s bills?".' +
+        ' terms, contracts, staff lines on an invoice) and what happened to the bills (invoices' +
+        ' issued, emailed, paid, declined, past due, voided). `customerCanSee` is false for an entry' +
+        ' only staff are shown. Use for "what happened to this account\'s bills?".' +
         " It covers every billing account in the organization: the feed can't be narrowed to one.",
       inputSchema: z.object({
         orgName: z.string().describe('The organization resource name'),
@@ -1108,7 +1115,7 @@ export function createBillingTools({ accessToken }: BillingToolDeps) {
       }) => {
         const name = normalizeOrgName(orgName);
         const result = await datumPost(
-          `${orgControlPlanePath(name)}/apis/activity.miloapis.com/v1alpha1/activityqueries`,
+          ACTIVITY_QUERIES_PATH,
           {
             apiVersion: 'activity.miloapis.com/v1alpha1',
             kind: 'ActivityQuery',
@@ -1246,7 +1253,7 @@ export function createBillingTools({ accessToken }: BillingToolDeps) {
           datumGet(orgBillingPath(name, 'billingentitlements'), accessToken),
           datumGet(orgBillingPath(name, 'invoices?limit=500'), accessToken),
           datumPost(
-            `${orgControlPlanePath(name)}/apis/activity.miloapis.com/v1alpha1/activityqueries`,
+            ACTIVITY_QUERIES_PATH,
             {
               apiVersion: 'activity.miloapis.com/v1alpha1',
               kind: 'ActivityQuery',

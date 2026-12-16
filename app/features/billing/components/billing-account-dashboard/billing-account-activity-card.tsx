@@ -18,6 +18,14 @@ import { useMemo } from 'react';
  */
 const TIME_RANGE: ActivityTimeRange = { start: 'now-30d' };
 
+/**
+ * The staff timeline, across every organization. It has all that's on the
+ * organization's own timeline, which its customers see, and what they don't:
+ * staff lines on an invoice that hasn't gone out, a contract coming up for
+ * renewal, and changes staff make outside the organization's control plane.
+ */
+const PLATFORM: ActivityScope = { type: 'platform' };
+
 /** People's changes and the billing providers' events alike. */
 const ALL_SOURCES: ActivityFilters = { changeSource: 'all' };
 
@@ -48,8 +56,8 @@ export function BillingAccountActivityCard({
   /** A longer page of changes, for the account's Activity page. */
   full?: boolean;
 }) {
-  // Billing resources live on the org's control plane, in the org's namespace.
-  const scope = useMemo<ActivityScope>(() => ({ type: 'org', orgId: orgName }), [orgName]);
+  // An org's billing resources are in its own namespace, which keeps the
+  // staff timeline to this org.
   const resource = useMemo<ActivityResourceFilter>(
     () => ({ apiGroup: 'billing.miloapis.com', namespace: buildOrganizationNamespace(orgName) }),
     [orgName]
@@ -60,7 +68,11 @@ export function BillingAccountActivityCard({
       // Billing activity can only be filtered by org, not by account, so
       // the description says whose it is.
       title={<Trans>Billing activity</Trans>}
-      description={<Trans>For every billing account in the organization.</Trans>}
+      description={
+        <Trans>
+          For every billing account in the organization. Some entries are only shown to staff.
+        </Trans>
+      }
       action={
         full ? (
           <CardLink href={orgRoutes.activity.root(orgName)}>
@@ -73,10 +85,10 @@ export function BillingAccountActivityCard({
         )
       }
       contentClassName="pb-2 [&_[data-slot=card]]:border-0 [&_[data-slot=card]]:bg-transparent [&_[data-slot=card]]:p-0">
-      {/* Org activity can't be watched yet, so there's no live stream. */}
+      {/* Billing changes too rarely for a live stream. */}
       <StaffActivityPanel
         key={orgName}
-        scope={scope}
+        scope={PLATFORM}
         resource={resource}
         lockedFilters={ALL_SOURCES}
         timeRange={TIME_RANGE}

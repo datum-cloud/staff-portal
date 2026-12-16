@@ -793,6 +793,9 @@ export function summarizeBillingActivity(
     // human: someone's change. system: recorded by billing or its providers,
     // such as an invoice issued, paid or past due.
     source: spec.changeSource,
+    // Customers see what's on their organization's or project's timeline. The
+    // rest is only on the staff one.
+    customerCanSee: ['organization', 'project'].includes(spec.tenant?.type?.toLowerCase() ?? ''),
     kind: spec.resource?.kind ?? null,
     name: spec.resource?.name ?? null,
     ...(changes.length > 0
