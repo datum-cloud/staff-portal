@@ -2,6 +2,7 @@ import { fetchWithReauth } from '@/modules/auth/fetch-with-reauth';
 import { PROXY_URL } from '@/modules/axios/axios.client';
 import { walkCursorPages } from '@/utils/helpers';
 import {
+  deleteFeedbackMiloapisComV1Alpha1Submission,
   listFeedbackMiloapisComV1Alpha1FeedbackSource,
   listFeedbackMiloapisComV1Alpha1Submission,
   listFeedbackMiloapisComV1Alpha1SubmissionReview,
@@ -83,6 +84,16 @@ export const decideFeedbackSubmission = async (
     body: { spec },
   });
   return response.data?.data;
+};
+
+/**
+ * Deletes a submission for good. The feedback service deletes its
+ * attachments from the bucket and its review with it, and the submitter no
+ * longer sees it. For spam and abuse, not for feedback staff disagree with:
+ * that is what rejecting is for.
+ */
+export const deleteFeedbackSubmission = async (name: string) => {
+  await deleteFeedbackMiloapisComV1Alpha1Submission({ path: { name } });
 };
 
 export const getFeedbackPost = async (name: string) => {

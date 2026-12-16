@@ -30,6 +30,7 @@
 - [x] Run `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm build` and `pnpm check:shell`
 
 ## Later PRs on #974
+- [x] Delete a submission and its attachments from its review page, for spam and abuse (milo-os/feedback#88)
 - [ ] Posts: list, hide and unhide, voters
 - [ ] Insights
 - [x] Assistant tools (`feedback-tools.ts`): the queue, one submission, post search, a post with its voters, top requests, and prompt rules for drafting. A submission's text is only returned once the feedback service's security check has passed it

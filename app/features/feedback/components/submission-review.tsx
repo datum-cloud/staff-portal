@@ -29,6 +29,7 @@ import {
 import { SubmissionAttachments } from './submission-attachments';
 import { SubmissionPhaseBadge, useSubmissionLabels } from './submission-labels';
 import { BadgeState } from '@/components/badge';
+import { DangerZoneCard } from '@/components/danger-zone-card';
 import { DateTime } from '@/components/date';
 import { DescriptionList } from '@/components/description-list';
 import { DialogForm } from '@/components/dialog';
@@ -36,6 +37,7 @@ import { PageHeader } from '@/components/page-header';
 import { SectionCard } from '@/features/milo';
 import {
   useDecideFeedbackSubmissionMutation,
+  useDeleteFeedbackSubmissionMutation,
   useFeedbackPostDetailQuery,
   useFeedbackPostSearchQuery,
   useFeedbackSourceListQuery,
@@ -81,6 +83,7 @@ export function SubmissionReview({ submissionName }: SubmissionReviewProps) {
   });
   const submission = submissionQuery.data;
   const decideMutation = useDecideFeedbackSubmissionMutation(submissionName);
+  const deleteMutation = useDeleteFeedbackSubmissionMutation(submissionName);
 
   const userId = submission?.spec?.userRef?.name ?? '';
   const userQuery = useUserDetailQuery(userId);
@@ -412,6 +415,19 @@ export function SubmissionReview({ submissionName }: SubmissionReviewProps) {
           </div>
         </SectionCard>
       ) : null}
+
+      {/* For spam and abuse, whatever was decided: rejecting keeps the files. */}
+      <DangerZoneCard
+        deleteTitle={t`Delete this feedback`}
+        deleteDescription={t`Removes it and its attachments for good, and the submitter no longer sees it. Use it for spam or abuse. To turn feedback down, reject it instead, so the submitter is told why.`}
+        dialogTitle={t`Delete this feedback?`}
+        dialogDescription={t`This deletes "${spec?.title ?? submissionName}" and its attachments. It can't be undone, and the submitter isn't told.`}
+        onConfirm={async () => {
+          await deleteMutation.mutateAsync();
+          toast.success(t`Feedback deleted`);
+          navigate(feedbackRoutes.submissions.list());
+        }}
+      />
 
       <ApproveSubmissionDialog
         // Remount when opened so the form starts from the current draft.
