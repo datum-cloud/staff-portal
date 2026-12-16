@@ -98,6 +98,16 @@ describe('billing periods', () => {
     const contract = (startsAt: string) =>
       account({ ...terms, status: { contract: { billingDayOfMonth: 18, startsAt } } });
     expect(chargeBillingDay(contract('2026-11-18T00:00:00Z'), now)).toBe(18);
+    // Stopped, or past the day it stops: they apply again.
+    const stopped = contract('2026-11-03T00:00:00Z');
+    stopped.status!.contract!.term = {
+      phase: 'Stopped',
+      atEnd: 'Stop',
+      months: 1,
+      currentTermStartsAt: '2026-11-03T00:00:00Z',
+      endsAt: '2026-12-03T00:00:00Z',
+    };
+    expect(chargeBillingDay(stopped, now)).toBe(5);
     // Not started yet: the payment terms still apply.
     expect(chargeBillingDay(contract('2027-01-18T00:00:00Z'), now)).toBe(5);
     expect(currentBillingPeriod(contract('2026-11-18T00:00:00Z'), now)).toEqual({

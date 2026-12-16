@@ -5,6 +5,7 @@ import {
   CONTRACT_BILLING_DAY_OF_MONTH_ANNOTATION,
   CONTRACT_STARTED_ANNOTATION,
   CONTRACT_STARTS_AT_ANNOTATION,
+  CONTRACT_STOPPED_ANNOTATION,
   draftPublishProblem,
   isContractDraft,
   withDraftSnapshot,
@@ -144,6 +145,22 @@ describe('billingCycleTerms', () => {
         billingDayOfMonth: 20,
       })
     ).toEqual({ invoiceDayOfMonth: 20, invoiceFrequency: 'Monthly' });
+  });
+
+  it("goes back to the account's terms once the contract has stopped", () => {
+    const contract = getContractState(
+      {
+        metadata: { annotations: { [CONTRACT_STOPPED_ANNOTATION]: '2026-12-10T00:00:00Z' } },
+        spec: {
+          billingAccountRef: { name: 'acme' },
+          offerRef: { name: 'payg' },
+          contract: { startsAt: '2026-11-10T00:00:00Z' },
+        },
+      },
+      new Date('2026-12-16T00:00:00Z')
+    );
+    expect(contract).toMatchObject({ started: true, stopped: true });
+    expect(billingCycleTerms(terms, contract)).toBe(terms);
   });
 
   it("keeps the account's terms before the contract starts, or without one", () => {
