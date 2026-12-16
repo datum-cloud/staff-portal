@@ -1056,13 +1056,13 @@ export function createBillingTools({ accessToken }: BillingToolDeps) {
         );
         return {
           balance: balance ? summarizeBalance(balance) : null,
-          // Not every usage provider serves the balance; without it, what's
-          // used and left of each grant isn't known.
+          // Not every usage provider serves the balance. Each grant says
+          // what's used and left of it either way.
           ...(balanceResult.error
             ? {
                 balanceError:
                   balanceResult.status === 404
-                    ? "The balance isn't served in this environment, so what's left of each grant isn't known."
+                    ? "The balance isn't served in this environment, so what's owed and the current period's forecast aren't known. Each grant says what's left of it."
                     : `Couldn't read the balance: ${balanceResult.error}`,
               }
             : {}),

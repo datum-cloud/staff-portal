@@ -1,5 +1,6 @@
 import { getContractState } from '../../lib/contract';
 import { getBillingAccountDisplayName, type BillingAccount } from '../../utils';
+import { CreditsCard } from '../credits/credits-card';
 import { InvoiceDraftCards } from '../invoice-lines/invoice-draft-cards';
 import { BillingAccountActivityCard } from './billing-account-activity-card';
 import { BillingAccountInvoicesCard } from './billing-account-invoices-card';
@@ -46,6 +47,7 @@ export function BillingAccountSectionPage({
             entitlement={entitlementQuery.data}
             now={now}
           />
+          <CreditsCard orgName={orgName} account={account} entitlement={entitlementQuery.data} />
           <BillingAccountInvoicesCard
             orgName={orgName}
             account={account}

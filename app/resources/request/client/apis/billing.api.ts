@@ -19,6 +19,7 @@ import {
   type FeeInterval,
 } from '@/features/billing/lib/contract';
 import type { UsagePlan } from '@/features/billing/lib/contract-usage';
+import type { CreditGrant } from '@/features/billing/lib/credits';
 import type { InvoiceDraft, InvoiceDraftLine } from '@/features/billing/lib/invoice-drafts';
 import type { OfferDiscount } from '@/features/billing/lib/offer-discounts';
 import type {
@@ -39,6 +40,7 @@ import {
   createBillingMiloapisComV1Alpha1NamespacedBillingArrangement,
   createBillingMiloapisComV1Alpha1NamespacedBillingArrangementDecline,
   createBillingMiloapisComV1Alpha1NamespacedBillingEntitlement,
+  createBillingMiloapisComV1Alpha1NamespacedCreditGrant,
   createBillingMiloapisComV1Alpha1NamespacedInvoiceDraft,
   createBillingMiloapisComV1Alpha1NamespacedInvoiceRequest,
   createBillingMiloapisComV1Alpha1NamespacedServicePricing,
@@ -55,7 +57,9 @@ import {
   listBillingMiloapisComV1Alpha1NamespacedBillingArrangementApplication,
   listBillingMiloapisComV1Alpha1NamespacedBillingArrangementDecline,
   listBillingMiloapisComV1Alpha1NamespacedBillingEntitlement,
+  listBillingMiloapisComV1Alpha1NamespacedCreditGrant,
   listBillingMiloapisComV1Alpha1NamespacedInvoiceDraft,
+  patchBillingMiloapisComV1Alpha1NamespacedCreditGrant,
   patchBillingMiloapisComV1Alpha1NamespacedInvoiceDraft,
   readBillingMiloapisComV1Alpha1NamespacedInvoiceDraft,
   listBillingMiloapisComV1Alpha1NamespacedInvoice,
@@ -1538,4 +1542,79 @@ export const deleteInvoiceDraft = async (orgName: string, draftName: string) => 
     if (isAxiosError(err) && err.response?.status === 404) return;
     throw err;
   }
+};
+
+// ─── CreditGrant (org-namespaced) ────────────────────────────────────────────
+
+/** An account's credits, and whether staff can read them at all. */
+export interface AccountCredits {
+  items: CreditGrant[];
+  served: boolean;
+}
+
+/** Every credit the account has been given, used, expired and cancelled ones included. */
+export const creditListForAccountQuery = async (
+  orgName: string,
+  accountName: string
+): Promise<AccountCredits> => {
+  let served = true;
+  const { items } = await walkCursorPages<CreditGrant>(
+    async (cursor) => {
+      const response = await listBillingMiloapisComV1Alpha1NamespacedCreditGrant({
+        baseURL: getClientOrgControlPlaneBaseURL(orgName),
+        path: { namespace: buildOrganizationNamespace(orgName) },
+        query: { limit: INVOICE_DRAFT_PAGE_LIMIT, continue: cursor },
+        validateStatus: (status) =>
+          (status >= 200 && status < 300) || status === 403 || status === 404,
+        skipErrorToast: true,
+      });
+      if (response.status === 403 || response.status === 404) {
+        served = false;
+        return { items: [] };
+      }
+      const data = response.data?.data;
+      return { items: data?.items ?? [], continueToken: data?.metadata?.continue };
+    },
+    {
+      maxPages: INVOICE_DRAFT_MAX_PAGES,
+      filterPage: (page) =>
+        filterNotDeleting(page).filter(
+          (credit) => credit.spec.billingAccountRef.name === accountName
+        ),
+    }
+  );
+  return served ? { items, served } : { items: [], served };
+};
+
+/** Gives an account credit. Billing's refusals show in the dialog, not a toast. */
+export const giveCredit = async (
+  orgName: string,
+  spec: CreditGrant['spec']
+): Promise<CreditGrant | undefined> => {
+  const namespace = buildOrganizationNamespace(orgName);
+  const response = await createBillingMiloapisComV1Alpha1NamespacedCreditGrant({
+    baseURL: getClientOrgControlPlaneBaseURL(orgName),
+    path: { namespace },
+    query: { fieldManager: FIELD_MANAGER },
+    body: {
+      apiVersion: 'billing.miloapis.com/v1alpha1',
+      kind: 'CreditGrant',
+      metadata: { generateName: `${spec.billingAccountRef.name}-credit-`, namespace },
+      spec,
+    },
+    skipErrorToast: true,
+  });
+  return response.data?.data;
+};
+
+/** Cancels what's left of a credit. It stays on record, and can't be brought back. */
+export const cancelCredit = async (orgName: string, creditName: string) => {
+  await patchBillingMiloapisComV1Alpha1NamespacedCreditGrant({
+    baseURL: getClientOrgControlPlaneBaseURL(orgName),
+    path: { namespace: buildOrganizationNamespace(orgName), name: creditName },
+    query: { fieldManager: FIELD_MANAGER },
+    headers: { 'Content-Type': 'application/merge-patch+json' },
+    body: { spec: { voided: true } } as never,
+    skipErrorToast: true,
+  });
 };

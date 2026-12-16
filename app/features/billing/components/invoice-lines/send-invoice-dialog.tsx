@@ -16,6 +16,7 @@ import {
   getEffectiveNetDays,
   type BillingAccount,
 } from '../../utils';
+import { InvoiceCreditNote } from '../credits/credits-card';
 import { DraftLines, DraftTaxStatus } from './draft-lines';
 import { useChangeInvoiceDraftMutation } from '@/resources/request/client';
 import { Alert, AlertDescription } from '@datum-cloud/datum-ui/alert';
@@ -104,6 +105,11 @@ export function SendInvoiceDialog({
         <Dialog.Body className="flex flex-col gap-4 px-5 pt-0">
           <DraftLines draft={draft} />
           <DraftTaxStatus draft={draft} />
+          <InvoiceCreditNote
+            orgName={orgName}
+            accountName={account.metadata?.name ?? ''}
+            separate
+          />
           {onTerms ? (
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-2">

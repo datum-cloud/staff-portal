@@ -21,6 +21,7 @@ import {
   CardQueryState,
   TableRowsSkeleton,
 } from '../billing-account-dashboard/card-parts';
+import { InvoiceCreditNote } from '../credits/credits-card';
 import { DraftLines, DraftTaxStatus } from './draft-lines';
 import { LineDialog } from './line-dialog';
 import { SendInvoiceDialog } from './send-invoice-dialog';
@@ -140,7 +141,7 @@ export function InvoiceDraftCards({
           skeleton={<TableRowsSkeleton />}
           error={<Trans>Couldn&apos;t load the upcoming invoice</Trans>}
           empty={<Trans>Billing hasn&apos;t started the next invoice yet.</Trans>}>
-          {upcoming ? <DraftBody draft={upcoming} {...actions} /> : null}
+          {upcoming ? <DraftBody orgName={orgName} draft={upcoming} {...actions} /> : null}
         </CardQueryState>
       </SectionCard>
 
@@ -205,7 +206,7 @@ export function InvoiceDraftCards({
                     </div>
                   ) : null}
                 </div>
-                <DraftBody draft={draft} {...actions} />
+                <DraftBody orgName={orgName} draft={draft} {...actions} />
               </div>
             ))}
           </div>
@@ -320,10 +321,12 @@ function AddLineButton({ onClick }: { onClick: () => void }) {
 
 /** A draft's holds, lines and totals. */
 function DraftBody({
+  orgName,
   draft,
   onEdit,
   onRemove,
 }: {
+  orgName: string;
   draft: InvoiceDraft;
   onEdit: (draft: InvoiceDraft, line: InvoiceDraftLine) => void;
   onRemove: (draft: InvoiceDraft, line: InvoiceDraftLine) => void;
@@ -349,6 +352,11 @@ function DraftBody({
             onRemove={editable ? (line) => onRemove(draft, line) : undefined}
           />
           <DraftTaxStatus draft={draft} />
+          <InvoiceCreditNote
+            orgName={orgName}
+            accountName={draft.spec?.billingAccountRef?.name ?? ''}
+            separate={draft.spec?.send !== 'OnDate'}
+          />
         </>
       ) : (
         <CardMessage className="py-0">
