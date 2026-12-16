@@ -435,6 +435,60 @@ describe('SubmissionReview', () => {
     cy.get('[data-e2e="feedback-reject"]').should('not.exist');
   });
 
+  it("says it couldn't load, not that it was deleted, when the request fails", () => {
+    let fail = true;
+    cy.intercept('GET', `**/submissions/${NAME}*`, (req) =>
+      req.reply(fail ? { statusCode: 403, body: { code: 'FORBIDDEN' } } : proxy(submission()))
+    );
+    cy.intercept('GET', `**/submissionreviews/${NAME}*`, proxy(review()));
+    cy.intercept('GET', `**/users/${USER}*`, proxy({ metadata: { name: USER }, spec: {} }));
+    mountReview();
+
+    cy.get('[data-e2e="feedback-load-problem"]')
+      .should('contain.text', "Couldn't load this feedback")
+      .and('not.contain.text', 'deleted');
+    // Trying again loads it.
+    cy.then(() => {
+      fail = false;
+    });
+    cy.contains('button', 'Try again').click();
+    cy.get('[data-e2e="feedback-body"]').should('exist');
+  });
+
+  it('turns deciding off when the review fails to load', () => {
+    stubApi();
+    cy.intercept('GET', `**/submissionreviews/${NAME}*`, {
+      statusCode: 500,
+      body: { code: 'HTTP_ERROR' },
+    });
+    mountReview();
+
+    // What they sent still shows.
+    cy.get('[data-e2e="feedback-body"]').should('exist');
+    cy.get('[data-e2e="feedback-no-review"]').should(
+      'contain.text',
+      'no telling whether it has been decided'
+    );
+    for (const action of ['approve', 'merge', 'reject', 'move-to-security']) {
+      cy.get(`[data-e2e="feedback-${action}"]`).should('not.exist');
+    }
+  });
+
+  it('waits for a review the service has not created yet', () => {
+    stubApi();
+    cy.intercept('GET', `**/submissionreviews/${NAME}*`, {
+      statusCode: 404,
+      body: { code: 'NOT_FOUND' },
+    });
+    mountReview();
+
+    cy.get('[data-e2e="feedback-no-review"]').should(
+      'contain.text',
+      "hasn't set up this feedback's review yet"
+    );
+    cy.get('[data-e2e="feedback-approve"]').should('not.exist');
+  });
+
   it('says so when the submission is gone', () => {
     cy.intercept('GET', `**/submissions/${NAME}*`, {
       statusCode: 404,

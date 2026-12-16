@@ -1,4 +1,5 @@
 import { feedbackRoutes, feedbackUploadsUrl } from './feedback';
+import { secureHeadersMiddleware } from '@/server/middleware/secure-headers';
 import { SERVER_ERROR_MESSAGE } from '@/utils/errors';
 import { Hono } from 'hono';
 import { requestId } from 'hono/request-id';
@@ -44,6 +45,44 @@ describe('feedbackUploadsUrl', () => {
 
   it('is unknown when the API host gives no hint', () => {
     expect(feedbackUploadsUrl('http://localhost:8080', undefined)).toBeUndefined();
+  });
+});
+
+describe("attachment download behind the portal's security headers", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps the sandbox policy, not the page policy, and still gets the other headers', async () => {
+    // As in entry.ts: the middleware in front of every route. It sets its
+    // headers after the handler has answered.
+    const portal = new Hono();
+    portal.use(requestId({ generator: () => 'req-1' }));
+    portal.use('*', secureHeadersMiddleware());
+    portal.route('/api/feedback', feedbackRoutes);
+    portal.get('/page', (c) => c.text('a page'));
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response('boom', { status: 200, headers: { 'content-type': 'text/plain' } })
+        )
+    );
+
+    const file = await portal.fetch(
+      new Request('http://localhost/api/feedback/submissions/sub-ctvw2/attachments/att-1')
+    );
+
+    expect(file.status).toBe(200);
+    expect(file.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox");
+    expect(file.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(file.headers.get('x-frame-options')).toBe('SAMEORIGIN');
+    expect(file.headers.get('referrer-policy')).toBe('same-origin');
+
+    // Everything else still gets the page policy.
+    const page = await portal.fetch(new Request('http://localhost/page'));
+    expect(page.headers.get('content-security-policy')).toContain("default-src 'self'");
   });
 });
 

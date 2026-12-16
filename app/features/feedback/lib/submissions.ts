@@ -55,9 +55,24 @@ export function isDecisionInProgress(review: FeedbackSubmissionReview | undefine
   return Boolean(review?.spec?.decision) && !review?.status?.applied;
 }
 
-/** Whether staff can still decide: nothing is set on the review yet. */
-export function canDecide(row: Pick<SubmissionRow, 'phase' | 'review'>): boolean {
+/** Whether a submission is still waiting for staff: nothing is decided yet. */
+export function needsDecision(row: Pick<SubmissionRow, 'phase' | 'review'>): boolean {
   return row.phase === 'PendingReview' && !row.review?.spec?.decision;
+}
+
+/**
+ * Whether staff can decide now. The decision is written to the review, so
+ * without one in hand (not created yet, or it failed to load) there is
+ * nothing to decide on, and no way to know nothing was decided already.
+ */
+export function canDecide(row: Pick<SubmissionRow, 'phase' | 'review'>): boolean {
+  return Boolean(row.review) && needsDecision(row);
+}
+
+/** Whether a failed request says the thing isn't there, as opposed to anything else. */
+export function isNotFoundError(error: unknown): boolean {
+  const e = error as { status?: number; response?: { status?: number } } | null | undefined;
+  return e?.status === 404 || e?.response?.status === 404;
 }
 
 /** Pairs each submission with the review of the same name. */
@@ -81,8 +96,8 @@ const sentAt = (row: SubmissionRow) => new Date(row.metadata?.creationTimestamp 
  */
 export function sortReviewQueue(rows: SubmissionRow[]): SubmissionRow[] {
   return rows.slice().sort((a, b) => {
-    const aWaiting = canDecide(a);
-    const bWaiting = canDecide(b);
+    const aWaiting = needsDecision(a);
+    const bWaiting = needsDecision(b);
     if (aWaiting !== bWaiting) return aWaiting ? -1 : 1;
     return aWaiting ? sentAt(a) - sentAt(b) : sentAt(b) - sentAt(a);
   });

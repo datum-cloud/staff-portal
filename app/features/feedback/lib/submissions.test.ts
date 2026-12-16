@@ -6,6 +6,8 @@ import {
   buildMoveToSecuritySpec,
   buildRejectSpec,
   canDecide,
+  isNotFoundError,
+  needsDecision,
   DEFAULT_REPOSITORY,
   getAttachmentPreview,
   getDecisionNote,
@@ -95,9 +97,23 @@ describe('sortReviewQueue', () => {
 });
 
 describe('canDecide', () => {
+  it("needs the review in hand: one that is missing or failed to load can't be decided on", () => {
+    expect(canDecide({ phase: 'PendingReview', review: undefined })).toBe(false);
+    // It still counts as waiting, so the queue keeps it at the top.
+    expect(needsDecision({ phase: 'PendingReview', review: undefined })).toBe(true);
+  });
+
+  it('tells "not there" from any other failure', () => {
+    expect(isNotFoundError({ response: { status: 404 } })).toBe(true);
+    expect(isNotFoundError({ status: 404 })).toBe(true);
+    expect(isNotFoundError({ response: { status: 403 } })).toBe(false);
+    expect(isNotFoundError({ response: { status: 500 } })).toBe(false);
+    expect(isNotFoundError(new Error('Network Error'))).toBe(false);
+    expect(isNotFoundError(undefined)).toBe(false);
+  });
+
   it('is true only while nothing is decided', () => {
     expect(canDecide({ phase: 'PendingReview', review: review('a') })).toBe(true);
-    expect(canDecide({ phase: 'PendingReview', review: undefined })).toBe(true);
     expect(
       canDecide({ phase: 'PendingReview', review: review('a', { decision: 'Approved' }) })
     ).toBe(false);

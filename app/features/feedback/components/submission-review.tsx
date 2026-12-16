@@ -13,6 +13,7 @@ import {
   getSubmissionPhase,
   getWriteBackRepositories,
   isDecisionInProgress,
+  isNotFoundError,
   isPostOpen,
   MAX_AFFECTED_LENGTH,
   MAX_REJECT_REASON_LENGTH,
@@ -102,11 +103,25 @@ export function SubmissionReview({ submissionName }: SubmissionReviewProps) {
   }
 
   if (!submission || !row) {
+    // Only a 404 means it isn't there. Anything else (no permission, the API
+    // down) is a failure to load, and saying "deleted" would be a guess.
+    const missing = !submissionQuery.error || isNotFoundError(submissionQuery.error);
     return (
-      <SectionCard className="m-4" contentClassName="flex items-center justify-center py-12">
-        <Text size="sm" textColor="muted">
-          <Trans>Feedback not found. It may have been moved to security or deleted.</Trans>
+      <SectionCard
+        className="m-4"
+        contentClassName="flex flex-col items-center justify-center gap-3 py-12">
+        <Text size="sm" textColor="muted" data-e2e="feedback-load-problem">
+          {missing ? (
+            <Trans>Feedback not found. It may have been moved to security or deleted.</Trans>
+          ) : (
+            <Trans>Couldn&apos;t load this feedback. It may still be there.</Trans>
+          )}
         </Text>
+        {missing ? null : (
+          <Button type="secondary" theme="outline" onClick={() => submissionQuery.refetch()}>
+            <Trans>Try again</Trans>
+          </Button>
+        )}
       </SectionCard>
     );
   }
@@ -171,6 +186,29 @@ export function SubmissionReview({ submissionName }: SubmissionReviewProps) {
           )
         }
       />
+
+      {review ? null : (
+        <SectionCard>
+          <div className="flex items-center justify-between gap-3" data-e2e="feedback-no-review">
+            <Text size="sm">
+              {reviewQuery.error && !isNotFoundError(reviewQuery.error) ? (
+                <Trans>
+                  Couldn&apos;t load this feedback&apos;s review, so there is no telling whether it
+                  has been decided. Deciding is turned off until it loads.
+                </Trans>
+              ) : (
+                <Trans>
+                  The feedback service hasn&apos;t set up this feedback&apos;s review yet. It can be
+                  decided once it has, usually within seconds.
+                </Trans>
+              )}
+            </Text>
+            <Button type="secondary" theme="outline" onClick={() => reviewQuery.refetch()}>
+              <Trans>Try again</Trans>
+            </Button>
+          </div>
+        </SectionCard>
+      )}
 
       {triage?.likelySecurityIssue && canDecide(row) ? (
         <SectionCard>
