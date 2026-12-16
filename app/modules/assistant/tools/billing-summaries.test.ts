@@ -884,19 +884,21 @@ describe('summarizeInvoiceDrafts', () => {
   });
 
   it('says why an invoice is held, and counts what it leaves out', () => {
-    const { upcoming } = summarizeInvoiceDrafts([
+    const { held, upcoming } = summarizeInvoiceDrafts([
       draft(
         'held',
         { send: 'OnDate', lines: Array.from({ length: 33 }, () => hands) },
         { phase: 'Held', holds: [{ check: 'MissingDays', message: 'usage is late' }] }
       ),
     ]);
-    expect(upcoming).toMatchObject({
+    expect(upcoming).toBeNull();
+    expect(held).toHaveLength(1);
+    expect(held[0]).toMatchObject({
       phase: 'Held',
       heldBecause: ['usage is late'],
       moreLines: 3,
     });
-    expect(upcoming?.lines).toHaveLength(30);
+    expect(held[0].lines).toHaveLength(30);
   });
 });
 

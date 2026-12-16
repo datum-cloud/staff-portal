@@ -2,6 +2,8 @@ import { canMoveInvoiceDay } from '../../lib/invoice-day';
 import {
   canEditLines,
   defaultLinePeriod,
+  heldInvoices,
+  holdReasons,
   isInvoicedByBilling,
   LineChangedError,
   separateInvoices,
@@ -24,8 +26,10 @@ import {
 } from '../billing-account-dashboard/card-parts';
 import { InvoiceCreditNote } from '../credits/credits-card';
 import { DraftLines, DraftTaxStatus } from './draft-lines';
+import { HoldAlert } from './hold-alert';
 import { LineDialog } from './line-dialog';
 import { MoveInvoiceDayDialog } from './move-invoice-day-dialog';
+import { ReleaseInvoiceDialog } from './release-invoice-dialog';
 import { SendInvoiceDialog } from './send-invoice-dialog';
 import { DialogConfirm } from '@/components/dialog';
 import { SectionCard } from '@/features/milo';
@@ -37,7 +41,6 @@ import {
   useInvoiceDraftListForAccountQuery,
 } from '@/resources/request/client';
 import { ACTION_ICONS } from '@/utils/config/icons.config';
-import { Alert, AlertDescription } from '@datum-cloud/datum-ui/alert';
 import { Button } from '@datum-cloud/datum-ui/button';
 import { Icon } from '@datum-cloud/datum-ui/icons';
 import { toast } from '@datum-cloud/datum-ui/toast';
@@ -56,14 +59,16 @@ type Open =
   | { dialog: 'edit'; draft: InvoiceDraft; line: InvoiceDraftLine }
   | { dialog: 'remove'; draft: InvoiceDraft; line: InvoiceDraftLine }
   | { dialog: 'send'; draft: InvoiceDraft }
+  | { dialog: 'release'; draft: InvoiceDraft }
   | { dialog: 'discard'; draft: InvoiceDraft };
 
 const draftName = (draft: InvoiceDraft) => draft.metadata?.name ?? '';
 
 /**
- * The account's invoices that haven't gone out, for staff: the upcoming one
- * billing builds, which they can add lines to, and separate invoices they
- * prepare and send themselves. Shows nothing for an account OpenMeter still
+ * The account's invoices that haven't gone out, for staff: any billing held
+ * because they look wrong, for them to put right and release, the upcoming
+ * one billing builds, which they can add lines to, and separate invoices
+ * they prepare and send themselves. Shows nothing for an account OpenMeter still
  * invoices, or staff who can't read drafts.
  */
 export function InvoiceDraftCards({
@@ -104,6 +109,7 @@ export function InvoiceDraftCards({
   if (!enabled || draftsQuery.data?.served === false) return null;
 
   const drafts = draftsQuery.data?.items ?? [];
+  const held = heldInvoices(drafts);
   const upcoming = upcomingInvoice(drafts);
   const separate = separateInvoices(drafts);
   const currentPeriod = defaultLinePeriod(account, entitlement, now);
@@ -120,8 +126,53 @@ export function InvoiceDraftCards({
       ? drafts.find((draft) => draftName(draft) === draftName(open.draft))
       : undefined;
 
+  const releasing =
+    open?.dialog === 'release'
+      ? held.find((draft) => draftName(draft) === draftName(open.draft))
+      : undefined;
+
   return (
     <>
+      {held.length > 0 ? (
+        <SectionCard
+          title={<Trans>Held invoices</Trans>}
+          description={
+            <Trans>
+              These look wrong, so they haven&apos;t been sent. They keep up to date until you
+              release them, so usage fixed at its source is fixed here too.
+            </Trans>
+          }>
+          <div className="flex flex-col divide-y">
+            {held.map((draft) => (
+              <div key={draftName(draft)} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Text size="sm" textColor="muted">
+                    {draft.spec?.release ? (
+                      <Trans>Sending…</Trans>
+                    ) : (
+                      <Trans>Invoice of {formatUtcDay(draft.spec?.date)}</Trans>
+                    )}
+                  </Text>
+                  {canEditLines(draft) ? (
+                    <div className="flex items-center gap-2">
+                      <AddLineButton onClick={() => actions.onAdd(draft)} />
+                      <Button
+                        size="small"
+                        htmlType="button"
+                        icon={<Icon icon={ACTION_ICONS.send} size={14} />}
+                        onClick={() => setOpen({ dialog: 'release', draft })}>
+                        <Trans>Review and release</Trans>
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+                <DraftBody orgName={orgName} draft={draft} {...actions} />
+              </div>
+            ))}
+          </div>
+        </SectionCard>
+      ) : null}
+
       <SectionCard
         title={<Trans>Upcoming invoice</Trans>}
         description={
@@ -287,6 +338,14 @@ export function InvoiceDraftCards({
       {sending && open?.dialog === 'send' ? (
         <SendInvoiceDialog orgName={orgName} account={account} draft={sending} onClose={close} />
       ) : null}
+      {releasing ? (
+        <ReleaseInvoiceDialog
+          orgName={orgName}
+          account={account}
+          draft={releasing}
+          onClose={close}
+        />
+      ) : null}
       {open?.dialog === 'remove' ? (
         <DialogConfirm
           open
@@ -356,18 +415,9 @@ function DraftBody({
   onRemove: (draft: InvoiceDraft, line: InvoiceDraftLine) => void;
 }) {
   const editable = canEditLines(draft);
-  const holds = draft.status?.phase === 'Held' ? (draft.status.holds ?? []) : [];
   return (
     <div className="flex flex-col gap-3">
-      {holds.length > 0 ? (
-        <Alert variant="warning">
-          <AlertDescription>
-            {holds.map((hold) => (
-              <p key={hold.check}>{hold.message}</p>
-            ))}
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      {draft.status?.phase === 'Held' ? <HoldAlert reasons={holdReasons(draft)} /> : null}
       {(draft.spec?.lines?.length ?? 0) > 0 ? (
         <>
           <DraftLines

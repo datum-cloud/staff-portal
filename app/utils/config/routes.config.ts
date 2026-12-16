@@ -129,6 +129,8 @@ export const billingAccountRoutes = {
     `/customers/billing-accounts/${orgName}/${accountName}/invoices`,
   activity: (orgName: string, accountName: string) =>
     `/customers/billing-accounts/${orgName}/${accountName}/activity`,
+  // Invoices billing held because they look wrong, across every account.
+  heldInvoices: () => '/customers/billing-accounts/held-invoices',
   // Payment terms applications: the review queue and one application.
   applications: {
     list: () => '/customers/billing-accounts/applications',

@@ -7,6 +7,7 @@ export {
   BillingAccountSectionPage,
   OrgBillingOverview,
 } from './billing-account-dashboard';
+export { HeldInvoiceList } from './held-invoice-list';
 export { ContractEditor } from './contract-editor';
 export { BillingAccountList } from './billing-account-list';
 export { useBillingAccountViews } from './billing-account-views';

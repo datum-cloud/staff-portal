@@ -33,6 +33,7 @@ import {
   currentPreview,
   linePeriod,
   separateInvoices,
+  heldInvoices,
   upcomingInvoice,
   type InvoiceDraft,
 } from '@/features/billing/lib/invoice-drafts';
@@ -635,11 +636,12 @@ export function summarizeInvoiceDraft(draft: InvoiceDraft) {
   };
 }
 
-/** An account's invoices that haven't gone out: the upcoming one and those staff are preparing. */
+/** An account's invoices that haven't gone out: any held, the upcoming one and those staff are preparing. */
 export function summarizeInvoiceDrafts(drafts: InvoiceDraft[]) {
   const upcoming = upcomingInvoice(drafts);
   const separate = separateInvoices(drafts);
   return {
+    held: heldInvoices(drafts).map(summarizeInvoiceDraft),
     upcoming: upcoming ? summarizeInvoiceDraft(upcoming) : null,
     separate: separate.slice(0, MAX_SEPARATE_INVOICES).map(summarizeInvoiceDraft),
     moreSeparate: Math.max(0, separate.length - MAX_SEPARATE_INVOICES),
