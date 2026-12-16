@@ -44,11 +44,28 @@ const isSeparate = (draft: InvoiceDraft): boolean =>
 const isDone = (draft: InvoiceDraft): boolean =>
   draft.status?.phase === 'Sent' || draft.status?.phase === 'Skipped';
 
-/** The account's next invoice that hasn't gone out: the earliest, so a held one shows first. */
+const isHeld = (draft: InvoiceDraft): boolean => draft.status?.phase === 'Held';
+
+const byDate = (a: InvoiceDraft, b: InvoiceDraft) =>
+  (a.spec?.date ?? '').localeCompare(b.spec?.date ?? '');
+
+/** The account's next invoice that hasn't gone out, after any that are held. */
 export const upcomingInvoice = (drafts: InvoiceDraft[]): InvoiceDraft | undefined =>
-  drafts
-    .filter((draft) => !isSeparate(draft) && !isDone(draft))
-    .sort((a, b) => (a.spec?.date ?? '').localeCompare(b.spec?.date ?? ''))[0];
+  drafts.filter((draft) => !isSeparate(draft) && !isDone(draft) && !isHeld(draft)).sort(byDate)[0];
+
+/**
+ * The account's invoices billing held because they look wrong, oldest
+ * first. One staff have released stays until it's sent.
+ */
+export const heldInvoices = (drafts: InvoiceDraft[]): InvoiceDraft[] =>
+  drafts.filter((draft) => !isSeparate(draft) && isHeld(draft)).sort(byDate);
+
+/** Why an invoice is held, as sentences. Empty once nothing is wrong with it any more. */
+export const holdReasons = (draft: InvoiceDraft): string[] =>
+  (draft.status?.holds ?? []).map(({ message }) => {
+    const text = message.trim();
+    return `${text.charAt(0).toUpperCase()}${text.slice(1)}${/[.!?]$/.test(text) ? '' : '.'}`;
+  });
 
 /** Separate invoices that haven't gone out, newest first. */
 export const separateInvoices = (drafts: InvoiceDraft[]): InvoiceDraft[] =>
@@ -58,9 +75,11 @@ export const separateInvoices = (drafts: InvoiceDraft[]): InvoiceDraft[] =>
       (b.metadata?.creationTimestamp ?? '').localeCompare(a.metadata?.creationTimestamp ?? '')
     );
 
-/** Whether staff can still change its lines: not once it's being sent, held or frozen. */
+/** Whether staff can still change its lines: until it's being sent, or a held one is released. */
 export const canEditLines = (draft: InvoiceDraft): boolean =>
-  (draft.status?.phase ?? 'Draft') === 'Draft' && draft.spec?.send !== 'Now';
+  isHeld(draft)
+    ? !isSeparate(draft) && !draft.spec?.release
+    : (draft.status?.phase ?? 'Draft') === 'Draft' && draft.spec?.send !== 'Now';
 
 /**
  * Whether billing still has something to work out: the total after a
@@ -69,8 +88,8 @@ export const canEditLines = (draft: InvoiceDraft): boolean =>
  */
 export const isSettling = (draft: InvoiceDraft): boolean => {
   if (isDone(draft)) return false;
-  if (draft.spec?.send === 'Now') return draft.status?.phase !== 'Held';
-  if ((draft.status?.phase ?? 'Draft') !== 'Draft') return draft.status?.phase === 'Frozen';
+  if (draft.spec?.send === 'Now') return !isHeld(draft);
+  if (draft.status?.phase === 'Frozen' || draft.spec?.release) return true;
   const generation = draft.metadata?.generation ?? 0;
   if ((draft.status?.observedGeneration ?? 0) < generation) return true;
   return (
@@ -202,6 +221,9 @@ const canonical = (value: unknown): unknown =>
 
 const sameLine = (a: InvoiceDraftLine, b: InvoiceDraftLine): boolean =>
   JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+
+/** The invoice isn't the one staff are looking at any more. */
+export class InvoiceChangedError extends Error {}
 
 /** The line staff were changing isn't on the draft any more, or isn't as they saw it. */
 export class LineChangedError extends Error {}

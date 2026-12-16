@@ -69,7 +69,12 @@ const fakeBilling = (drafts: InvoiceDraft[]) => {
       metadata: { ...draft.metadata, generation, resourceVersion: String(generation) },
       spec: { ...draft.spec, lines },
       status: {
-        phase: draft.spec?.send === 'Now' ? 'Sent' : 'Draft',
+        // A held invoice stays held until it's released.
+        ...(draft.status?.phase === 'Held' ? { holds: draft.status.holds } : {}),
+        phase:
+          draft.spec?.send === 'Now' || draft.spec?.release
+            ? 'Sent'
+            : (draft.status?.phase ?? 'Draft'),
         observedGeneration: generation,
         total: total.toFixed(2),
         ...(draft.spec?.send === 'Manual'
@@ -333,5 +338,86 @@ describe('InvoiceDraftCards', () => {
     cy.contains('[role="dialog"] button', 'Send invoice').click();
     cy.contains('Someone changed this invoice').should('be.visible');
     cy.get('@patch.all').should('have.length', 0);
+  });
+
+  const held = {
+    metadata: { name: 'halcyon-2026-12-01', creationTimestamp: '2026-11-01T08:00:00Z' },
+    spec: {
+      billingAccountRef: { name: 'halcyon' },
+      date: '2026-12-01T00:00:00Z',
+      send: 'OnDate',
+      lines: [
+        {
+          source: 'Usage',
+          description: 'Compute vCPU',
+          quantity: '4000',
+          unit: 'vcpu-hour',
+          amount: '4000.00',
+        },
+      ],
+    },
+    status: {
+      phase: 'Held',
+      holds: [
+        {
+          check: 'UsageChange',
+          message:
+            'Compute vCPU usage is up 900% on the period before: 4000 vcpu-hour for $4000.00',
+        },
+        { check: 'LateUsage', message: '$120.00 of usage arrived late' },
+      ],
+    },
+  } as unknown as InvoiceDraft;
+
+  it('shows a held invoice with its reasons, and releases it with a line added', () => {
+    fakeBilling([held, upcoming([cabinets])]);
+    mountCards();
+    cy.contains('Held invoices').should('be.visible');
+    cy.contains('is up 900% on the period before').should('be.visible');
+    cy.contains('$120.00 of usage arrived late.').should('be.visible');
+    // The next one is still there.
+    cy.contains('Goes out on').should('contain.text', '2027');
+    cy.screenshot('held-invoice');
+
+    cy.contains('button', 'Add line').first().click();
+    typeCustomItem('Remote hands', '150');
+    cy.contains('[role="dialog"] button', 'Add line').click();
+    cy.wait('@patch').its('request.url').should('contain', 'halcyon-2026-12-01');
+
+    cy.contains('button', 'Review and release').click();
+    cy.get('[role="dialog"]').within(() => {
+      cy.contains("can't be changed or taken back").should('be.visible');
+      cy.contains('is up 900% on the period before').should('be.visible');
+      cy.contains('Remote hands').should('be.visible');
+      cy.contains('is sent an invoice for $4,150.00 plus tax').should('be.visible');
+    });
+    cy.screenshot('release-invoice');
+    cy.contains('[role="dialog"] button', 'Release and send').click();
+    cy.wait('@patch')
+      .its('request.body.spec')
+      .should('deep.equal', { release: true, releaseGeneration: 2 });
+    cy.contains('Held invoices').should('not.exist');
+    cy.contains('Upcoming invoice').should('be.visible');
+  });
+
+  it('does not release a held invoice billing changed meanwhile', () => {
+    fakeBilling([held]);
+    mountCards();
+    cy.contains('button', 'Review and release').click();
+    cy.intercept(
+      'GET',
+      '**/invoicedrafts/*',
+      ok({ ...held, metadata: { ...held.metadata, generation: 9, resourceVersion: '9' } })
+    );
+    cy.contains('[role="dialog"] button', 'Release and send').click();
+    cy.contains('The invoice changed while you were looking at it').should('be.visible');
+    cy.get('@patch.all').should('have.length', 0);
+  });
+
+  it('says when nothing looks wrong with a held invoice any more', () => {
+    fakeBilling([{ ...held, status: { phase: 'Held' } } as InvoiceDraft]);
+    mountCards();
+    cy.contains('Nothing looks wrong with it any more.').should('be.visible');
+    cy.contains('button', 'Review and release').should('be.enabled');
   });
 });

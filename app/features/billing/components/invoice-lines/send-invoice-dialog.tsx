@@ -1,5 +1,5 @@
 import { useAccountPaymentMethods } from '../../hooks';
-import { currentPreview, type InvoiceDraft } from '../../lib/invoice-drafts';
+import { currentPreview, InvoiceChangedError, type InvoiceDraft } from '../../lib/invoice-drafts';
 import {
   dueDayIn,
   formatUtcDay,
@@ -29,9 +29,6 @@ import { Text } from '@datum-cloud/datum-ui/typography';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useRef, useState } from 'react';
-
-/** The invoice isn't the one staff are looking at any more. */
-class InvoiceChangedError extends Error {}
 
 /**
  * Sends a separate invoice, once staff have seen its lines, its tax and what

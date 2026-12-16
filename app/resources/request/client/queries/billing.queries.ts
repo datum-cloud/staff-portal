@@ -24,6 +24,7 @@ import {
   deleteInvoiceDraft,
   giveCredit,
   discardContractDraft,
+  heldInvoiceDraftListQuery,
   invoiceDraftListForAccountQuery,
   invoiceListForOrgQuery,
   offerDetailQuery,
@@ -81,6 +82,7 @@ export const billingQueryKeys = {
   invoices: (orgName: string) => ['billing-accounts', 'invoices', orgName] as const,
   invoiceDrafts: (orgName: string, accountName: string) =>
     ['billing-accounts', 'invoice-drafts', orgName, accountName] as const,
+  heldInvoiceDrafts: ['billing-accounts', 'held-invoice-drafts'] as const,
   credits: (orgName: string, accountName: string) =>
     ['billing-accounts', 'credits', orgName, accountName] as const,
   offers: {
@@ -602,6 +604,14 @@ export const useInvoiceDraftListForAccountQuery = (
       query.state.data?.items.some(isSettling) ? INVOICE_DRAFT_SETTLING_INTERVAL : false,
   });
 
+/** Every organization's held invoices. */
+export const useHeldInvoiceDraftListQuery = () =>
+  useQuery({
+    queryKey: billingQueryKeys.heldInvoiceDrafts,
+    queryFn: heldInvoiceDraftListQuery,
+    staleTime: 30 * 1000,
+  });
+
 // Refreshed after a failure too: a write can land even when its response is
 // lost, and staff should see it before trying again.
 const useInvoiceDraftMutation = <Input, Result>(
@@ -613,9 +623,12 @@ const useInvoiceDraftMutation = <Input, Result>(
   return useMutation({
     mutationFn,
     onSettled: () =>
-      queryClient.invalidateQueries({
-        queryKey: billingQueryKeys.invoiceDrafts(orgName, accountName),
-      }),
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: billingQueryKeys.invoiceDrafts(orgName, accountName),
+        }),
+        queryClient.invalidateQueries({ queryKey: billingQueryKeys.heldInvoiceDrafts }),
+      ]),
   });
 };
 

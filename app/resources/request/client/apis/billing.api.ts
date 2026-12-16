@@ -51,6 +51,7 @@ import {
   listBillingMiloapisComV1Alpha1BillingAccountBindingForAllNamespaces,
   listBillingMiloapisComV1Alpha1BillingAccountForAllNamespaces,
   listBillingMiloapisComV1Alpha1BillingArrangementApplicationForAllNamespaces,
+  listBillingMiloapisComV1Alpha1InvoiceDraftForAllNamespaces,
   listBillingMiloapisComV1Alpha1NamespacedBillingAccount,
   listBillingMiloapisComV1Alpha1NamespacedBillingAccountBinding,
   listBillingMiloapisComV1Alpha1NamespacedBillingArrangement,
@@ -1484,6 +1485,41 @@ export const invoiceDraftListForAccountQuery = async (
 };
 
 /**
+ * Every organization's held invoices, for staff to look at and release.
+ * One already released is on its way out, so it's left off.
+ */
+export const heldInvoiceDraftListQuery = async (): Promise<AccountInvoiceDrafts> => {
+  let served = true;
+  const { items } = await walkCursorPages<InvoiceDraft>(
+    async (cursor) => {
+      // A 400 is a billing that can't pick drafts by phase yet, which doesn't
+      // check invoices either. The rest is as for one account's.
+      const response = await listBillingMiloapisComV1Alpha1InvoiceDraftForAllNamespaces({
+        query: {
+          fieldSelector: 'status.phase=Held',
+          limit: INVOICE_DRAFT_PAGE_LIMIT,
+          continue: cursor,
+        },
+        validateStatus: (status) =>
+          (status >= 200 && status < 300) || [400, 403, 404].includes(status),
+        skipErrorToast: true,
+      });
+      if (response.status >= 400) {
+        served = false;
+        return { items: [] };
+      }
+      const data = response.data?.data;
+      return { items: data?.items ?? [], continueToken: data?.metadata?.continue };
+    },
+    {
+      maxPages: INVOICE_DRAFT_MAX_PAGES,
+      filterPage: (page) => filterNotDeleting(page).filter((draft) => !draft.spec?.release),
+    }
+  );
+  return served ? { items, served } : { items: [], served };
+};
+
+/**
  * Makes a separate invoice with its first line. It's kept as a draft until
  * staff send it. Billing's refusals skip the generic error toast: the dialog
  * shows them on its fields.
@@ -1519,6 +1555,10 @@ export interface InvoiceDraftChange {
   lines?: InvoiceDraftLine[];
   daysUntilDue?: number | null;
   send?: 'Now';
+  /** Sends a held invoice anyway. It can't be taken back. */
+  release?: true;
+  /** The generation staff looked at: billing refuses the release if it has changed since. */
+  releaseGeneration?: number;
 }
 
 const INVOICE_DRAFT_WRITE_TRIES = 4;

@@ -2,10 +2,12 @@ import {
   changeInvoiceDraft,
   createSeparateInvoice,
   deleteInvoiceDraft,
+  heldInvoiceDraftListQuery,
   invoiceDraftListForAccountQuery,
 } from './billing.api';
 import type { InvoiceDraft, InvoiceDraftLine } from '@/features/billing/lib/invoice-drafts';
 import {
+  listBillingMiloapisComV1Alpha1InvoiceDraftForAllNamespaces as listAll,
   createBillingMiloapisComV1Alpha1NamespacedInvoiceDraft as create,
   deleteBillingMiloapisComV1Alpha1NamespacedInvoiceDraft as remove,
   listBillingMiloapisComV1Alpha1NamespacedInvoiceDraft as list,
@@ -22,6 +24,7 @@ vi.mock('@lingui/core/macro', () => ({
     String.raw({ raw: strings }, ...values),
 }));
 vi.mock('@openapi/billing.miloapis.com/v1alpha1', () => ({
+  listBillingMiloapisComV1Alpha1InvoiceDraftForAllNamespaces: vi.fn(),
   createBillingMiloapisComV1Alpha1NamespacedInvoiceDraft: vi.fn(),
   deleteBillingMiloapisComV1Alpha1NamespacedInvoiceDraft: vi.fn(),
   listBillingMiloapisComV1Alpha1NamespacedInvoiceDraft: vi.fn(),
@@ -121,5 +124,27 @@ describe('the rest', () => {
     await expect(deleteInvoiceDraft('acme', 'x')).resolves.toBeUndefined();
     vi.mocked(remove).mockRejectedValueOnce(httpError(422));
     await expect(deleteInvoiceDraft('acme', 'x')).rejects.toThrow();
+  });
+});
+
+describe('heldInvoiceDraftListQuery', () => {
+  const page = (items: InvoiceDraft[], next?: string) =>
+    ({ status: 200, data: { data: { items, metadata: { continue: next } } } }) as never;
+
+  it('asks billing for held ones, on every page, and leaves out those released', async () => {
+    const held = draft('1', []);
+    const released = { ...held, spec: { ...held.spec, release: true } } as InvoiceDraft;
+    vi.mocked(listAll)
+      .mockResolvedValueOnce(page([held, released], 'more'))
+      .mockResolvedValueOnce(page([held]));
+    expect(await heldInvoiceDraftListQuery()).toEqual({ items: [held, held], served: true });
+    expect(vi.mocked(listAll).mock.calls[1][0]).toMatchObject({
+      query: { fieldSelector: 'status.phase=Held', continue: 'more' },
+    });
+  });
+
+  it.each([400, 403, 404])('has none to show when billing answers %i', async (status) => {
+    vi.mocked(listAll).mockResolvedValue({ status, data: {} } as never);
+    expect(await heldInvoiceDraftListQuery()).toEqual({ items: [], served: false });
   });
 });

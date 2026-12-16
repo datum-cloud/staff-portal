@@ -4,6 +4,8 @@ import {
   defaultLinePeriod,
   emptyLineFormValues,
   formFromLine,
+  heldInvoices,
+  holdReasons,
   isInvoicedByBilling,
   isSettling,
   LineChangedError,
@@ -54,19 +56,35 @@ describe('which invoices are which', () => {
   const own = draft('own', { send: 'Manual' }, { phase: 'Draft' });
   const gone = draft('gone', { send: 'Now' }, { phase: 'Sent' });
 
-  it('shows the earliest invoice that has not gone out, so a held one is not missed', () => {
-    expect(upcomingInvoice([next, sent, own, held])).toBe(held);
-    expect(upcomingInvoice([next, sent, own])).toBe(next);
-    expect(upcomingInvoice([sent, own])).toBeUndefined();
+  const later = draft('later', { date: '2027-01-15T00:00:00Z' }, { phase: 'Held' });
+
+  it('keeps held invoices apart from the next one', () => {
+    expect(upcomingInvoice([next, sent, own, held])).toBe(next);
+    expect(upcomingInvoice([sent, own, held])).toBeUndefined();
+    expect(heldInvoices([next, later, sent, own, held])).toEqual([held, later]);
+  });
+
+  it('says why one is held in sentences', () => {
+    const reasons = (...messages: string[]) =>
+      holdReasons(
+        draft('a', {}, { holds: messages.map((message) => ({ check: 'LateUsage', message })) })
+      );
+    expect(reasons('$120.00 of usage arrived late', 'it has 300 lines.')).toEqual([
+      '$120.00 of usage arrived late.',
+      'It has 300 lines.',
+    ]);
+    expect(reasons()).toEqual([]);
   });
 
   it('keeps separate invoices apart, without the sent ones', () => {
     expect(separateInvoices([next, own, gone])).toEqual([own]);
   });
 
-  it('only lets lines change while a draft is being prepared', () => {
+  it('only lets lines change until a draft is being sent', () => {
     expect(canEditLines(own)).toBe(true);
-    expect(canEditLines(held)).toBe(false);
+    expect(canEditLines(held)).toBe(true);
+    expect(canEditLines(draft('out', { release: true }, { phase: 'Held' }))).toBe(false);
+    expect(canEditLines(draft('now', { send: 'Now' }, { phase: 'Held' }))).toBe(false);
     expect(canEditLines(draft('now', { send: 'Now' }, { phase: 'Draft' }))).toBe(false);
   });
 });
@@ -95,6 +113,13 @@ describe('isSettling', () => {
     expect(isSettling(draft('a', now, { phase: 'Frozen' }))).toBe(true);
     expect(isSettling(draft('a', now, { phase: 'Held' }))).toBe(false);
     expect(isSettling(draft('a', now, { phase: 'Sent' }))).toBe(false);
+  });
+
+  it('waits for a held invoice’s total, and for one that has been released', () => {
+    const held = (observedGeneration: number) => ({ phase: 'Held' as const, observedGeneration });
+    expect(isSettling(draft('a', {}, held(1), 2))).toBe(true);
+    expect(isSettling(draft('a', {}, held(2), 2))).toBe(false);
+    expect(isSettling(draft('a', { release: true }, held(2), 2))).toBe(true);
   });
 
   it('never shows tax worked out for lines that have changed since', () => {
