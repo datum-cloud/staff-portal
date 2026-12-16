@@ -5,6 +5,7 @@ import {
   parseAmount,
   parseDiscount,
   parsePeriods,
+  snapshotServiceKey,
   toPricingAmount,
   type FeeBillingTiming,
   type FeeInterval,
@@ -143,6 +144,8 @@ export interface ListFeeRow {
    * keeps its amount reuses it rather than creating another.
    */
   currentPricing?: string;
+  /** The service key of the fee the contract already charges. */
+  currentKey?: string;
 }
 
 const unsetServicePeriod = { setPeriod: false, periodStart: '', periodEnd: '' };
@@ -195,8 +198,18 @@ export const listFeeRowsFromOffer = (
       const billingTiming = ref.billingTiming ?? snap?.billingTiming ?? 'InAdvance';
       const periods = String(ref.periods || snap?.periods || '');
       const supply = servicePeriodFields(ref.servicePeriod ?? snap?.servicePeriod);
+      const currentKey = ref.key || snapshotServiceKey(snap ?? ref);
       if (ref.name === option.name) {
-        return { ...blank, selected: true, quantity, discount, billingTiming, periods, ...supply };
+        return {
+          ...blank,
+          selected: true,
+          quantity,
+          discount,
+          billingTiming,
+          periods,
+          ...supply,
+          currentKey,
+        };
       }
       if (snap?.spec?.basedOn === option.name && isFeeChargeType(snap.spec.chargeType)) {
         return {
@@ -210,6 +223,7 @@ export const listFeeRowsFromOffer = (
           custom: true,
           amount: snap.spec.amount ?? option.amount,
           currentPricing: ref.name,
+          currentKey,
         };
       }
     }
@@ -256,6 +270,8 @@ export interface PlannedListFee {
   existingPricing?: string;
   /** For a customer fee to create: the list fee it's based on. */
   basedOn?: string;
+  /** The service key it keeps, for a fee the contract already charges. */
+  key?: string;
 }
 
 /** The amount a row charges for one, or NaN. */
@@ -288,6 +304,7 @@ export const buildListFeePlan = (
       tax: option.tax,
       serviceRef: option.serviceRef || undefined,
       discount: parseDiscount(row.discount),
+      ...(row.currentKey ? { key: row.currentKey } : {}),
       ...(option.chargeType === 'Recurring'
         ? {
             interval: option.interval ?? 'monthly',

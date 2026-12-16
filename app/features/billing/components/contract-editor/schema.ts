@@ -121,6 +121,7 @@ const listFeeRowSchema = z.object({
   periods: z.string(),
   ...supplyDateFields,
   currentPricing: z.string().optional(),
+  currentKey: z.string().optional(),
 });
 
 /** Renewals as typed: empty for no end, or a whole number billing accepts. */
@@ -393,6 +394,7 @@ export const toListFeeRowValues = (row: ListFeeRow): ListFeeRowValues => ({
   periodStart: row.periodStart,
   periodEnd: row.periodEnd,
   currentPricing: row.currentPricing,
+  currentKey: row.currentKey,
 });
 
 /** The lib's list fee row for one of the form's. */

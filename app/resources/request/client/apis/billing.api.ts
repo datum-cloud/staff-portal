@@ -533,6 +533,8 @@ export type ContractFeeInput = {
    * instead of creating another.
    */
   existingPricing?: string;
+  /** The service key the fee keeps, for one the contract already charges. */
+  key?: string;
   /** For a fee to create: the list fee it's the customer's own amount for. */
   basedOn?: string;
   /** Percent off the fee, if any. */

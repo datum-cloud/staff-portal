@@ -1,0 +1,160 @@
+import { ContractEditor } from '@/features/billing';
+import type { BillingAccount } from '@/features/billing/utils';
+import { httpClient } from '@/modules/axios/axios.client';
+import { AppProvider } from '@/providers/app.provider';
+import { RHFAdapter } from '@datum-cloud/datum-ui/form/adapters/rhf';
+import { i18n } from '@lingui/core';
+import { I18nProvider } from '@lingui/react';
+import { client } from '@openapi/shared/client.gen';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { mount } from 'cypress/react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+
+// An account three months into a contract, with two fees of its own and one
+// from the price list. All of it is made up.
+const OFFER = 'contract-halcyon-billing-20260901000000';
+
+const ok = (data: unknown, statusCode = 200) => ({
+  statusCode,
+  body: { code: 'OK', path: '/x', data },
+});
+
+const monthly = (displayName: string, amount: string) => ({
+  chargeType: 'Recurring',
+  interval: 'monthly',
+  currency: 'USD',
+  displayName,
+  amount,
+});
+
+const account = {
+  metadata: { name: 'halcyon-billing', namespace: 'organization-halcyon' },
+  spec: { currencyCode: 'USD', paymentTerms: { netDays: 30, invoiceDayOfMonth: 1 } },
+  status: {},
+} as unknown as BillingAccount;
+
+const line = (name: string, spec: Record<string, unknown>, key?: string) => ({
+  ref: { name, namespace: 'milo-system', billingTiming: 'InAdvance', ...(key ? { key } : {}) },
+  snapshot: { name, billingTiming: 'InAdvance', quantity: 1, key: key ?? name, spec },
+});
+
+const lines = [
+  line(`${OFFER}-fee-1`, monthly('Cabinet', '1000.00')),
+  // Changed once before, when it was called fee-2 of an earlier offer.
+  line(`${OFFER}-fee-2`, monthly('Power', '170.00'), 'contract-halcyon-old-fee-2'),
+  line('xc-v1', monthly('Cross connect', '300.00')),
+];
+
+const offer = {
+  metadata: { name: OFFER },
+  spec: {
+    launchStage: 'GA',
+    chargeTypes: ['Recurring'],
+    servicePricingRefs: lines.map(({ ref }) => ref),
+    servicePricings: lines.map(({ snapshot }) => snapshot),
+  },
+};
+
+const entitlement = (invoicedByBilling: boolean) => ({
+  metadata: { name: 'halcyon-default', namespace: 'organization-halcyon' },
+  spec: {
+    billingAccountRef: { name: 'halcyon-billing' },
+    offerRef: { name: OFFER },
+    contract: { startsAt: '2026-09-01T00:00:00Z' },
+  },
+  status: {
+    conditions: [{ type: 'InvoiceRun', status: invoicedByBilling ? 'True' : 'False' }],
+  },
+});
+
+const changeFees = (invoicedByBilling: boolean) => {
+  cy.viewport(1400, 1000);
+  cy.clock(new Date('2026-12-04T10:00:00Z').getTime(), ['Date']);
+  let saved: { metadata: { name: string }; spec: Record<string, unknown> } | undefined;
+  cy.intercept('GET', '**/billingentitlements*', ok({ items: [entitlement(invoicedByBilling)] }));
+  cy.intercept(
+    'GET',
+    '**/servicepricings*',
+    ok({
+      items: [
+        {
+          metadata: { name: 'xc-v1', namespace: 'milo-system' },
+          spec: monthly('Cross connect', '300.00'),
+        },
+      ],
+    })
+  );
+  cy.intercept('GET', '**/services*', ok({ items: [] }));
+  cy.intercept('GET', /\/offers(\?|$)/, ok({ items: [] }));
+  cy.intercept('GET', /\/offers\/[^?]+/, (req) =>
+    req.reply(
+      ok(
+        req.url.includes(OFFER) || !saved
+          ? offer
+          : { ...saved, spec: { ...saved.spec, servicePricings: lines.map((l) => l.snapshot) } }
+      )
+    )
+  );
+  cy.intercept('POST', '**/servicepricings*', (req) => req.reply(ok(req.body, 201))).as('price');
+  cy.intercept('POST', '**/offers*', (req) => {
+    saved = req.body;
+    req.reply(ok(req.body, 201));
+  }).as('offer');
+  cy.intercept('PATCH', '**/offers/*', (req) => req.reply(ok(saved)));
+  cy.intercept('PATCH', '**/billingentitlements/*', ok(entitlement(invoicedByBilling)));
+
+  client.setConfig({ axios: httpClient });
+  const router = createMemoryRouter(
+    [
+      { path: '/edit', element: <ContractEditor orgName="halcyon" account={account} /> },
+      { path: '*', element: <p>Saved</p> },
+    ],
+    { initialEntries: ['/edit'] }
+  );
+  mount(
+    <I18nProvider i18n={i18n}>
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}>
+        <AppProvider>
+          <RHFAdapter>
+            <RouterProvider router={router} />
+          </RHFAdapter>
+        </AppProvider>
+      </QueryClientProvider>
+    </I18nProvider>
+  );
+
+  // A new amount for each fee: every one gets a new pricing.
+  cy.get('input[name="fees.0.amount"]').clear().type('1200');
+  cy.get('input[name="fees.1.amount"]').clear().type('180');
+  cy.get('input[name="listFees.0.amount"]').clear().type('250');
+  cy.contains('button', 'Publish').click();
+  cy.contains('Saved').should('be.visible');
+  return cy.get('@offer').its('request.body.spec.servicePricingRefs');
+};
+
+describe('Changing a contract’s fees', () => {
+  // Billing charges a fee it doesn't know from the day of the change, over
+  // the month it has already billed, so a changed fee has to say it's the
+  // same one.
+  it('keeps each fee the same service at its new price', () => {
+    changeFees(true).should((refs) => {
+      const keys = (refs as { name: string; key?: string }[]).map(({ name, key }) => ({
+        isNew: !lines.some(({ ref }) => ref.name === name),
+        key,
+      }));
+      expect(keys).to.deep.equal([
+        { isNew: true, key: `${OFFER}-fee-1` },
+        { isNew: true, key: 'contract-halcyon-old-fee-2' },
+        { isNew: true, key: 'xc-v1' },
+      ]);
+    });
+  });
+
+  it('sends no keys for an account OpenMeter invoices, which billing would refuse', () => {
+    changeFees(false).should((refs) => {
+      expect(refs).to.have.length(3);
+      expect((refs as { key?: string }[]).every(({ key }) => key === undefined)).to.equal(true);
+    });
+  });
+});
