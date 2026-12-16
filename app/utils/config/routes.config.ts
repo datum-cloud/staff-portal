@@ -138,6 +138,15 @@ export const billingAccountRoutes = {
 } as const;
 
 // Customers → Fraud & Abuse
+// Customer feedback: the review queue and one submission.
+export const feedbackRoutes = {
+  root: () => '/customers/feedback',
+  submissions: {
+    list: () => '/customers/feedback',
+    detail: (name: string) => `/customers/feedback/${name}`,
+  },
+};
+
 export const fraudRoutes = {
   root: () => '/customers/fraud',
   evaluations: {
@@ -289,6 +298,7 @@ export const routes = {
   domains: domainRoutes,
   billingAccounts: billingAccountRoutes,
   fraud: fraudRoutes,
+  feedback: feedbackRoutes,
 
   // Marketing
   contacts: contactRoutes,

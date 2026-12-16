@@ -170,6 +170,12 @@ export default [
         route('policy', 'routes/customer/fraud/policy.tsx'),
         route(':evalName', 'routes/customer/fraud/detail/index.tsx'),
       ]),
+
+      // Feedback: the review queue and one submission
+      route('feedback', 'routes/customer/feedback/layout.tsx', [
+        index('routes/customer/feedback/index.tsx'),
+        route(':submissionName', 'routes/customer/feedback/detail.tsx'),
+      ]),
     ]),
 
     // Activity Hub (old single-page activity kept for backward compatibility)
