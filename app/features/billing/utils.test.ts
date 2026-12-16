@@ -4,7 +4,7 @@ import {
   getServicePricingsForService,
   invoiceMatchesSearch,
   isStaleInvoice,
-  getStripeInvoiceNumber,
+  getInvoiceNumber,
   summarizeServicePricing,
   type Invoice,
   type PastInvoiceRow,
@@ -208,13 +208,18 @@ describe('getInvoicesForAccount', () => {
   });
 });
 
-describe('Stripe invoice number', () => {
-  it("is read from the provider's annotation, and empty before it's set", () => {
+describe('invoice number', () => {
+  it('is the one on its status', () => {
+    const numbered = { ...invoice('acme-main-site-visit', {}), status: { number: '90033-0002' } };
+    expect(getInvoiceNumber(numbered)).toBe('90033-0002');
+  });
+
+  it("falls back to openmeter-provider's annotation, and is empty before it's set", () => {
     const numbered = invoice('acme-main-2026-10-1f092bf4d7', {
       'openmeter.miloapis.com/stripeInvoiceNumber': '8D3F2A1C-0003',
     });
-    expect(getStripeInvoiceNumber(numbered)).toBe('8D3F2A1C-0003');
-    expect(getStripeInvoiceNumber(invoice('acme-main-2026-10-1f092bf4d7', {}))).toBe('');
+    expect(getInvoiceNumber(numbered)).toBe('8D3F2A1C-0003');
+    expect(getInvoiceNumber(invoice('acme-main-2026-10-1f092bf4d7', {}))).toBe('');
   });
 
   it('finds an invoice by it', () => {

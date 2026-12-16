@@ -13,7 +13,7 @@ import {
   type FeeBilling,
   type OfferVersionPeriod,
 } from '../../lib/contract-view';
-import { formatMoney, getStripeInvoiceNumber, type Invoice } from '../../utils';
+import { formatMoney, getInvoiceNumber, type Invoice } from '../../utils';
 import {
   feeIntervalLabel,
   feeMonthsText,
@@ -276,8 +276,7 @@ function RenewalDay({ billing, amended }: { billing: FeeBilling; amended: boolea
 
 /** The number on an invoice, linked to its document when it has one. */
 function InvoiceLink({ invoice }: { invoice: Invoice }) {
-  const label =
-    getStripeInvoiceNumber(invoice) || invoice.status?.number || invoice.metadata?.name || '';
+  const label = getInvoiceNumber(invoice) || invoice.metadata?.name || '';
   const documentUri = invoice.status?.documentUri;
   return documentUri ? (
     <a

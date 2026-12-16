@@ -55,9 +55,9 @@ import {
   getActiveProjectBinding,
   getBillingAccountDisplayName,
   getEffectiveNetDays,
+  getInvoiceNumber,
   getOfferDisplayName,
   getPaymentMethodsForAccount,
-  getStripeInvoiceNumber,
   isStaleInvoice,
   orgNameFromNamespace,
   snapshotAsPricing,
@@ -125,7 +125,7 @@ export function summarizeInvoice(invoice: Invoice, now: Date) {
     name: invoice.metadata?.name ?? '',
     // The number printed on the invoice, which the customer quotes, as the
     // invoices card shows it. None until the invoice is issued.
-    number: getStripeInvoiceNumber(invoice) || invoice.status?.number || null,
+    number: getInvoiceNumber(invoice) || null,
     billingAccountName: invoice.spec?.billingAccountRef?.name ?? '',
     phase: invoice.status?.phase ?? 'Open',
     currency: invoice.status?.currencyCode ?? 'USD',
