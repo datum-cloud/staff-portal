@@ -739,6 +739,36 @@ export const switchBillingEntitlementOffer = async (
   return response.data?.data;
 };
 
+/** How long to wait for billing to work out the account's invoices on its new day. */
+const INVOICE_DAY_TRIES = 10;
+
+/**
+ * Moves the account's invoice day, then waits a little for billing to move
+ * its upcoming invoice, so the page can show it.
+ */
+export const moveInvoiceDay = async (
+  orgName: string,
+  accountName: string,
+  entitlementName: string,
+  day: number
+): Promise<void> => {
+  await patchBillingMiloapisComV1Alpha1NamespacedBillingEntitlement({
+    baseURL: getClientOrgControlPlaneBaseURL(orgName),
+    path: { namespace: buildOrganizationNamespace(orgName), name: entitlementName },
+    query: { fieldManager: FIELD_MANAGER },
+    headers: { 'Content-Type': 'application/merge-patch+json' },
+    body: { spec: { invoiceDay: day } },
+  });
+  for (let tries = 0; tries < INVOICE_DAY_TRIES; tries++) {
+    // It has moved by now, so failing to read it back isn't a failure.
+    const entitlement = await billingEntitlementForAccountQuery(orgName, accountName).catch(
+      () => null
+    );
+    if (entitlement?.status?.invoiceSchedule?.day === day) return;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+};
+
 /**
  * Moves the account onto a contract: its Offer, starting at midnight UTC on
  * startsAt. Until then the account is billed as before. The contract can't

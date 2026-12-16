@@ -796,7 +796,8 @@ export const contractInvoiceDay = (
 };
 
 /**
- * The billing cycle an account is on. A contract that has started bills
+ * The billing cycle an account is on: the one billing says, once it builds
+ * the account's invoices (`accountCycleTerms`). Until then, a contract that has started bills
  * monthly on its start day, whatever the account's payment terms say;
  * before it starts, once it stops, and without one, the account's terms
  * apply.
@@ -805,7 +806,7 @@ export const billingCycleTerms = (
   terms: PaymentTermsInput | undefined,
   contract: ContractState | null | undefined
 ): PaymentTermsInput | undefined =>
-  contract?.started && !contract.stopped
+  !terms?.period && contract?.started && !contract.stopped
     ? {
         invoiceDayOfMonth: contractBillingDay(
           contract.startsAt,

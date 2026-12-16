@@ -10,7 +10,7 @@ type BillingDay = ContractFormValues['billingDay'];
 const DAYS_OF_MONTH = Array.from({ length: MAX_BILLING_DAY_OF_MONTH }, (_, index) => index + 1);
 
 /** A day of the month as an ordinal: 1st, 2nd, 18th. */
-function Day({ day }: { day: number }) {
+export function Day({ day }: { day: number }) {
   return <SelectOrdinal value={day} one="#st" two="#nd" few="#rd" other="#th" />;
 }
 

@@ -147,6 +147,14 @@ describe('billingCycleTerms', () => {
     ).toEqual({ invoiceDayOfMonth: 20, invoiceFrequency: 'Monthly' });
   });
 
+  it('follows the invoice schedule, whatever the contract says', () => {
+    const scheduled = {
+      ...terms,
+      period: { start: '2026-12-01T00:00:00Z', end: '2027-01-01T00:00:00Z' },
+    };
+    expect(billingCycleTerms(scheduled, { startsAt, started: true })).toBe(scheduled);
+  });
+
   it("goes back to the account's terms once the contract has stopped", () => {
     const contract = getContractState(
       {

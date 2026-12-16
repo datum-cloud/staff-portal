@@ -40,7 +40,7 @@ msgid ", list {listRate}"
 msgstr ", list {listRate}"
 
 #. placeholder {0}: open.line.description
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:271
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:295
 msgid "\"{0}\" comes off the invoice and isn't billed."
 msgstr "\"{0}\" comes off the invoice and isn't billed."
 
@@ -926,12 +926,12 @@ msgstr "A discount needs fixing"
 msgid "A draft in the Stripe dashboard, deleted after a day. Don't send or finalize it there."
 msgstr "A draft in the Stripe dashboard, deleted after a day. Don't send or finalize it there."
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:232
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:256
 msgid "A line on the invoice you're preparing for {name}."
 msgstr "A line on the invoice you're preparing for {name}."
 
 #. placeholder {0}: formatUtcDay(open.draft.spec?.date)
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:233
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:257
 msgid "A one-off line on {name}'s invoice of {0}."
 msgstr "A one-off line on {name}'s invoice of {0}."
 
@@ -1156,12 +1156,12 @@ msgstr "Add filter"
 msgid "Add Group"
 msgstr "Add Group"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:220
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:235
 msgid "Add its first line. It's kept as a draft until you send it to {name}."
 msgstr "Add its first line. It's kept as a draft until you send it to {name}."
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:229
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:317
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:253
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:341
 #: app/features/billing/components/invoice-lines/line-dialog.tsx:238
 msgid "Add line"
 msgstr "Add line"
@@ -1881,7 +1881,7 @@ msgstr "Billing contact updated. Upcoming invoices use the new details."
 msgid "Billing could not be read"
 msgstr "Billing could not be read"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:143
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:158
 msgid "Billing hasn't started the next invoice yet."
 msgstr "Billing hasn't started the next invoice yet."
 
@@ -2029,6 +2029,7 @@ msgstr "Can't go below {floor} here"
 #: app/features/billing/components/credits/give-credit-dialog.tsx:120
 #: app/features/billing/components/default-offer-card.tsx:77
 #: app/features/billing/components/invoice-lines/line-dialog.tsx:235
+#: app/features/billing/components/invoice-lines/move-invoice-day-dialog.tsx:113
 #: app/features/billing/components/invoice-lines/send-invoice-dialog.tsx:164
 #: app/features/billing/components/payment-terms.tsx:229
 #: app/features/billing/components/payment-terms.tsx:498
@@ -2175,11 +2176,20 @@ msgstr "Change"
 msgid "Change {0}"
 msgstr "Change {0}"
 
+#: app/features/billing/components/invoice-lines/move-invoice-day-dialog.tsx:133
+msgid "Change day"
+msgstr "Change day"
+
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:133
 msgid "Change fees"
 msgstr "Change fees"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:248
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:143
+#: app/features/billing/components/invoice-lines/move-invoice-day-dialog.tsx:73
+msgid "Change invoice day"
+msgstr "Change invoice day"
+
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:272
 msgid "Change line"
 msgstr "Change line"
 
@@ -2629,6 +2639,10 @@ msgstr "Could not load usage"
 msgid "Couldn't cancel the credit."
 msgstr "Couldn't cancel the credit."
 
+#: app/features/billing/components/invoice-lines/move-invoice-day-dialog.tsx:62
+msgid "Couldn't change the invoice day."
+msgstr "Couldn't change the invoice day."
+
 #. placeholder {0}: parts.map((part, index) => ( <span key={index}> {index > 0 && ', '} {part} </span> ))
 #. placeholder {1}: summary.unreadProjects.length > 0 && ( <> {parts.length > 0 && ', '} <Plural value={summary.unreadProjects.length} one="# project unread" other="# projects unread" /> </> )
 #: app/features/organization/components/org-health-strip.tsx:129
@@ -2702,7 +2716,7 @@ msgstr "Couldn't load prices for this service."
 msgid "Couldn't load resources."
 msgstr "Couldn't load resources."
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:172
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:187
 msgid "Couldn't load separate invoices"
 msgstr "Couldn't load separate invoices"
 
@@ -2740,7 +2754,7 @@ msgstr "Couldn't load the organization's billing accounts"
 msgid "Couldn't load the organization's projects"
 msgstr "Couldn't load the organization's projects"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:142
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:157
 msgid "Couldn't load the upcoming invoice"
 msgstr "Couldn't load the upcoming invoice"
 
@@ -2793,7 +2807,7 @@ msgstr "Couldn't read the billing account, so these periods are calendar months.
 msgid "Couldn't read the usage rates from the offer."
 msgstr "Couldn't read the usage rates from the offer."
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:287
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:311
 msgid "Couldn't remove the line."
 msgstr "Couldn't remove the line."
 
@@ -3423,8 +3437,8 @@ msgstr "Disable flag"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-draft-card.tsx:191
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-draft-card.tsx:236
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:195
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:299
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:210
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:323
 msgid "Discard"
 msgstr "Discard"
 
@@ -3432,7 +3446,7 @@ msgstr "Discard"
 msgid "Discard the draft?"
 msgstr "Discard the draft?"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:297
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:321
 msgid "Discard this invoice?"
 msgstr "Discard this invoice?"
 
@@ -3606,7 +3620,7 @@ msgid "Draft fee change"
 msgstr "Draft fee change"
 
 #. placeholder {0}: formatUtcDay(draft.spec?.date)
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:180
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:195
 msgid "Draft from {0}"
 msgstr "Draft from {0}"
 
@@ -4573,7 +4587,7 @@ msgid "Goes into the decline email as a paragraph from Datum, so write it to the
 msgstr "Goes into the decline email as a paragraph from Datum, so write it to the customer and say what they can do next. Up to {MAX_DECLINE_MESSAGE_LENGTH} characters."
 
 #. placeholder {0}: formatUtcDay(upcoming.spec?.date)
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:126
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:129
 msgid "Goes out on {0}. Only staff can see it until then."
 msgstr "Goes out on {0}. Only staff can see it until then."
 
@@ -4661,7 +4675,7 @@ msgstr "Hash On"
 msgid "Healthy"
 msgstr "Healthy"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:182
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:197
 msgid "Held"
 msgstr "Held"
 
@@ -4910,6 +4924,15 @@ msgstr "Invite User"
 msgid "Invoice"
 msgstr "Invoice"
 
+#: app/features/billing/components/invoice-lines/move-invoice-day-dialog.tsx:84
+msgid "Invoice day"
+msgstr "Invoice day"
+
+#. placeholder {0}: formatUtcDay(next?.toISOString())
+#: app/features/billing/components/invoice-lines/move-invoice-day-dialog.tsx:57
+msgid "Invoice day changed. The next invoice goes out on {0}."
+msgstr "Invoice day changed. The next invoice goes out on {0}."
+
 #: app/features/billing/components/application-review.tsx:371
 msgid "Invoice details"
 msgstr "Invoice details"
@@ -4954,7 +4977,7 @@ msgstr "Invoices to"
 msgid "invoices to {0}"
 msgstr "invoices to {0}"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:151
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:166
 msgid "Invoices you send yourself, apart from the account's usual one."
 msgstr "Invoices you send yourself, apart from the account's usual one."
 
@@ -5039,7 +5062,7 @@ msgstr "It goes to {0} straight away, and can't be changed or taken back."
 msgid "It has no billing entitlement, so nothing is charged. New accounts are given the default offer, shown below as it would bill from today."
 msgstr "It has no billing entitlement, so nothing is charged. New accounts are given the default offer, shown below as it would bill from today."
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:298
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:322
 msgid "It hasn't been sent, and nothing on it is billed. Its lines are lost."
 msgstr "It hasn't been sent, and nothing on it is billed. Its lines are lost."
 
@@ -5803,8 +5826,8 @@ msgstr "New fees take effect on <0/>, the next billing date."
 msgid "New Fraud Evaluation"
 msgstr "New Fraud Evaluation"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:162
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:219
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:177
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:234
 msgid "New invoice"
 msgstr "New invoice"
 
@@ -5870,6 +5893,10 @@ msgstr "Next invoice"
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:489
 msgid "Next invoice preview"
 msgstr "Next invoice preview"
+
+#: app/features/billing/components/invoice-lines/move-invoice-day-dialog.tsx:154
+msgid "Next invoices"
+msgstr "Next invoices"
 
 #: app/features/milo/components/page/list-pagination.tsx:94
 msgid "Next page"
@@ -6433,7 +6460,7 @@ msgstr "Nobody changed anything in the last 24 hours."
 msgid "None"
 msgstr "None"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:173
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:188
 msgid "None being prepared."
 msgstr "None being prepared."
 
@@ -6657,7 +6684,7 @@ msgstr "Nothing needs attention"
 msgid "Nothing needs attention here."
 msgstr "Nothing needs attention here."
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:363
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:387
 msgid "Nothing on it yet. An invoice with nothing on it isn't sent."
 msgstr "Nothing on it yet. An invoice with nothing on it isn't sent."
 
@@ -7994,7 +8021,7 @@ msgstr "Remove from {0}"
 msgid "Remove from Contact Group"
 msgstr "Remove from Contact Group"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:272
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:296
 msgid "Remove line"
 msgstr "Remove line"
 
@@ -8003,7 +8030,7 @@ msgstr "Remove line"
 msgid "Remove tax ID {0}"
 msgstr "Remove tax ID {0}"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:270
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:294
 msgid "Remove this line?"
 msgstr "Remove this line?"
 
@@ -8142,7 +8169,7 @@ msgstr "Retry"
 msgid "Review"
 msgstr "Review"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:204
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:219
 msgid "Review and send"
 msgstr "Review and send"
 
@@ -8631,7 +8658,7 @@ msgstr "Send this invoice?"
 msgid "Sending the invoice. It shows under invoices once Stripe has it."
 msgstr "Sending the invoice. It shows under invoices once Stripe has it."
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:184
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:199
 msgid "Sending…"
 msgstr "Sending…"
 
@@ -8657,7 +8684,7 @@ msgstr "Sent by {0}"
 msgid "Sent from"
 msgstr "Sent from"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:149
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:164
 msgid "Separate invoices"
 msgstr "Separate invoices"
 
@@ -8924,7 +8951,7 @@ msgstr "Someone changed this invoice while you were looking at it. Check it agai
 msgid "Someone else changed or removed this line. Close this and look at the invoice again."
 msgstr "Someone else changed or removed this line. Close this and look at the invoice again."
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:286
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:310
 msgid "Someone else changed or removed this line. Look at the invoice again."
 msgstr "Someone else changed or removed this line. Look at the invoice again."
 
@@ -9319,7 +9346,12 @@ msgstr "Tests show up here once tagged metadata.labels.stability: stable in thei
 msgid "The {0} left can't be used any more. What invoices have already used stays. This can't be undone."
 msgstr "The {0} left can't be used any more. What invoices have already used stays. This can't be undone."
 
+#: app/features/billing/components/invoice-lines/move-invoice-day-dialog.tsx:180
+msgid "The <0/> has already gone by since the last invoice, so the next one goes out as planned. The new day applies from the one after."
+msgstr "The <0/> has already gone by since the last invoice, so the next one goes out as planned. The new day applies from the one after."
+
 #: app/features/billing/components/contract-editor/billing-day-field.tsx:125
+#: app/features/billing/components/invoice-lines/move-invoice-day-dialog.tsx:88
 msgid "The <0/> of each month"
 msgstr "The <0/> of each month"
 
@@ -9434,6 +9466,10 @@ msgstr "The dates shown on the invoice line. Unticked, it's the current billing 
 msgid "The dates shown on the invoice line. Unticked, it's the offer's start date, when the fee is charged. Tick to show when the work was done, such as an install date. This doesn't change when it's billed."
 msgstr "The dates shown on the invoice line. Unticked, it's the offer's start date, when the fee is charged. Tick to show when the work was done, such as an install date. This doesn't change when it's billed."
 
+#: app/features/billing/components/invoice-lines/move-invoice-day-dialog.tsx:74
+msgid "The day of the month {name} is invoiced on. Its services keep their own renewal dates."
+msgstr "The day of the month {name} is invoiced on. Its services keep their own renewal dates."
+
 #: app/features/billing/components/invoice-lines/schema.ts:89
 msgid "The discount isn't whole cents of the amount. Change the discount."
 msgstr "The discount isn't whole cents of the amount. Change the discount."
@@ -9471,7 +9507,7 @@ msgstr "The fraud verdict from the score against policy thresholds: Accepted, Re
 msgid "The invoice comes to {amount}, so nothing is charged."
 msgstr "The invoice comes to {amount}, so nothing is charged."
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:249
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:273
 msgid "The invoice shows the line as you leave it."
 msgstr "The invoice shows the line as you leave it."
 
@@ -9498,6 +9534,15 @@ msgstr "The list of domains is limited to 2,000 results at a time. Refine your s
 #: app/features/dns/components/dns-zone-status.tsx:139
 msgid "The nameservers Datum serves this zone from. The domain must be delegated to them at its registrar."
 msgstr "The nameservers Datum serves this zone from. The domain must be delegated to them at its registrar."
+
+#. placeholder {0}: formatUtcDay(preview.since.toISOString())
+#: app/features/billing/components/invoice-lines/move-invoice-day-dialog.tsx:187
+msgid "The next one covers usage since {0}. The upcoming invoice moves to its new date, with any lines staff have added."
+msgstr "The next one covers usage since {0}. The upcoming invoice moves to its new date, with any lines staff have added."
+
+#: app/features/billing/components/invoice-lines/move-invoice-day-dialog.tsx:172
+msgid "The next one is billing's first invoice for this account, so its date stays. The new day applies from the one after."
+msgstr "The next one is billing's first invoice for this account, so its date stays. The new day applies from the one after."
 
 #: app/features/billing/components/offer-pricing-table.tsx:326
 msgid "The Offer can't be saved while a pricing marked below can't be found: its charge type isn't known. Remove it, or wait for it to be back in the catalog."
@@ -9609,6 +9654,10 @@ msgstr "Their message"
 #: app/features/billing/components/application-review.tsx:405
 msgid "Their situation"
 msgstr "Their situation"
+
+#: app/features/billing/components/invoice-lines/move-invoice-day-dialog.tsx:157
+msgid "then"
+msgstr "then"
 
 #: app/features/billing/components/contract-editor/contract-summary.tsx:355
 msgid "Then {recurring}."
@@ -10033,7 +10082,7 @@ msgstr "Up to {maxTotal}, over {factor}× the median of this account's other rec
 msgid "up to {upTo}"
 msgstr "up to {upTo}"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:123
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:126
 msgid "Upcoming invoice"
 msgstr "Upcoming invoice"
 

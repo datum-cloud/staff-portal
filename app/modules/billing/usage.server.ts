@@ -1,4 +1,5 @@
 import {
+  accountCycleTerms,
   buildBillingCycleWindows,
   getPreviousCycleCutoff,
   selectBillingCycleWindow,
@@ -89,7 +90,7 @@ async function readUsageScopeBillingAccount(
   return {
     name: account?.metadata?.name,
     uid: account?.metadata?.uid,
-    paymentTerms: account?.spec?.paymentTerms as PaymentTermsInput | undefined,
+    paymentTerms: accountCycleTerms(account),
   };
 }
 
@@ -143,7 +144,7 @@ export async function resolveBillingAccountForUsageScope(
   return {
     name: ready.metadata?.name,
     uid: ready.metadata?.uid,
-    paymentTerms: ready.spec?.paymentTerms as PaymentTermsInput | undefined,
+    paymentTerms: accountCycleTerms(ready),
   };
 }
 
