@@ -31,7 +31,7 @@
 
 ## Later PRs on #974
 - [x] Delete a submission and its attachments from its review page, for spam and abuse (milo-os/feedback#88)
-- [ ] Posts: list, hide and unhide, voters
+- [x] Posts: the list (open by default; shipped, closed and hidden on request), a post's page with its votes, voters and their organizations, the feedback behind it, and hide and unhide. A submission's page moved to `/customers/feedback/submissions/:name`
 - [ ] Insights
 - [x] Assistant tools (`feedback-tools.ts`): the queue, one submission, post search, a post with its voters, top requests, and prompt rules for drafting. A submission's text is only returned once the feedback service's security check has passed it
 

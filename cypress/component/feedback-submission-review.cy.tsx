@@ -600,7 +600,11 @@ describe('SubmissionList', () => {
       .eq(3)
       .should('contain.text', 'Decided a while ago')
       .and('contain.text', 'Rejected');
-    cy.contains('a', 'Waiting, older').should('have.attr', 'href', '/customers/feedback/sub-c');
+    cy.contains('a', 'Waiting, older').should(
+      'have.attr',
+      'href',
+      '/customers/feedback/submissions/sub-c'
+    );
     cy.contains('a', 'Ada Okafor').should('have.attr', 'href', `/customers/users/${USER}`);
     cy.contains('Cloud portal');
   });

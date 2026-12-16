@@ -4,8 +4,11 @@ import { walkCursorPages } from '@/utils/helpers';
 import {
   deleteFeedbackMiloapisComV1Alpha1Submission,
   listFeedbackMiloapisComV1Alpha1FeedbackSource,
+  listFeedbackMiloapisComV1Alpha1Post,
   listFeedbackMiloapisComV1Alpha1Submission,
   listFeedbackMiloapisComV1Alpha1SubmissionReview,
+  listFeedbackMiloapisComV1Alpha1Vote,
+  patchFeedbackMiloapisComV1Alpha1Post,
   patchFeedbackMiloapisComV1Alpha1SubmissionReview,
   readFeedbackMiloapisComV1Alpha1Post,
   readFeedbackMiloapisComV1Alpha1Submission,
@@ -14,6 +17,7 @@ import {
   type ComMiloapisFeedbackV1Alpha1Post,
   type ComMiloapisFeedbackV1Alpha1Submission,
   type ComMiloapisFeedbackV1Alpha1SubmissionReview,
+  type ComMiloapisFeedbackV1Alpha1Vote,
 } from '@openapi/feedback.miloapis.com/v1alpha1';
 import { createSearchMiloapisComV1Alpha1ResourceSearchQuery } from '@openapi/search.miloapis.com/v1alpha1';
 
@@ -22,6 +26,25 @@ export type FeedbackSubmissionReview = ComMiloapisFeedbackV1Alpha1SubmissionRevi
 export type FeedbackSubmissionReviewSpec = NonNullable<FeedbackSubmissionReview['spec']>;
 export type FeedbackPost = ComMiloapisFeedbackV1Alpha1Post;
 export type FeedbackSource = ComMiloapisFeedbackV1Alpha1FeedbackSource;
+export type FeedbackVote = ComMiloapisFeedbackV1Alpha1Vote;
+
+/**
+ * Which posts a list asks the API for. Shipped posts pile up for good and
+ * each carries its whole body, so the posts page loads one of these at a
+ * time instead of every post.
+ */
+export type FeedbackPostScope = 'open' | 'shipped' | 'closed' | 'hidden';
+
+const STATUS_LABEL = 'feedback.miloapis.com/status';
+const POST_SCOPE_QUERY: Record<
+  FeedbackPostScope,
+  { labelSelector?: string; fieldSelector?: string }
+> = {
+  open: { labelSelector: `${STATUS_LABEL} notin (shipped,closed)` },
+  shipped: { labelSelector: `${STATUS_LABEL}=shipped` },
+  closed: { labelSelector: `${STATUS_LABEL}=closed` },
+  hidden: { fieldSelector: 'spec.hidden=true' },
+};
 
 const FIELD_MANAGER = 'datum-staff-portal';
 const PAGE_LIMIT = 500;
@@ -100,6 +123,52 @@ export const getFeedbackPost = async (name: string) => {
   const response = await readFeedbackMiloapisComV1Alpha1Post({ path: { name } });
   return response.data?.data;
 };
+
+/** The posts in one scope. Staff get hidden posts too, in whichever scope their status puts them. */
+export const listFeedbackPosts = (scope: FeedbackPostScope, signal?: AbortSignal) =>
+  walkCursorPages<FeedbackPost>(
+    async (cursor) => {
+      const response = await listFeedbackMiloapisComV1Alpha1Post({
+        signal,
+        query: { limit: PAGE_LIMIT, continue: cursor, ...POST_SCOPE_QUERY[scope] },
+      });
+      const data = response.data?.data;
+      return { items: data?.items ?? [], continueToken: data?.metadata?.continue };
+    },
+    { maxPages: MAX_PAGES }
+  );
+
+/**
+ * Hides a post from every client and from search, or shows it again. It is
+ * the one thing staff can change on a post; the rest comes from GitHub.
+ */
+export const setFeedbackPostHidden = async (name: string, hidden: boolean) => {
+  const response = await patchFeedbackMiloapisComV1Alpha1Post({
+    path: { name },
+    query: { fieldManager: FIELD_MANAGER },
+    headers: { 'Content-Type': 'application/merge-patch+json' },
+    body: { spec: { hidden } },
+  });
+  return response.data?.data;
+};
+
+/** The votes cast for a post on Datum. GitHub 👍 are on the post itself. */
+export const listFeedbackPostVotes = (postName: string, signal?: AbortSignal) =>
+  walkCursorPages<FeedbackVote>(
+    async (cursor) => {
+      const response = await listFeedbackMiloapisComV1Alpha1Vote({
+        signal,
+        query: {
+          limit: PAGE_LIMIT,
+          continue: cursor,
+          fieldSelector: `spec.postRef.name=${postName}`,
+        },
+      });
+      const data = response.data?.data;
+      return { items: data?.items ?? [], continueToken: data?.metadata?.continue };
+    },
+    { maxPages: MAX_PAGES }
+  );
 
 /** The GitHub orgs feedback syncs, with the repositories staff can file into. */
 export const listFeedbackSources = async (signal?: AbortSignal) => {

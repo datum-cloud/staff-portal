@@ -171,10 +171,14 @@ export default [
         route(':evalName', 'routes/customer/fraud/detail/index.tsx'),
       ]),
 
-      // Feedback: the review queue and one submission
+      // Feedback: the review queue, one submission, and the public posts
       route('feedback', 'routes/customer/feedback/layout.tsx', [
         index('routes/customer/feedback/index.tsx'),
-        route(':submissionName', 'routes/customer/feedback/detail.tsx'),
+        route('submissions/:submissionName', 'routes/customer/feedback/detail.tsx'),
+        route('posts', 'routes/customer/feedback/posts/layout.tsx', [
+          index('routes/customer/feedback/posts/index.tsx'),
+          route(':postName', 'routes/customer/feedback/posts/detail.tsx'),
+        ]),
       ]),
     ]),
 

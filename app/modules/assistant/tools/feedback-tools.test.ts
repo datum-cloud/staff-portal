@@ -115,7 +115,7 @@ describe('toSubmissionResult', () => {
       organization: { name: SECRET.organization },
       project: { name: SECRET.project },
       name: 'sub-1',
-      url: '/customers/feedback/sub-1',
+      url: '/customers/feedback/submissions/sub-1',
     });
     expect(result).not.toHaveProperty('textWithheld');
   });
@@ -141,7 +141,7 @@ describe('toSubmissionResult', () => {
     // through, so it can be counted and found.
     expect(result).toMatchObject({
       name: 'sub-abc12',
-      url: '/customers/feedback/sub-abc12',
+      url: '/customers/feedback/submissions/sub-abc12',
       kind: 'bug',
       sentFrom: 'portal',
       attachmentCount: 1,
@@ -184,7 +184,7 @@ describe('toSubmissionResult', () => {
     );
     expect(result).toMatchObject({
       name: SECRET.name,
-      url: `/customers/feedback/${SECRET.name}`,
+      url: `/customers/feedback/submissions/${SECRET.name}`,
     });
   });
 });
@@ -367,7 +367,13 @@ describe('posts', () => {
     });
 
     const plain = await run('getFeedbackPost', { name: 'a.b.1', includeVoters: false });
-    expect(plain).toMatchObject({ name: 'a.b.1', title: 'First', votes: 3 });
+    expect(plain).toMatchObject({
+      name: 'a.b.1',
+      title: 'First',
+      votes: 3,
+      url: 'https://github.com/x/a.b.1',
+      portalUrl: '/customers/feedback/posts/a.b.1',
+    });
     expect(plain).not.toHaveProperty('voters');
     expect(datumGet).toHaveBeenCalledTimes(1);
 
