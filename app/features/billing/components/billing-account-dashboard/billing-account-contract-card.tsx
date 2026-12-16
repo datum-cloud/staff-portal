@@ -591,7 +591,7 @@ function ContractFirstInvoice({
               <Trans>First invoice</Trans>
             </Text>
             <Text size="xs" textColor="muted" className="truncate font-mono">
-              {row.invoiceNumber}
+              {row.stripeNumber || row.invoiceNumber}
             </Text>
             {first?.metadata?.creationTimestamp ? (
               <Text size="xs" textColor="muted">

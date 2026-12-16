@@ -27,7 +27,7 @@ export type PastInvoiceRow = {
   date: string;
   amount: string;
   invoiceNumber: string;
-  /** The number Stripe printed on the invoice, '' before the provider reads it. */
+  /** The number printed on the invoice, '' before it's issued. */
   stripeNumber: string;
   status: PastInvoiceStatus;
   statusLabel: string;
@@ -120,7 +120,7 @@ export const toPastInvoiceRow = (invoice: Invoice): PastInvoiceRow => {
   const status = phaseToStatus[phase];
   return {
     invoiceNumber: invoice.metadata?.name ?? '',
-    stripeNumber: getStripeInvoiceNumber(invoice),
+    stripeNumber: getInvoiceNumber(invoice),
     date: formatInvoiceDate(invoice.spec?.period?.end),
     amount: formatInvoiceAmount(invoice.status?.total, invoice.status?.currencyCode),
     status,
@@ -129,15 +129,16 @@ export const toPastInvoiceRow = (invoice: Invoice): PastInvoiceRow => {
   };
 };
 
-/**
- * Set by openmeter-provider: the number printed on the invoice in Stripe,
- * the one customers quote and finance searches Stripe by.
- */
+/** Where openmeter-provider put the number before invoices had `status.number`. */
 const STRIPE_INVOICE_NUMBER_ANNOTATION = 'openmeter.miloapis.com/stripeInvoiceNumber';
 
-/** The invoice's number in Stripe, or '' when there isn't one yet. */
-export const getStripeInvoiceNumber = (invoice: Invoice): string =>
-  invoice.metadata?.annotations?.[STRIPE_INVOICE_NUMBER_ANNOTATION] ?? '';
+/**
+ * The number printed on the invoice in Stripe, the one customers quote and
+ * finance searches Stripe by, or '' when there isn't one yet.
+ */
+export const getInvoiceNumber = (invoice: Invoice): string =>
+  invoice.status?.number ||
+  (invoice.metadata?.annotations?.[STRIPE_INVOICE_NUMBER_ANNOTATION] ?? '');
 
 const AMBERFLO_INVOICE_KEY = 'amberflo.billing.miloapis.com/invoiceKey';
 const OPENMETER_INVOICE_ID = 'openmeter.miloapis.com/invoiceId';
