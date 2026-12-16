@@ -23,6 +23,8 @@ interface DialogFormProps<TValues extends Record<string, unknown>> {
    * no optional note).
    */
   requireDirty?: boolean;
+  /** Width of the dialog, for a form with long text. Defaults to a narrow dialog. */
+  contentClassName?: string;
   children: ((form: NormalizedFormInstance) => ReactNode) | ReactNode;
 }
 
@@ -38,6 +40,7 @@ export default function DialogForm<TValues extends Record<string, unknown>>({
   schema,
   defaultValues = {} as TValues,
   requireDirty = true,
+  contentClassName = 'sm:max-w-md',
   children,
 }: DialogFormProps<TValues>) {
   const [isLoading, setIsLoading] = useState(false);
@@ -71,7 +74,7 @@ export default function DialogForm<TValues extends Record<string, unknown>>({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <Dialog.Content className="sm:max-w-md">
+      <Dialog.Content className={contentClassName}>
         <Dialog.Header title={title} description={description} />
 
         {/* min-h-0 flex-1 lets the form shrink inside Dialog.Content's max

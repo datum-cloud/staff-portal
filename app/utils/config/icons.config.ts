@@ -34,6 +34,7 @@ import {
   type LucideIcon,
   Mail,
   Megaphone,
+  MessageSquareText,
   Minus,
   MoreHorizontal,
   Newspaper,
@@ -108,6 +109,7 @@ export const ENTITY_ICONS = {
   instance: Box,
   // Not in the menu
   fraud: ShieldAlert,
+  feedback: MessageSquareText,
 } satisfies Record<string, LucideIcon>;
 
 /** Top-level nav sections (the navbar chips). */
