@@ -112,6 +112,7 @@ const supplyDateFields = {
 /** A list fee's row in the form; an empty amount means the list amount. */
 const listFeeRowSchema = z.object({
   name: z.string(),
+  location: z.string().optional(),
   selected: z.boolean(),
   quantity: z.string(),
   discount: z.string(),
@@ -196,7 +197,10 @@ export const buildContractSchema = (
             ),
           notTaxable: z.boolean(),
           serviceRef: z.string(),
-          existingPricing: z.string().optional(),
+          // The contract's fee this row started as (ContractFee.name), and
+          // where that's supplied, which a change to it keeps.
+          existingFee: z.string().optional(),
+          location: z.string().optional(),
         })
       ),
       usage: z.array(usageRowSchema),
@@ -384,6 +388,7 @@ export const fromUsageRowValues = (row: UsageRowValues, listAmounts: string[]): 
 /** The form's list fee row for one of the lib's: the list amount left empty. */
 export const toListFeeRowValues = (row: ListFeeRow): ListFeeRowValues => ({
   name: row.name,
+  location: row.location,
   selected: row.selected,
   quantity: row.quantity,
   discount: row.discount,
@@ -409,7 +414,7 @@ export const fromListFeeRowValues = (row: ListFeeRowValues): ListFeeRow => ({
  * Offer's reference.
  */
 export const sameFeePricing = (row: ContractFeeRow, fee: ContractFee) =>
-  row.label.trim() === fee.label &&
+  row.label.trim() === (fee.displayName ?? fee.label) &&
   row.chargeType === fee.chargeType &&
   (row.chargeType === 'OneTime' || row.interval === (fee.interval ?? 'monthly')) &&
   parseAmount(row.amount) === fee.amount &&

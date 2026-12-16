@@ -175,8 +175,8 @@ export const getDraftStartsAt = (
 
 /**
  * A draft Offer with the snapshot billing would write when it's published:
- * each ref's pricing, key, quantity, discount, timing, renewals and supply date. Drafts have no snapshot of their
- * own, and the contract's fees and the editor's rows are read from it. A ref
+ * each ref's pricing, key, location, quantity, discount, timing, renewals and
+ * supply date. Drafts have no snapshot of their own, and the contract's fees and the editor's rows are read from it. A ref
  * whose pricing isn't in `pricings` (deleted meanwhile) is left out.
  */
 export const withDraftSnapshot = (
@@ -192,6 +192,7 @@ export const withDraftSnapshot = (
         name: ref.name,
         spec,
         ...(ref.key ? { key: ref.key } : {}),
+        ...(ref.location ? { location: ref.location } : {}),
         ...(ref.quantity ? { quantity: ref.quantity } : {}),
         ...(ref.discount ? { discount: ref.discount } : {}),
         ...(ref.billingTiming ? { billingTiming: ref.billingTiming } : {}),
@@ -340,7 +341,17 @@ export const draftPublishProblem = (
 };
 
 export interface ContractFee {
+  /**
+   * What tells it from the contract's other fees: its pricing's name, or its
+   * service key at a location, as one pricing can be charged at several.
+   */
   name: string;
+  /** Its pricing's name. */
+  pricing?: string;
+  /** The Location it's supplied at, if it's at one. */
+  location?: string;
+  /** Its pricing's own name for it, without the location in its label. */
+  displayName?: string;
   /**
    * The fee's service key: what it is to billing across changes of Offer,
    * whatever its pricing is called by then (see lineKeyFor).
@@ -387,9 +398,27 @@ export interface ContractFee {
 export const snapshotBillingTiming = (snapshot: { billingTiming?: FeeBillingTiming }) =>
   snapshot.billingTiming ?? 'InAdvance';
 
-/** A published line's service key: its own, or its pricing's name. */
-export const snapshotServiceKey = (snapshot: { name: string; key?: string }) =>
-  snapshot.key || snapshot.name;
+/** An Offer line: a pricing, at a location if it's at one. */
+interface OfferLine {
+  name: string;
+  key?: string;
+  location?: string;
+}
+
+/**
+ * A line's service key: its own, or, as billing defaults it, its pricing's
+ * name with its location.
+ */
+export const snapshotServiceKey = (line: OfferLine) =>
+  line.key || (line.location ? `${line.name}-${line.location}` : line.name);
+
+/** What tells a contract's fees apart: see ContractFee.name. */
+export const contractFeeName = (line: OfferLine) =>
+  line.location ? snapshotServiceKey(line) : line.name;
+
+/** A fee's name with where it's supplied, e.g. "Colocation Rack · us-central-1". */
+export const feeLabel = (label: string, location: string | undefined) =>
+  location ? `${label} · ${location}` : label;
 
 /**
  * The service key a changed fee keeps, so billing sees the same service at
@@ -422,9 +451,12 @@ export const getContractFees = (
       if (Number.isNaN(amount)) return [];
       return [
         {
-          name: snapshot.name,
+          name: contractFeeName(snapshot),
+          pricing: snapshot.name,
           key: snapshotServiceKey(snapshot),
-          label: spec.displayName || snapshot.name,
+          label: feeLabel(spec.displayName || snapshot.name, snapshot.location),
+          displayName: spec.displayName || snapshot.name,
+          ...(snapshot.location ? { location: snapshot.location } : {}),
           chargeType: spec.chargeType,
           amount,
           quantity: snapshot.quantity && snapshot.quantity > 0 ? snapshot.quantity : 1,
@@ -513,6 +545,8 @@ export const contractOfferPlan = ({
     name: string;
     /** The service key the fee keeps, when its pricing's name isn't it. */
     key?: string;
+    /** The Location it's supplied at, if it's at one. */
+    location?: string;
     chargeType: ContractFee['chargeType'];
     quantity?: number;
     discount?: number;
@@ -533,7 +567,10 @@ export const contractOfferPlan = ({
       ...fees.map((fee) => ({
         name: fee.name,
         namespace,
-        ...(fee.key && fee.key !== fee.name ? { key: fee.key } : {}),
+        ...(fee.key && fee.key !== snapshotServiceKey({ name: fee.name, location: fee.location })
+          ? { key: fee.key }
+          : {}),
+        ...(fee.location ? { location: fee.location } : {}),
         ...(fee.quantity && fee.quantity > 1 ? { quantity: fee.quantity } : {}),
         ...(fee.discount ? { discount: { percentage: fee.discount } } : {}),
         ...(fee.chargeType === 'Recurring' && fee.billingTiming

@@ -433,6 +433,8 @@ export type CreateFixedServicePricingInput = {
    * in everything but the amount and name, which billing checks.
    */
   basedOn?: string;
+  /** Where it's sold, for a customer's fee based on a list fee sold by location. */
+  locations?: string[];
   labels?: Record<string, string>;
 };
 
@@ -459,6 +461,7 @@ export const createFixedServicePricing = async (input: CreateFixedServicePricing
         ...(input.sku ? { sku: input.sku } : {}),
         ...(input.tax ? { tax: input.tax } : {}),
         ...(input.basedOn ? { basedOn: input.basedOn } : {}),
+        ...(input.locations ? { locations: input.locations.map((name) => ({ name })) } : {}),
         ...(input.chargeType === 'OneTime'
           ? { trigger: 'BillingAccountActivation' as const }
           : { interval: input.interval ?? ('monthly' as const) }),
@@ -535,8 +538,12 @@ export type ContractFeeInput = {
   existingPricing?: string;
   /** The service key the fee keeps, for one the contract already charges. */
   key?: string;
+  /** The Location it's supplied at, if it's at one. */
+  location?: string;
   /** For a fee to create: the list fee it's the customer's own amount for. */
   basedOn?: string;
+  /** For a fee to create: where its list fee is sold, which billing checks it matches. */
+  locations?: string[];
   /** Percent off the fee, if any. */
   discount?: number;
   /** How often a recurring fee is charged: its pricing's interval. */
@@ -657,6 +664,7 @@ const createContractPricings = async (
       tax: fee.tax,
       interval: fee.chargeType === 'Recurring' ? fee.interval : undefined,
       basedOn: fee.basedOn,
+      locations: fee.locations,
       labels,
     });
     created.pricings.push(fee.name);

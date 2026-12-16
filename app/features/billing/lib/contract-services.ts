@@ -27,8 +27,12 @@ import type { ComMiloapisBillingV1Alpha1ServicePricing } from '@openapi/billing.
 /** A fee or usage rate in one version of the contract, reduced to what tells versions apart. */
 interface VersionLine {
   kind: 'fee' | 'usage';
-  /** Its pricing's name. */
+  /** What tells it from the version's other lines (see ContractFee.name). */
   name: string;
+  /** Its pricing's name. */
+  pricing: string;
+  /** Where a fee is supplied, if it's at a location. */
+  location?: string;
   basedOn?: string;
   label: string;
   serviceRef: string;
@@ -43,6 +47,8 @@ interface VersionLine {
 const feeLine = (fee: ContractFee): VersionLine => ({
   kind: 'fee',
   name: fee.name,
+  pricing: fee.pricing ?? fee.name,
+  location: fee.location,
   basedOn: fee.basedOn,
   label: fee.label,
   serviceRef: fee.serviceRef ?? '',
@@ -60,6 +66,7 @@ const feeLine = (fee: ContractFee): VersionLine => ({
 const usageLine = (usage: UsageRateRow): VersionLine => ({
   kind: 'usage',
   name: usage.name,
+  pricing: usage.name,
   basedOn: usage.basedOn,
   label: usage.label,
   serviceRef: usage.serviceRef ?? '',
@@ -72,9 +79,10 @@ const usageLine = (usage: UsageRateRow): VersionLine => ({
  * Which line of an older version each line of a newer one carries on from.
  * Tried in order of certainty, and only where it's one to one:
  *
- * 1. the same pricing: an unchanged fee keeps its pricing between versions,
- *    with its quantity, discount and timing on the Offer;
- * 2. the same list pricing behind it: a customer's own amount is a new
+ * 1. the same pricing, at the same location: an unchanged fee keeps its
+ *    pricing between versions, with its quantity, discount and timing on the
+ *    Offer;
+ * 2. the same list pricing behind it, at the same location: a customer's own amount is a new
  *    pricing based on the list one each time it changes;
  * 3. the same name for the same service: a contract's own fee gets a new
  *    pricing when its amount changes, and nothing else links the two.
@@ -91,9 +99,10 @@ const matchLines = (
   const rules: ((a: VersionLine, b: VersionLine) => boolean)[] = [
     (a, b) => a.name === b.name,
     (a, b) =>
-      a.basedOn === b.name ||
-      b.basedOn === a.name ||
-      (a.basedOn !== undefined && a.basedOn === b.basedOn),
+      a.location === b.location &&
+      (a.basedOn === b.pricing ||
+        b.basedOn === a.pricing ||
+        (a.basedOn !== undefined && a.basedOn === b.basedOn)),
     (a, b) =>
       a.label === b.label &&
       a.serviceRef === b.serviceRef &&

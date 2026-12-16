@@ -33,10 +33,19 @@ const account = {
   status: {},
 } as unknown as BillingAccount;
 
-const line = (name: string, spec: Record<string, unknown>, key?: string) => ({
-  ref: { name, namespace: 'milo-system', billingTiming: 'InAdvance', ...(key ? { key } : {}) },
-  snapshot: { name, billingTiming: 'InAdvance', quantity: 1, key: key ?? name, spec },
-});
+const line = (name: string, spec: Record<string, unknown>, key?: string, location?: string) => {
+  const at = location ? { location } : {};
+  return {
+    ref: {
+      name,
+      namespace: 'milo-system',
+      billingTiming: 'InAdvance',
+      ...(key ? { key } : {}),
+      ...at,
+    },
+    snapshot: { name, billingTiming: 'InAdvance', quantity: 1, key: key ?? name, spec, ...at },
+  };
+};
 
 const lines = [
   line(`${OFFER}-fee-1`, monthly('Cabinet', '1000.00')),
@@ -45,15 +54,10 @@ const lines = [
   line('xc-v1', monthly('Cross connect', '300.00')),
 ];
 
-const offer = {
-  metadata: { name: OFFER },
-  spec: {
-    launchStage: 'GA',
-    chargeTypes: ['Recurring'],
-    servicePricingRefs: lines.map(({ ref }) => ref),
-    servicePricings: lines.map(({ snapshot }) => snapshot),
-  },
-};
+const pricing = (name: string, spec: Record<string, unknown>) => ({
+  metadata: { name, namespace: 'milo-system' },
+  spec,
+});
 
 const entitlement = (invoicedByBilling: boolean) => ({
   metadata: { name: 'halcyon-default', namespace: 'organization-halcyon' },
@@ -67,23 +71,26 @@ const entitlement = (invoicedByBilling: boolean) => ({
   },
 });
 
-const changeFees = (invoicedByBilling: boolean) => {
+/** Opens the editor on a contract with `current` fees, and the price list's `pricings`. */
+const openEditor = (
+  invoicedByBilling: boolean,
+  current: ReturnType<typeof line>[],
+  pricings: ReturnType<typeof pricing>[]
+) => {
+  const offer = {
+    metadata: { name: OFFER },
+    spec: {
+      launchStage: 'GA',
+      chargeTypes: ['Recurring'],
+      servicePricingRefs: current.map(({ ref }) => ref),
+      servicePricings: current.map(({ snapshot }) => snapshot),
+    },
+  };
   cy.viewport(1400, 1000);
   cy.clock(new Date('2026-12-04T10:00:00Z').getTime(), ['Date']);
   let saved: { metadata: { name: string }; spec: Record<string, unknown> } | undefined;
   cy.intercept('GET', '**/billingentitlements*', ok({ items: [entitlement(invoicedByBilling)] }));
-  cy.intercept(
-    'GET',
-    '**/servicepricings*',
-    ok({
-      items: [
-        {
-          metadata: { name: 'xc-v1', namespace: 'milo-system' },
-          spec: monthly('Cross connect', '300.00'),
-        },
-      ],
-    })
-  );
+  cy.intercept('GET', '**/servicepricings*', ok({ items: pricings }));
   cy.intercept('GET', '**/services*', ok({ items: [] }));
   cy.intercept('GET', /\/offers(\?|$)/, ok({ items: [] }));
   cy.intercept('GET', /\/offers\/[^?]+/, (req) =>
@@ -91,7 +98,7 @@ const changeFees = (invoicedByBilling: boolean) => {
       ok(
         req.url.includes(OFFER) || !saved
           ? offer
-          : { ...saved, spec: { ...saved.spec, servicePricings: lines.map((l) => l.snapshot) } }
+          : { ...saved, spec: { ...saved.spec, servicePricings: saved.spec.servicePricingRefs } }
       )
     )
   );
@@ -123,14 +130,22 @@ const changeFees = (invoicedByBilling: boolean) => {
       </QueryClientProvider>
     </I18nProvider>
   );
+};
+
+const publish = () => {
+  cy.contains('button', 'Publish').click();
+  cy.contains('Saved').should('be.visible');
+  return cy.get('@offer').its('request.body.spec.servicePricingRefs');
+};
+
+const changeFees = (invoicedByBilling: boolean) => {
+  openEditor(invoicedByBilling, lines, [pricing('xc-v1', monthly('Cross connect', '300.00'))]);
 
   // A new amount for each fee: every one gets a new pricing.
   cy.get('input[name="fees.0.amount"]').clear().type('1200');
   cy.get('input[name="fees.1.amount"]').clear().type('180');
   cy.get('input[name="listFees.0.amount"]').clear().type('250');
-  cy.contains('button', 'Publish').click();
-  cy.contains('Saved').should('be.visible');
-  return cy.get('@offer').its('request.body.spec.servicePricingRefs');
+  return publish();
 };
 
 describe('Changing a contract’s fees', () => {
@@ -156,5 +171,30 @@ describe('Changing a contract’s fees', () => {
       expect(refs).to.have.length(3);
       expect((refs as { key?: string }[]).every(({ key }) => key === undefined)).to.equal(true);
     });
+  });
+
+  it('charges a fee sold by location at each place, at its own price there', () => {
+    const rack = {
+      ...monthly('Rack', '900.00'),
+      locations: [{ name: 'east' }, { name: 'west' }],
+    };
+    openEditor(true, [line('rack-v1', rack, 'rack-v1-east', 'east')], [pricing('rack-v1', rack)]);
+    cy.contains('Rack · east').should('be.visible');
+    cy.get('[name="listFees.0.quantity"]').should('have.value', '1');
+    // A lower price for the rack it has, and two more at the other place.
+    cy.get('input[name="listFees.0.amount"]').clear().type('800');
+    cy.contains('label', 'Rack · west').click();
+    cy.get('[name="listFees.1.quantity"]').clear().type('2');
+    publish().should((refs) => {
+      const [east, west] = refs as Record<string, unknown>[];
+      expect(refs).to.have.length(2);
+      expect(east).to.include({ location: 'east', key: 'rack-v1-east' });
+      expect(east.name).not.to.equal('rack-v1');
+      expect(west).to.include({ name: 'rack-v1', location: 'west', quantity: 2 });
+      expect(west.key).to.equal(undefined);
+    });
+    cy.get('@price')
+      .its('request.body.spec')
+      .should('deep.include', { basedOn: 'rack-v1', locations: rack.locations });
   });
 });

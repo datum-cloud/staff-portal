@@ -381,7 +381,7 @@ export function ContractFees({
                   ) : null}
                   <PricingInfo
                     description={fee.description}
-                    notes={notesByName.get(fee.name)}
+                    notes={notesByName.get(fee.pricing ?? fee.name)}
                     clamp
                   />
                 </div>

@@ -1,8 +1,9 @@
 import { contractOfferPlan, getContractFees } from './contract';
 import {
   buildListFeePlan,
+  feeOptionsByLocation,
   isPricedPerContract,
-  listFeeNames,
+  listFeeKeys,
   listFeeOptions,
   listFeeRowsFromOffer,
   type ListFeeRow,
@@ -65,6 +66,7 @@ const options = listFeeOptions(pricings);
 const offer = (
   refs: {
     name: string;
+    location?: string;
     quantity?: number;
     discount?: { percentage: number };
     billingTiming?: 'InAdvance' | 'InArrears';
@@ -73,6 +75,8 @@ const offer = (
   }[],
   snapshots: {
     name: string;
+    location?: string;
+    key?: string;
     spec: Spec;
     quantity?: number;
     discount?: { percentage: number };
@@ -164,7 +168,7 @@ describe('list fee rows', () => {
       amount: '250.00',
       currentPricing: 'contract-acme-1-fee-1',
     });
-    expect([...listFeeNames(listFeeRowsFromOffer(options, current))]).toContain(
+    expect([...listFeeKeys(listFeeRowsFromOffer(options, current))]).toContain(
       'contract-acme-1-fee-1'
     );
   });
@@ -186,7 +190,7 @@ describe('list fee rows', () => {
       custom: false,
       quantity: '2',
     });
-    expect([...listFeeNames(rows)]).toEqual(['cross-connect-v1']);
+    expect([...listFeeKeys(rows)]).toEqual(['cross-connect-v1']);
   });
 });
 
@@ -419,5 +423,72 @@ describe('list fees priced per contract', () => {
     expect(cageBuild).toMatchObject({ name: 'cage-build-v1', amount: '0' });
     expect(isPricedPerContract(cageBuild)).toBe(true);
     expect(options.some(isPricedPerContract)).toBe(false);
+  });
+});
+
+describe('a fee sold by location', () => {
+  const rack: Spec = {
+    ...crossConnect,
+    displayName: 'Rack',
+    amount: '900.00',
+    locations: [{ name: 'east' }, { name: 'west' }],
+  };
+  const byLocation = feeOptionsByLocation(
+    listFeeOptions([pricing('rack-v1', rack), pricing('cross-connect-v1', crossConnect)])
+  );
+  const current = offer(
+    [
+      { name: 'rack-v1', location: 'east', quantity: 2 },
+      { name: 'contract-acme-1-fee-1', location: 'west' },
+    ],
+    [
+      { name: 'rack-v1', location: 'east', key: 'rack-v1-east', spec: rack, quantity: 2 },
+      {
+        name: 'contract-acme-1-fee-1',
+        location: 'west',
+        key: 'contract-acme-1-fee-1-west',
+        spec: { ...rack, amount: '800.00', basedOn: 'rack-v1' },
+      },
+    ]
+  );
+
+  it('is an option at each place, and any other fee just one', () => {
+    expect(byLocation.map((o) => [o.name, o.location])).toEqual([
+      ['cross-connect-v1', undefined],
+      ['rack-v1', 'east'],
+      ['rack-v1', 'west'],
+    ]);
+  });
+
+  it('is ticked only where the contract has it, at its own price there', () => {
+    const rows = listFeeRowsFromOffer(byLocation, current);
+    expect(rows.map((r) => [r.name, r.location, r.selected, r.quantity, r.custom])).toEqual([
+      ['cross-connect-v1', undefined, false, '1', false],
+      ['rack-v1', 'east', true, '2', false],
+      ['rack-v1', 'west', true, '1', true],
+    ]);
+    expect([...listFeeKeys(rows)]).toEqual(['rack-v1-east', 'contract-acme-1-fee-1-west']);
+  });
+
+  it('is planned at each place, and a new amount is sold wherever the list fee is', () => {
+    const rows = listFeeRowsFromOffer(byLocation, current).map((r) =>
+      r.location === 'west' ? { ...r, amount: '750' } : r
+    );
+    const plan = buildListFeePlan(rows, byLocation, current);
+    expect(plan).toHaveLength(2);
+    expect(plan[0]).toMatchObject({
+      existingPricing: 'rack-v1',
+      location: 'east',
+      quantity: 2,
+      key: 'rack-v1-east',
+    });
+    expect(plan[1]).toMatchObject({
+      amount: '750.00',
+      basedOn: 'rack-v1',
+      location: 'west',
+      locations: ['east', 'west'],
+      key: 'contract-acme-1-fee-1-west',
+    });
+    expect(plan[1].existingPricing).toBeUndefined();
   });
 });

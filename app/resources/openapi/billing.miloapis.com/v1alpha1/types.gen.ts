@@ -280,6 +280,17 @@ export type ComMiloapisBillingV1Alpha1BillingAccount = {
          */
         interval?: 'monthly' | 'quarterly' | 'annual';
         /**
+         * Key is the Offer line's key, when it isn't the pricing's name: a fee
+         * staff gave a key, or one at a location. The same pricing is listed
+         * once for each.
+         */
+        key?: string;
+        /**
+         * Location is the Milo Location the fee is supplied at. Empty for one
+         * that isn't at any.
+         */
+        location?: string;
+        /**
          * Name is the metadata.name of the fee's ServicePricing.
          */
         name: string;
@@ -395,6 +406,17 @@ export type ComMiloapisBillingV1Alpha1BillingAccount = {
        * Requests").
        */
       displayName?: string;
+      /**
+       * Key is the Offer line's key, when it isn't the pricing's name: a fee
+       * staff gave a key, or one at a location. The same pricing is listed
+       * once for each.
+       */
+      key?: string;
+      /**
+       * Location is the Milo Location the fee is supplied at. Empty for one
+       * that isn't at any.
+       */
+      location?: string;
       /**
        * Name is the metadata.name of the ServicePricing the discount applies
        * to.
@@ -554,6 +576,17 @@ export type ComMiloapisBillingV1Alpha1BillingAccount = {
        * or annual), so amount is per interval. Empty otherwise.
        */
       interval?: 'monthly' | 'quarterly' | 'annual';
+      /**
+       * Key is the Offer line's key, when it isn't the pricing's name: a fee
+       * staff gave a key, or one at a location. The same pricing is listed
+       * once for each.
+       */
+      key?: string;
+      /**
+       * Location is the Milo Location the fee is supplied at. Empty for one
+       * that isn't at any.
+       */
+      location?: string;
       /**
        * Metric is the meterName of the meter a Usage pricing bills (e.g.
        * "networking.datumapis.com/alb/requests"). Empty for a fee.
@@ -2137,7 +2170,8 @@ export type ComMiloapisBillingV1Alpha1InvoiceDraft = {
      * Lines are the invoice's lines. Billing rebuilds the lines it writes
      * (Service, Usage and Credit) whenever it updates the draft, and never
      * changes or drops a Staff line. Staff add, change and remove Staff
-     * lines. Nothing changes once the draft is frozen.
+     * lines. Nothing changes once the draft is frozen, or is held and has
+     * been released.
      */
     lines?: Array<{
       /**
@@ -2234,9 +2268,17 @@ export type ComMiloapisBillingV1Alpha1InvoiceDraft = {
     }>;
     /**
      * Release sends a held draft anyway, once staff have looked at why it
-     * was held. Only staff set it.
+     * was held. Only staff set it, with releaseGeneration, and it can't be
+     * taken back.
      */
     release?: boolean;
+    /**
+     * ReleaseGeneration is the metadata.generation of the draft staff looked
+     * at when they released it. Billing keeps a held draft up to date, so
+     * the release is refused if the draft has changed since: what's sent is
+     * what they saw.
+     */
+    releaseGeneration?: number;
     /**
      * Send is when the draft is sent: OnDate, the default, on spec.date,
      * for the upcoming invoice billing builds; Manual, not until staff
@@ -2291,7 +2333,8 @@ export type ComMiloapisBillingV1Alpha1InvoiceDraft = {
       type: string;
     }>;
     /**
-     * Holds says why a held draft was held.
+     * Holds says why a draft is held. A held draft with none has nothing
+     * wrong with it any more, and still waits for staff to release it.
      */
     holds?: Array<{
       /**
@@ -3134,7 +3177,8 @@ export type ComMiloapisBillingV1Alpha1Offer = {
     /**
      * ServicePricingRefs names the ServicePricing resources to include.
      * Authored while Draft; retained for audit after publish. Runtime
-     * rating uses servicePricings only.
+     * rating uses servicePricings only. A pricing can be there once for each
+     * location; no two can have the same key.
      */
     servicePricingRefs?: Array<{
       /**
@@ -3182,11 +3226,21 @@ export type ComMiloapisBillingV1Alpha1Offer = {
       /**
        * Key is the line's identity across versions of the account's Offer.
        * A line with the same key on the next version is the same service,
-       * and keeps its billing history. Defaults to the pricing's name.
-       * Staff set it on contract fees, whose pricings get a new name on
+       * and keeps its billing history. Defaults to the pricing's name, with
+       * "-" and its location when it has one. Two lines on an Offer can't have
+       * the same key. Staff set it on contract fees, whose pricings get a new name on
        * every amendment, so the fee keeps its key.
        */
       key?: string;
+      /**
+       * Location is the Milo Location a OneTime or Recurring fee is supplied
+       * at, such as the data center a rack is in. The same pricing can be on
+       * an Offer once for each, with its own quantity, discount and dates.
+       * Required when the pricing lists the Locations it's sold at, and one of
+       * them; otherwise any Location billing sells from. Not allowed on a
+       * Usage pricing.
+       */
+      location?: string;
       /**
        * Name is the metadata.name of the ServicePricing.
        */
@@ -3286,11 +3340,17 @@ export type ComMiloapisBillingV1Alpha1Offer = {
       endsAt?: string;
       /**
        * Key is the line's identity across Offer versions, captured from the
-       * reference when the Offer becomes GA: the pricing's name unless the
-       * reference set one. A snapshot taken before keys existed has none,
+       * reference when the Offer becomes GA: the pricing's name, with its
+       * location when it has one, unless the reference set one. A snapshot taken before keys existed has none,
        * and its key is the pricing's name.
        */
       key?: string;
+      /**
+       * Location is the Milo Location the fee is supplied at, captured from
+       * the reference when the Offer becomes GA. Unset for a fee that isn't at
+       * one.
+       */
+      location?: string;
       /**
        * Name is the metadata.name of the source ServicePricing.
        */
@@ -3348,8 +3408,8 @@ export type ComMiloapisBillingV1Alpha1Offer = {
          * serviceRef, metric, pricingUnit, unitConversion, each rate's match and
          * whether it's flat or tiered, and tier bounds. A OneTime or Recurring
          * pricing must match it in everything but its amount and displayName:
-         * serviceRef, pricingUnit, trigger and interval. Either kind has its
-         * list pricing's sku and tax.
+         * serviceRef, pricingUnit, trigger, interval and locations. Either kind
+         * has its list pricing's sku and tax.
          *
          * Billing doesn't change with basedOn: it records which list price the
          * customer's price replaces, so portals can show them side by side.
@@ -3380,6 +3440,22 @@ export type ComMiloapisBillingV1Alpha1Offer = {
          * an annual fee once a year, on the account's billing day.
          */
         interval?: 'monthly' | 'quarterly' | 'annual';
+        /**
+         * Locations are the places a OneTime or Recurring fee is sold at, such
+         * as the data centers with racks. An Offer adds the fee once for each
+         * Location the customer takes it at. Unset, it can be added without a
+         * Location, or at any billing sells from.
+         *
+         * Each is a Milo Location on the platform control plane, of a class
+         * billing sells from. The amount is the same at all of them. A new place
+         * means a new pricing, with the same sku, as any change to a price does.
+         */
+        locations?: Array<{
+          /**
+           * Name is the metadata.name of the Milo Location (e.g. "us-central-1").
+           */
+          name: string;
+        }>;
         /**
          * Metric is the meterName of the MeterDefinition a Usage pricing
          * selects (e.g. "compute.datumapis.com/instance/cpu-allocated").
@@ -4763,8 +4839,8 @@ export type ComMiloapisBillingV1Alpha1ServicePricing = {
      * serviceRef, metric, pricingUnit, unitConversion, each rate's match and
      * whether it's flat or tiered, and tier bounds. A OneTime or Recurring
      * pricing must match it in everything but its amount and displayName:
-     * serviceRef, pricingUnit, trigger and interval. Either kind has its
-     * list pricing's sku and tax.
+     * serviceRef, pricingUnit, trigger, interval and locations. Either kind
+     * has its list pricing's sku and tax.
      *
      * Billing doesn't change with basedOn: it records which list price the
      * customer's price replaces, so portals can show them side by side.
@@ -4795,6 +4871,22 @@ export type ComMiloapisBillingV1Alpha1ServicePricing = {
      * an annual fee once a year, on the account's billing day.
      */
     interval?: 'monthly' | 'quarterly' | 'annual';
+    /**
+     * Locations are the places a OneTime or Recurring fee is sold at, such
+     * as the data centers with racks. An Offer adds the fee once for each
+     * Location the customer takes it at. Unset, it can be added without a
+     * Location, or at any billing sells from.
+     *
+     * Each is a Milo Location on the platform control plane, of a class
+     * billing sells from. The amount is the same at all of them. A new place
+     * means a new pricing, with the same sku, as any change to a price does.
+     */
+    locations?: Array<{
+      /**
+       * Name is the metadata.name of the Milo Location (e.g. "us-central-1").
+       */
+      name: string;
+    }>;
     /**
      * Metric is the meterName of the MeterDefinition a Usage pricing
      * selects (e.g. "compute.datumapis.com/instance/cpu-allocated").

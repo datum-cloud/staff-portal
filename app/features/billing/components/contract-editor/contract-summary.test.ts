@@ -51,6 +51,7 @@ const option = (name: string, chargeType: 'OneTime' | 'Recurring') => ({
   amount: '500.00',
   description: '',
   notes: '',
+  locations: [],
   ...(chargeType === 'Recurring' ? { interval: 'monthly' as const } : {}),
 });
 

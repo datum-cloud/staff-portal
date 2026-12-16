@@ -1,5 +1,6 @@
-import { CONTRACT_CURRENCY } from '../../lib/contract';
+import { CONTRACT_CURRENCY, feeLabel } from '../../lib/contract';
 import {
+  feeOptionKey,
   isPricedPerContract,
   listFeeRowsFromOffer,
   type ListFeeOption,
@@ -126,7 +127,10 @@ export function PriceListTable({
           !query ||
           groupMatches ||
           entry.option.label.toLowerCase().includes(query) ||
-          (entry.kind === 'fee' && entry.option.sku.toLowerCase().includes(query))
+          (entry.kind === 'fee' &&
+            [entry.option.sku, entry.option.location ?? ''].some((text) =>
+              text.toLowerCase().includes(query)
+            ))
       )
     );
     const key = serviceRef || 'none';
@@ -150,9 +154,14 @@ export function PriceListTable({
       else next.add(key);
       return next;
     });
-  // Tick all acts on the rows on screen.
+  // Tick all acts on the rows on screen, but not those at a location: nobody
+  // takes everything everywhere.
   const onScreen = shown.flatMap((group) =>
-    group.open ? group.entries.filter((entry) => group.visible.has(entry)) : []
+    group.open
+      ? group.entries.filter(
+          (entry) => group.visible.has(entry) && !(entry.kind === 'fee' && entry.option.location)
+        )
+      : []
   );
 
   return (
@@ -433,7 +442,7 @@ function ServiceGroup({
 }
 
 const entryKey = (entry: PriceListEntry) =>
-  entry.kind === 'fee' ? `fee-${entry.option.name}` : `usage-${entry.option.metric}`;
+  entry.kind === 'fee' ? `fee-${feeOptionKey(entry.option)}` : `usage-${entry.option.metric}`;
 
 function PriceListRow({
   entry,
@@ -569,7 +578,7 @@ function ListFeeRows({
           <div className="flex flex-col gap-1">
             <ItemName
               name={`${prefix}selected`}
-              label={option.label}
+              label={feeLabel(option.label, option.location)}
               sku={option.sku}
               tax={option.tax}
             />

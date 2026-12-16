@@ -3,6 +3,7 @@ import {
   contractFirstInvoiceTotal,
   contractInvoiceDay,
   contractStartFromDate,
+  feeLabel,
   feeTotal,
   firstInvoiceTotal,
   hasFeesInArrears,
@@ -17,6 +18,7 @@ import {
   type FeeInterval,
 } from '../../lib/contract';
 import {
+  feeOptionKey,
   listFeeRowAmount,
   rowServicePeriod,
   type ListFeeOption,
@@ -82,7 +84,7 @@ export const summaryFees = (
 ): SummaryFee[] => [
   ...rows.map((row, index): SummaryFee => ({
     key: `own-${index}`,
-    label: row.label.trim(),
+    label: feeLabel(row.label.trim(), row.location),
     chargeType: row.chargeType,
     amount: parseAmount(row.amount),
     quantity: Number.parseInt(row.quantity, 10) || 1,
@@ -99,8 +101,8 @@ export const summaryFees = (
     if (!row.selected || !option) return [];
     return [
       {
-        key: `list-${option.name}`,
-        label: option.label,
+        key: `list-${feeOptionKey(option)}`,
+        label: feeLabel(option.label, option.location),
         chargeType: option.chargeType,
         amount: listFeeRowAmount(fromListFeeRowValues(row), option),
         quantity: Number.parseInt(row.quantity, 10) || 1,
