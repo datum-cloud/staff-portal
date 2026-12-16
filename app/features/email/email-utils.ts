@@ -212,6 +212,27 @@ export const deliveryFailureText = (condition?: DeliveryConditionLike): string |
     case 'ProviderTemplateInvalidVariable':
       return t`Invalid link in email`;
     default:
-      return condition.message?.trim() || undefined;
+      return webhookEventText(condition.message) ?? (condition.message?.trim() || undefined);
+  }
+};
+
+/** The provider webhook event a `Delivered` message names, e.g. `email.bounced`. */
+const WEBHOOK_EVENT = /webhook event:\s*([a-z0-9._]+)\s*$/i;
+
+/**
+ * Plain words for the webhook event the email controller writes into the
+ * condition's message ("Updated Email status from webhook event: email.bounced").
+ * Undefined for any other message.
+ */
+const webhookEventText = (message?: string): string | undefined => {
+  switch (message?.trim().match(WEBHOOK_EVENT)?.[1]?.toLowerCase()) {
+    case 'email.bounced':
+      return t`Bounced`;
+    case 'email.complained':
+      return t`Marked as spam`;
+    case 'email.delivery_delayed':
+      return t`Delayed`;
+    default:
+      return undefined;
   }
 };

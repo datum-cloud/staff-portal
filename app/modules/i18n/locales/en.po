@@ -2198,6 +2198,10 @@ msgstr "Bills on day {day} of each month."
 msgid "Blocks saving"
 msgstr "Blocks saving"
 
+#: app/features/email/email-utils.ts:230
+msgid "Bounced"
+msgstr "Bounced"
+
 #: app/features/feedback/components/submission-labels.tsx:29
 msgid "Bug"
 msgstr "Bug"
@@ -3576,6 +3580,10 @@ msgstr "Default tax"
 #: app/features/organization/components/org-health-strip.tsx:116
 msgid "Degraded"
 msgstr "Degraded"
+
+#: app/features/email/email-utils.ts:234
+msgid "Delayed"
+msgstr "Delayed"
 
 #: app/components/button/button-delete-action.tsx:42
 #: app/components/button/button-delete-action.tsx:49
@@ -6207,6 +6215,10 @@ msgstr "Manually sync this description with the one in Loops (used for opt-in pa
 #: app/features/feedback/components/submission-review.tsx:537
 msgid "Markdown. Starts as what the submitter wrote."
 msgstr "Markdown. Starts as what the submitter wrote."
+
+#: app/features/email/email-utils.ts:232
+msgid "Marked as spam"
+msgstr "Marked as spam"
 
 #: app/routes/marketing/layout.tsx:7
 msgid "Marketing"

@@ -118,14 +118,31 @@ describe('deliveryFailureText', () => {
     expect(deliveryFailureText({ status: 'False', reason, message: 'raw' })).toBe(expected);
   });
 
+  it.each([
+    ['email.bounced', 'Bounced'],
+    ['email.complained', 'Marked as spam'],
+    ['email.delivery_delayed', 'Delayed'],
+  ])('maps the %s webhook event to plain words', (event, expected) => {
+    expect(
+      deliveryFailureText({
+        status: 'False',
+        reason: 'DeliveryFailed',
+        message: `  Updated Email status from webhook event: ${event} \n`,
+      })
+    ).toBe(expected);
+  });
+
   it('shows the trimmed message for any other reason', () => {
     expect(
       deliveryFailureText({
         status: 'False',
         reason: 'DeliveryFailed',
-        message: '  Updated Email status from webhook event: email.bounced \n',
+        message: '  Updated Email status from webhook event: email.failed \n',
       })
-    ).toBe('Updated Email status from webhook event: email.bounced');
+    ).toBe('Updated Email status from webhook event: email.failed');
+    expect(
+      deliveryFailureText({ status: 'False', reason: 'SendFailed', message: ' Resend said no ' })
+    ).toBe('Resend said no');
   });
 
   it('is undefined for an unknown reason with no message', () => {
