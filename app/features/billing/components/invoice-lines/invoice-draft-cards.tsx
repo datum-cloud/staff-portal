@@ -1,3 +1,4 @@
+import { canMoveInvoiceDay } from '../../lib/invoice-day';
 import {
   canEditLines,
   defaultLinePeriod,
@@ -24,6 +25,7 @@ import {
 import { InvoiceCreditNote } from '../credits/credits-card';
 import { DraftLines, DraftTaxStatus } from './draft-lines';
 import { LineDialog } from './line-dialog';
+import { MoveInvoiceDayDialog } from './move-invoice-day-dialog';
 import { SendInvoiceDialog } from './send-invoice-dialog';
 import { DialogConfirm } from '@/components/dialog';
 import { SectionCard } from '@/features/milo';
@@ -49,6 +51,7 @@ import { useEffect, useRef, useState } from 'react';
 /** The dialog that's open, and the draft and line it's for. */
 type Open =
   | { dialog: 'new' }
+  | { dialog: 'day' }
   | { dialog: 'add'; draft: InvoiceDraft }
   | { dialog: 'edit'; draft: InvoiceDraft; line: InvoiceDraftLine }
   | { dialog: 'remove'; draft: InvoiceDraft; line: InvoiceDraftLine }
@@ -129,9 +132,21 @@ export function InvoiceDraftCards({
           ) : undefined
         }
         action={
-          upcoming && canEditLines(upcoming) ? (
-            <AddLineButton onClick={() => actions.onAdd(upcoming)} />
-          ) : null
+          <div className="flex items-center gap-2">
+            {canMoveInvoiceDay(entitlement) ? (
+              <Button
+                type="quaternary"
+                theme="borderless"
+                size="small"
+                htmlType="button"
+                onClick={() => setOpen({ dialog: 'day' })}>
+                <Trans>Change invoice day</Trans>
+              </Button>
+            ) : null}
+            {upcoming && canEditLines(upcoming) ? (
+              <AddLineButton onClick={() => actions.onAdd(upcoming)} />
+            ) : null}
+          </div>
         }>
         <CardQueryState
           isLoading={draftsQuery.isLoading}
@@ -220,6 +235,15 @@ export function InvoiceDraftCards({
           description={t`Add its first line. It's kept as a draft until you send it to ${name}.`}
           currentPeriod={currentPeriod}
           onSave={(line) => createInvoice.mutateAsync(line)}
+          onClose={close}
+        />
+      ) : null}
+      {open?.dialog === 'day' && entitlement ? (
+        <MoveInvoiceDayDialog
+          orgName={orgName}
+          account={account}
+          entitlement={entitlement}
+          now={now}
           onClose={close}
         />
       ) : null}

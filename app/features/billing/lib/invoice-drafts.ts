@@ -6,6 +6,7 @@ import {
   catalogPricingName,
   currentBillingPeriod,
   decimalText,
+  isoDay,
   priceText,
   type ServicePeriod,
 } from './invoice-line-values';
@@ -231,5 +232,18 @@ export const defaultLinePeriod = (
   now: Date
 ): ServicePeriod => {
   const day = isInvoicedByBilling(entitlement) ? entitlement?.spec?.invoiceDay : undefined;
+  // Straight after the day moves, the period runs from the last invoice.
+  const schedule = entitlement?.status?.invoiceSchedule;
+  if (
+    day &&
+    schedule?.day === day &&
+    new Date(schedule.periodStart) <= now &&
+    now < new Date(schedule.nextInvoiceDate)
+  ) {
+    return {
+      start: isoDay(new Date(schedule.periodStart)),
+      end: addDays(isoDay(new Date(schedule.nextInvoiceDate)), -1),
+    };
+  }
   return day ? billingPeriodContaining(day, now) : currentBillingPeriod(account, now);
 };

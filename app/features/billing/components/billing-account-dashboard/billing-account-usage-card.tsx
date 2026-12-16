@@ -20,7 +20,7 @@ import {
   spendDiscount,
 } from '@/features/organization/usage/usage.format';
 import type { UsageView } from '@/features/organization/usage/usage.view';
-import { getCycleProgress } from '@/modules/billing/billing-cycle';
+import { accountCycleTerms, getCycleProgress } from '@/modules/billing/billing-cycle';
 import { orgRoutes } from '@/utils/config/routes.config';
 import {
   Select,
@@ -57,8 +57,8 @@ const CHART_HEIGHT = 200;
 export function BillingAccountUsageCard({ orgName, account, now, contract }: UsageCardProps) {
   const { current, isLoading, isError } = useAccountUsageSpend(orgName, account);
   const progress = useMemo(
-    () => getCycleProgress(billingCycleTerms(account.spec?.paymentTerms, contract), now),
-    [account.spec?.paymentTerms, contract, now]
+    () => getCycleProgress(billingCycleTerms(accountCycleTerms(account), contract), now),
+    [account, contract, now]
   );
   const view = useMemo(
     () => (current?.usage.status === 'ok' ? toUsageView(current.usage) : null),

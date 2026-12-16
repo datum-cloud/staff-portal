@@ -38,6 +38,7 @@ import {
   saveContractDraft,
   servicePricingListQuery,
   setUpContract,
+  moveInvoiceDay,
   switchBillingEntitlementOffer,
   updateDraftOffer,
   updateOfferDisplayName,
@@ -316,6 +317,24 @@ export const useSwitchBillingEntitlementOfferMutation = (orgName: string, accoun
         queryKey: billingQueryKeys.entitlements.forAccount(orgName, accountName),
       });
     },
+  });
+};
+
+export const useMoveInvoiceDayMutation = (orgName: string, accountName: string) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ entitlementName, day }: { entitlementName: string; day: number }) =>
+      moveInvoiceDay(orgName, accountName, entitlementName, day),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: billingQueryKeys.entitlements.forAccount(orgName, accountName),
+        }),
+        queryClient.invalidateQueries({ queryKey: billingQueryKeys.detail(orgName, accountName) }),
+        queryClient.invalidateQueries({
+          queryKey: billingQueryKeys.invoiceDrafts(orgName, accountName),
+        }),
+      ]),
   });
 };
 

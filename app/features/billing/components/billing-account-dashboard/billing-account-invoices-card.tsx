@@ -44,7 +44,7 @@ import {
   TABLE_CARD_FRAME_CLASS,
   TableCard,
 } from '@/features/milo';
-import { resolveCycleTerms } from '@/modules/billing/billing-cycle';
+import { accountCycleTerms, resolveCycleTerms } from '@/modules/billing/billing-cycle';
 import { ACTION_ICONS } from '@/utils/config/icons.config';
 import { billingAccountRoutes } from '@/utils/config/routes.config';
 import { createColumnHelper, type ColumnDef } from '@/utils/table';
@@ -278,7 +278,7 @@ export function BillingAccountInvoicesCard({
   const rows = expanded ? filtered : sorted.slice(0, PREVIEW_ROWS);
   const canExpand = !full && sorted.length > PREVIEW_ROWS;
 
-  const terms = billingCycleTerms(account.spec?.paymentTerms, contract);
+  const terms = billingCycleTerms(accountCycleTerms(account), contract);
   // Net days only mean something on invoice terms: a card account is charged
   // when it's invoiced, whatever spec.paymentTerms says.
   const netDays = getBillingMode(account) === 'invoice' ? getEffectiveNetDays(account) : undefined;
