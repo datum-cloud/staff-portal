@@ -140,7 +140,8 @@ export const billingAccountRoutes = {
 } as const;
 
 // Customers → Fraud & Abuse
-// Customer feedback: the review queue, one submission, and the public posts.
+// Customer feedback: the review queue, one submission, the public posts, and
+// what organizations want.
 // A submission's name can be chosen by whoever sent it, so its page sits
 // under `submissions/` where a name can't collide with a sibling view.
 export const feedbackRoutes = {
@@ -152,6 +153,11 @@ export const feedbackRoutes = {
   posts: {
     list: () => '/customers/feedback/posts',
     detail: (name: string) => `/customers/feedback/posts/${name}`,
+  },
+  insights: {
+    topRequests: () => '/customers/feedback/insights',
+    organizations: () => '/customers/feedback/insights/organizations',
+    organization: (orgName: string) => `/customers/feedback/insights/organizations/${orgName}`,
   },
 };
 

@@ -7,6 +7,7 @@ import {
   getFeedbackSubmissionReview,
   listAllFeedbackSubmissionReviews,
   listAllFeedbackSubmissions,
+  listAllFeedbackVotes,
   listFeedbackPosts,
   listFeedbackPostVotes,
   listFeedbackSources,
@@ -37,6 +38,9 @@ export const feedbackQueryKeys = {
     detail: (name: string) => ['feedback', 'posts', 'detail', name] as const,
     search: (query: string) => ['feedback', 'posts', 'search', query] as const,
     votes: (name: string) => ['feedback', 'posts', 'votes', name] as const,
+  },
+  votes: {
+    list: () => ['feedback', 'votes', 'list'] as const,
   },
   sources: () => ['feedback', 'sources'] as const,
   attachmentText: (submissionName: string, uploadRef: string) =>
@@ -105,6 +109,13 @@ export const useFeedbackPostVoteListQuery = (postName: string) =>
     queryKey: feedbackQueryKeys.posts.votes(postName),
     queryFn: ({ signal }) => listFeedbackPostVotes(postName, signal),
     enabled: !!postName,
+    staleTime: 60 * 1000,
+  });
+
+export const useFeedbackVoteListQuery = () =>
+  useQuery({
+    queryKey: feedbackQueryKeys.votes.list(),
+    queryFn: ({ signal }) => listAllFeedbackVotes(signal),
     staleTime: 60 * 1000,
   });
 
