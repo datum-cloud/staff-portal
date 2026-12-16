@@ -2784,6 +2784,10 @@ msgstr "Couldn't load the catalog. You can still add a custom item."
 msgid "Couldn't load the draft's fees."
 msgstr "Couldn't load the draft's fees."
 
+#: app/features/feedback/components/post-detail.tsx:408
+msgid "Couldn't load the feedback behind this post."
+msgstr "Couldn't load the feedback behind this post."
+
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:167
 #: app/features/billing/components/billing-account-dashboard/billing-account-health-cards.tsx:179
 msgid "Couldn't load the offer."
@@ -3131,11 +3135,11 @@ msgstr "Customers can't see this post in any client or in search, and can't vote
 msgid "Customers can't see this post in any client or in search."
 msgstr "Customers can't see this post in any client or in search."
 
-#: app/features/feedback/components/post-detail.tsx:459
+#: app/features/feedback/components/post-detail.tsx:471
 msgid "Customers will no longer see \"{title}\" in any client or in search, and can't vote for or follow it. Its votes and followers are kept, its followers aren't told about changes while it's hidden, and the GitHub issue isn't touched. You can show it again at any time."
 msgstr "Customers will no longer see \"{title}\" in any client or in search, and can't vote for or follow it. Its votes and followers are kept, its followers aren't told about changes while it's hidden, and the GitHub issue isn't touched. You can show it again at any time."
 
-#: app/features/feedback/components/post-detail.tsx:458
+#: app/features/feedback/components/post-detail.tsx:470
 msgid "Customers will see \"{title}\" again in every client and in search, and can vote for and follow it."
 msgstr "Customers will see \"{title}\" again in every client and in search, and can vote for and follow it."
 
@@ -3443,7 +3447,7 @@ msgstr "Delivered"
 msgid "Delivery"
 msgstr "Delivery"
 
-#: app/features/feedback/components/post-detail.tsx:431
+#: app/features/feedback/components/post-detail.tsx:443
 msgid "Delivery history"
 msgstr "Delivery history"
 
@@ -4343,6 +4347,7 @@ msgid "Feedback"
 msgstr "Feedback"
 
 #: app/features/feedback/components/post-detail.tsx:405
+#: app/features/feedback/components/post-detail.tsx:417
 msgid "Feedback behind this post"
 msgstr "Feedback behind this post"
 
@@ -4805,7 +4810,7 @@ msgid "Hide filters"
 msgstr "Hide filters"
 
 #: app/features/feedback/components/post-detail.tsx:220
-#: app/features/feedback/components/post-detail.tsx:461
+#: app/features/feedback/components/post-detail.tsx:473
 msgid "Hide post"
 msgstr "Hide post"
 
@@ -4814,7 +4819,7 @@ msgstr "Hide post"
 msgid "Hide the rates for {meter}"
 msgstr "Hide the rates for {meter}"
 
-#: app/features/feedback/components/post-detail.tsx:455
+#: app/features/feedback/components/post-detail.tsx:467
 msgid "Hide this post?"
 msgstr "Hide this post?"
 
@@ -9088,7 +9093,7 @@ msgid "Show older activity"
 msgstr "Show older activity"
 
 #: app/features/feedback/components/post-detail.tsx:220
-#: app/features/feedback/components/post-detail.tsx:461
+#: app/features/feedback/components/post-detail.tsx:473
 msgid "Show post"
 msgstr "Show post"
 
@@ -9097,7 +9102,7 @@ msgstr "Show post"
 msgid "Show the rates for {meter}"
 msgstr "Show the rates for {meter}"
 
-#: app/features/feedback/components/post-detail.tsx:455
+#: app/features/feedback/components/post-detail.tsx:467
 msgid "Show this post again?"
 msgstr "Show this post again?"
 
@@ -10179,6 +10184,7 @@ msgstr "Trust & Safety"
 #: app/features/billing/components/contract-editor/contract-editor.tsx:189
 #: app/features/feedback/components/post-detail.tsx:130
 #: app/features/feedback/components/post-detail.tsx:357
+#: app/features/feedback/components/post-detail.tsx:411
 #: app/features/feedback/components/submission-review.tsx:125
 #: app/features/feedback/components/submission-review.tsx:210
 msgid "Try again"
@@ -10667,7 +10673,7 @@ msgstr "Welcome back."
 msgid "What changed"
 msgstr "What changed"
 
-#: app/features/feedback/components/post-detail.tsx:407
+#: app/features/feedback/components/post-detail.tsx:419
 msgid "What customers sent that was approved as it or merged into it."
 msgstr "What customers sent that was approved as it or merged into it."
 

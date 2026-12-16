@@ -202,6 +202,31 @@ describe('PostDetail', () => {
     cy.contains('Something unrelated').should('not.exist');
   });
 
+  it("says the feedback behind it couldn't be loaded, instead of showing none", () => {
+    stubPost();
+    cy.intercept('GET', '**/submissions?*', { statusCode: 500, body: { code: 'ERROR' } });
+    mountIn(<PostDetail postName={POST} />);
+
+    cy.contains('h1', 'Wildcard hostnames on load balancers');
+    cy.get('[data-e2e="feedback-post-submissions-problem"]').should(
+      'contain.text',
+      "Couldn't load the feedback behind this post."
+    );
+    cy.get('[data-e2e="feedback-post-submissions"]').should('not.exist');
+    // The voters still show.
+    cy.get('tbody tr').should('have.length', 2);
+  });
+
+  it('leaves the card out when no feedback led to the post', () => {
+    stubPost();
+    cy.intercept('GET', '**/submissions?*', proxyList([]));
+    mountIn(<PostDetail postName={POST} />);
+
+    cy.contains('h1', 'Wildcard hostnames on load balancers');
+    cy.get('tbody tr').should('have.length', 2);
+    cy.contains('Feedback behind this post').should('not.exist');
+  });
+
   it('hides a post after asking, and says what that does', () => {
     stubPost();
     mountIn(<PostDetail postName={POST} />);

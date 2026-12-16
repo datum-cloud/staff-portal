@@ -400,7 +400,19 @@ export function PostDetail({ postName }: PostDetailProps) {
         </SectionCard>
       ) : null}
 
-      {submissions.length ? (
+      {/* A failed load isn't "no feedback led here": say so, as the voters card does. */}
+      {submissionsQuery.error ? (
+        <SectionCard title={<Trans>Feedback behind this post</Trans>}>
+          <div className="flex items-center justify-between gap-3">
+            <Text size="sm" textColor="muted" data-e2e="feedback-post-submissions-problem">
+              <Trans>Couldn&apos;t load the feedback behind this post.</Trans>
+            </Text>
+            <Button type="secondary" theme="outline" onClick={() => submissionsQuery.refetch()}>
+              <Trans>Try again</Trans>
+            </Button>
+          </div>
+        </SectionCard>
+      ) : submissions.length ? (
         <SectionCard
           title={<Trans>Feedback behind this post</Trans>}
           description={
