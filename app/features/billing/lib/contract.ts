@@ -175,7 +175,7 @@ export const getDraftStartsAt = (
 
 /**
  * A draft Offer with the snapshot billing would write when it's published:
- * each ref's pricing, quantity, discount, timing, renewals and supply date. Drafts have no snapshot of their
+ * each ref's pricing, key, quantity, discount, timing, renewals and supply date. Drafts have no snapshot of their
  * own, and the contract's fees and the editor's rows are read from it. A ref
  * whose pricing isn't in `pricings` (deleted meanwhile) is left out.
  */
@@ -191,6 +191,7 @@ export const withDraftSnapshot = (
       {
         name: ref.name,
         spec,
+        ...(ref.key ? { key: ref.key } : {}),
         ...(ref.quantity ? { quantity: ref.quantity } : {}),
         ...(ref.discount ? { discount: ref.discount } : {}),
         ...(ref.billingTiming ? { billingTiming: ref.billingTiming } : {}),
@@ -340,6 +341,11 @@ export const draftPublishProblem = (
 
 export interface ContractFee {
   name: string;
+  /**
+   * The fee's service key: what it is to billing across changes of Offer,
+   * whatever its pricing is called by then (see lineKeyFor).
+   */
+  key?: string;
   label: string;
   chargeType: 'OneTime' | 'Recurring';
   /** The unit amount: the fee charged is amount × quantity. */
@@ -381,6 +387,29 @@ export interface ContractFee {
 export const snapshotBillingTiming = (snapshot: { billingTiming?: FeeBillingTiming }) =>
   snapshot.billingTiming ?? 'InAdvance';
 
+/** A published line's service key: its own, or its pricing's name. */
+export const snapshotServiceKey = (snapshot: { name: string; key?: string }) =>
+  snapshot.key || snapshot.name;
+
+/**
+ * The service key a changed fee keeps, so billing sees the same service at
+ * a new price, from its next renewal. Without it, a fee whose pricing has a
+ * new name, as any change of amount gives it, is a new service: billing
+ * would charge it from the day of the change, over the period the old one
+ * was already billed for. A fee that's now charged once, or at another
+ * interval, is a different service.
+ */
+export const lineKeyFor = (
+  fee: { chargeType: ContractFee['chargeType']; interval?: FeeInterval },
+  current: ContractFee | undefined
+): string | undefined =>
+  current &&
+  current.chargeType === fee.chargeType &&
+  (fee.chargeType === 'OneTime' ||
+    intervalMonths(fee.interval) === intervalMonths(current.interval))
+    ? current.key
+    : undefined;
+
 /** An offer's fixed fees, setup fee first, from its pricing snapshots. */
 export const getContractFees = (
   offer: ComMiloapisBillingV1Alpha1Offer | null | undefined
@@ -394,6 +423,7 @@ export const getContractFees = (
       return [
         {
           name: snapshot.name,
+          key: snapshotServiceKey(snapshot),
           label: spec.displayName || snapshot.name,
           chargeType: spec.chargeType,
           amount,
@@ -481,6 +511,8 @@ export const contractOfferPlan = ({
   /** The contract's fee pricings, in the order staff listed them. */
   fees: {
     name: string;
+    /** The service key the fee keeps, when its pricing's name isn't it. */
+    key?: string;
     chargeType: ContractFee['chargeType'];
     quantity?: number;
     discount?: number;
@@ -501,6 +533,7 @@ export const contractOfferPlan = ({
       ...fees.map((fee) => ({
         name: fee.name,
         namespace,
+        ...(fee.key && fee.key !== fee.name ? { key: fee.key } : {}),
         ...(fee.quantity && fee.quantity > 1 ? { quantity: fee.quantity } : {}),
         ...(fee.discount ? { discount: { percentage: fee.discount } } : {}),
         ...(fee.chargeType === 'Recurring' && fee.billingTiming

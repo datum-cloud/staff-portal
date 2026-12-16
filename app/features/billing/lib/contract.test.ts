@@ -38,6 +38,8 @@ import {
   recurringTotals,
   toPricingAmount,
   nextBillingDate,
+  lineKeyFor,
+  type ContractFee,
 } from './contract';
 import type {
   ComMiloapisBillingV1Alpha1BillingEntitlement,
@@ -808,5 +810,53 @@ describe('draft billing days', () => {
       getDraftBillingDay(withAnnotations({ [CONTRACT_BILLING_DAY_ANNOTATION]: 'InvoiceDay' }))
     ).toEqual({ billingDay: 'InvoiceDay' });
     expect(getDraftBillingDay(null)).toEqual({ billingDay: 'StartDate' });
+  });
+});
+
+describe('service keys', () => {
+  const fee = (changes: Partial<ContractFee> = {}): ContractFee => ({
+    name: 'contract-acme-2-fee-1',
+    key: 'contract-acme-1-fee-1',
+    label: 'Cabinet',
+    chargeType: 'Recurring',
+    amount: 1000,
+    quantity: 1,
+    interval: 'monthly',
+    ...changes,
+  });
+
+  it('are kept by a fee that changes price, and not by a different kind of fee', () => {
+    expect(lineKeyFor(fee({ amount: 1200 }), fee())).toBe('contract-acme-1-fee-1');
+    expect(lineKeyFor(fee({ interval: 'quarterly' }), fee())).toBeUndefined();
+    expect(lineKeyFor(fee({ chargeType: 'OneTime' }), fee())).toBeUndefined();
+    expect(lineKeyFor(fee(), undefined)).toBeUndefined();
+  });
+
+  it('go on the reference only when they say more than the pricing', () => {
+    const { servicePricingRefs } = contractOfferPlan({
+      namespace: 'milo-system',
+      fees: [
+        { name: 'rack-v2', key: 'rack-v1', chargeType: 'Recurring' },
+        { name: 'rack-v1', key: 'rack-v1', chargeType: 'Recurring' },
+      ],
+      usageRefs: [],
+    });
+    expect(servicePricingRefs.map((ref) => ref.key)).toEqual(['rack-v1', undefined]);
+  });
+
+  it('are read back from a draft', () => {
+    const draft = withDraftSnapshot(
+      {
+        metadata: { name: 'draft' },
+        spec: { servicePricingRefs: [{ name: 'rack-v2', key: 'rack-v1' }] },
+      } as never,
+      [
+        {
+          metadata: { name: 'rack-v2' },
+          spec: { chargeType: 'Recurring', amount: '1200', currency: 'USD' },
+        } as never,
+      ]
+    );
+    expect(getContractFees(draft)[0].key).toBe('rack-v1');
   });
 });

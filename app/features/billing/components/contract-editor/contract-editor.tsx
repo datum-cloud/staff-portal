@@ -9,6 +9,7 @@ import {
   getDraftBillingDay,
   getDraftStartsAt,
   localDateForUtcDay,
+  lineKeyFor,
   parsePeriods,
   MAX_CONTRACT_BACKDATE_DAYS,
   MAX_CONTRACT_LEAD_DAYS,
@@ -35,6 +36,7 @@ import {
   usageRowsFromOffer,
   type UsagePlan,
 } from '../../lib/contract-usage';
+import { isInvoicedByBilling } from '../../lib/invoice-drafts';
 import {
   DEFAULT_SERVICE_PRICING_NAMESPACE,
   getBillingAccountDisplayName,
@@ -246,6 +248,8 @@ function ContractEditorForm({
   const servicesQuery = useServiceListQuery();
 
   const isSetup = !contract;
+  // A change to a contract billing invoices: each fee stays the same service.
+  const keepsKeys = !isSetup && isInvoicedByBilling(entitlement);
   // A one-time fee is charged whenever the account moves onto an Offer that
   // has one, so a contract that has started is amended without them.
   const allowOneTime = isSetup || !contract.started;
@@ -381,6 +385,7 @@ function ContractEditorForm({
             tax: rowTax(fee),
             serviceRef: fee.serviceRef === NO_SERVICE ? undefined : fee.serviceRef,
             existingPricing: existing && sameFeePricing(fee, existing) ? existing.name : undefined,
+            key: lineKeyFor(fee, existing),
             ...(fee.chargeType === 'Recurring'
               ? {
                   interval: fee.interval,
@@ -391,7 +396,8 @@ function ContractEditorForm({
           };
         }),
         ...buildListFeePlan(values.listFees.map(fromListFeeRowValues), feeOptions, base),
-      ],
+        // Only billing's own invoices read keys; it refuses them otherwise.
+      ].map((fee) => (keepsKeys ? fee : { ...fee, key: undefined })),
       usage: withKeptRefs(
         buildUsagePlan(usage, usageOptions, DEFAULT_SERVICE_PRICING_NAMESPACE, base),
         keptUsageRefs
