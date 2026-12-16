@@ -1,3 +1,6 @@
+export * from './components/insights-organization';
+export * from './components/insights-organizations';
+export * from './components/insights-top-requests';
 export * from './components/post-detail';
 export * from './components/post-labels';
 export * from './components/post-list';
@@ -6,5 +9,6 @@ export * from './components/submission-labels';
 export * from './components/submission-list';
 export * from './components/submission-review';
 export * from './feedback-views';
+export * from './lib/insights';
 export * from './lib/posts';
 export * from './lib/submissions';

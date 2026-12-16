@@ -170,6 +170,23 @@ export const listFeedbackPostVotes = (postName: string, signal?: AbortSignal) =>
     { maxPages: MAX_PAGES }
   );
 
+/**
+ * Every vote cast on Datum. A vote is small (a post, a voter and the voter's
+ * organizations), so the insights pages count them in the browser.
+ */
+export const listAllFeedbackVotes = (signal?: AbortSignal) =>
+  walkCursorPages<FeedbackVote>(
+    async (cursor) => {
+      const response = await listFeedbackMiloapisComV1Alpha1Vote({
+        signal,
+        query: { limit: PAGE_LIMIT, continue: cursor },
+      });
+      const data = response.data?.data;
+      return { items: data?.items ?? [], continueToken: data?.metadata?.continue };
+    },
+    { maxPages: MAX_PAGES }
+  );
+
 /** The GitHub orgs feedback syncs, with the repositories staff can file into. */
 export const listFeedbackSources = async (signal?: AbortSignal) => {
   const response = await listFeedbackMiloapisComV1Alpha1FeedbackSource({ signal });
