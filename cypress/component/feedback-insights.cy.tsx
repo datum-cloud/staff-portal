@@ -322,6 +322,33 @@ describe('OrganizationFeedback', () => {
     );
   });
 
+  it('warns when a list was cut short, for votes and for feedback', () => {
+    stubApi();
+    // Every page says there is another, so the walk stops at its cap.
+    const more = (items: unknown[]) => proxy({ items, metadata: { continue: 'more' } });
+    cy.intercept('GET', '**/votes?*', more(votes));
+    cy.intercept('GET', '**/submissions?*', more(submissions));
+    mountIn(<OrganizationFeedback orgName="halcyon" />);
+
+    cy.get('[data-e2e="feedback-organization-votes-partial"]').should(
+      'contain.text',
+      'There are more votes than the page loads'
+    );
+    cy.get('[data-e2e="feedback-organization-submissions-partial"]').should(
+      'contain.text',
+      'There is more feedback than the page loads'
+    );
+  });
+
+  it('says nothing about missing votes when it has them all', () => {
+    stubApi();
+    mountIn(<OrganizationFeedback orgName="halcyon" />);
+
+    cy.contains('Zone import fails on big zones');
+    cy.get('[data-e2e="feedback-organization-votes-partial"]').should('not.exist');
+    cy.get('[data-e2e="feedback-organization-submissions-partial"]').should('not.exist');
+  });
+
   it('says so for an organization with nothing', () => {
     stubApi();
     mountIn(<OrganizationFeedback orgName="nobody-here" />);

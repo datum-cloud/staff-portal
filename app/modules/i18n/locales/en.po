@@ -2833,7 +2833,7 @@ msgstr "Couldn't load this feedback's review, so there is no telling whether it 
 msgid "Couldn't load this list"
 msgstr "Couldn't load this list"
 
-#: app/features/feedback/components/insights-organization.tsx:125
+#: app/features/feedback/components/insights-organization.tsx:133
 msgid "Couldn't load this organization's feedback."
 msgstr "Couldn't load this organization's feedback."
 
@@ -4407,11 +4407,11 @@ msgstr "Feedback Review"
 msgid "Feedback sent"
 msgstr "Feedback sent"
 
-#: app/features/feedback/components/insights-organization.tsx:118
+#: app/features/feedback/components/insights-organization.tsx:126
 msgid "Feedback that named this organization when it was sent. The client fills that in, so feedback sent without one isn't here."
 msgstr "Feedback that named this organization when it was sent. The client fills that in, so feedback sent without one isn't here."
 
-#: app/features/feedback/components/insights-organization.tsx:116
+#: app/features/feedback/components/insights-organization.tsx:124
 msgid "Feedback they sent"
 msgstr "Feedback they sent"
 
@@ -6316,7 +6316,7 @@ msgstr "No feature flags registered."
 msgid "No feedback has been sent yet"
 msgstr "No feedback has been sent yet"
 
-#: app/features/feedback/components/insights-organization.tsx:127
+#: app/features/feedback/components/insights-organization.tsx:135
 msgid "No feedback has named this organization."
 msgstr "No feedback has named this organization."
 
@@ -10079,6 +10079,14 @@ msgstr "There are more votes or feedback than the page loads, so these counts ar
 msgid "There are more votes or posts than the page loads, so these counts are low."
 msgstr "There are more votes or posts than the page loads, so these counts are low."
 
+#: app/features/feedback/components/insights-organization.tsx:115
+msgid "There are more votes than the page loads, so some of this organization's may be missing."
+msgstr "There are more votes than the page loads, so some of this organization's may be missing."
+
+#: app/features/feedback/components/insights-organization.tsx:175
+msgid "There is more feedback than the page loads, so some of this organization's may be missing."
+msgstr "There is more feedback than the page loads, so some of this organization's may be missing."
+
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:885
 msgid "There's nothing to invoice yet."
 msgstr "There's nothing to invoice yet."
@@ -10348,7 +10356,7 @@ msgid "Trust & Safety"
 msgstr "Trust & Safety"
 
 #: app/features/billing/components/contract-editor/contract-editor.tsx:191
-#: app/features/feedback/components/insights-organization.tsx:216
+#: app/features/feedback/components/insights-organization.tsx:244
 #: app/features/feedback/components/post-detail.tsx:130
 #: app/features/feedback/components/post-detail.tsx:357
 #: app/features/feedback/components/post-detail.tsx:411

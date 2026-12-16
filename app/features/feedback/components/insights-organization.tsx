@@ -110,6 +110,14 @@ export function OrganizationFeedback({ orgName }: OrganizationFeedbackProps) {
             ))}
           </div>
         </Loaded>
+        {votesQuery.data?.hasMore ? (
+          <Partial e2e="feedback-organization-votes-partial">
+            <Trans>
+              There are more votes than the page loads, so some of this organization&apos;s may be
+              missing.
+            </Trans>
+          </Partial>
+        ) : null}
       </SectionCard>
 
       <SectionCard
@@ -162,8 +170,28 @@ export function OrganizationFeedback({ orgName }: OrganizationFeedbackProps) {
             })}
           </div>
         </Loaded>
+        {submissionsQuery.data?.hasMore ? (
+          <Partial e2e="feedback-organization-submissions-partial">
+            <Trans>
+              There is more feedback than the page loads, so some of this organization&apos;s may be
+              missing.
+            </Trans>
+          </Partial>
+        ) : null}
       </SectionCard>
     </div>
+  );
+}
+
+/**
+ * Says a card was built from a list that was cut short. The lists are walked
+ * up to a cap, and past it an organization can show less than it has.
+ */
+function Partial({ e2e, children }: { e2e: string; children: ReactNode }) {
+  return (
+    <Text size="xs" textColor="muted" className="mt-3 block" data-e2e={e2e}>
+      {children}
+    </Text>
   );
 }
 
