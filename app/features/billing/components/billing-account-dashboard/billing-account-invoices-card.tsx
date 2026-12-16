@@ -96,6 +96,17 @@ interface InvoiceRow {
 
 const columnHelper = createColumnHelper<InvoiceRow>();
 
+/** How much of an invoice the account's credit paid. */
+function CreditUsed({ invoice }: { invoice: Invoice }) {
+  const used = Number(invoice.status?.creditsApplied ?? 0);
+  if (!used) return null;
+  return (
+    <Text as="span" size="xs" textColor="muted" className="block whitespace-nowrap">
+      <Trans>{formatMoney(used, invoice.status?.currencyCode ?? 'USD')} credit</Trans>
+    </Text>
+  );
+}
+
 /**
  * Billing periods and due dates are UTC midnights, so show them in UTC: in
  * a local timezone west of UTC they'd read a day early.
@@ -185,6 +196,7 @@ const buildColumns = (now: Date, byCard: boolean) => [
     cell: ({ row }) => (
       <Text size="xs" weight="medium" className="block text-right tabular-nums">
         {row.original.display.amount}
+        <CreditUsed invoice={row.original.invoice} />
       </Text>
     ),
   }),

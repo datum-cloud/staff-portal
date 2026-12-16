@@ -13,7 +13,7 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:172
+#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:183
 msgid " · {days}d late"
 msgstr " · {days}d late"
 
@@ -21,16 +21,26 @@ msgstr " · {days}d late"
 msgid " · newest"
 msgstr " · newest"
 
+#. placeholder {0}: services.join(', ')
+#: app/features/billing/components/credits/credits-card.tsx:167
+msgid " · only for {0}"
+msgstr " · only for {0}"
+
 #: app/features/organization/components/org-needs-attention.tsx:507
 msgid " and "
 msgstr " and "
+
+#. placeholder {0}: creditMoney(creditUsed(credit))
+#: app/features/billing/components/credits/credits-card.tsx:183
+msgid ", {0} used"
+msgstr ", {0} used"
 
 #: app/features/billing/components/billing-account-dashboard/account-price-list.tsx:190
 msgid ", list {listRate}"
 msgstr ", list {listRate}"
 
 #. placeholder {0}: open.line.description
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:270
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:271
 msgid "\"{0}\" comes off the invoice and isn't billed."
 msgstr "\"{0}\" comes off the invoice and isn't billed."
 
@@ -146,6 +156,11 @@ msgstr "{0} a year"
 msgid "{0} active suspensions — the project stays suspended until all are lifted. Instances and served traffic are paused; data is preserved."
 msgstr "{0} active suspensions — the project stays suspended until all are lifted. Instances and served traffic are paused; data is preserved."
 
+#. placeholder {0}: formatMoney(used, invoice.status?.currencyCode ?? 'USD')
+#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:105
+msgid "{0} credit"
+msgstr "{0} credit"
+
 #. placeholder {0}: formatMoney(Number.parseFloat(line.discount), currency)
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:925
 msgid "{0} discount"
@@ -160,6 +175,11 @@ msgstr "{0} entries per evaluation"
 #: app/features/dashboard/components/home/growth-section.tsx:67
 msgid "{0} in the last 30 days"
 msgstr "{0} in the last 30 days"
+
+#. placeholder {0}: creditMoney(left)
+#: app/features/billing/components/credits/credits-card.tsx:79
+msgid "{0} left. It comes off invoices after tax."
+msgstr "{0} left. It comes off invoices after tax."
 
 #. placeholder {0}: userLabel(pendingUser)
 #: app/routes/customer/user/index.tsx:274
@@ -308,7 +328,7 @@ msgid "{count, plural, one {# failing} other {# failing}}"
 msgstr "{count, plural, one {# failing} other {# failing}}"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-health-cards.tsx:132
-#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:278
+#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:290
 msgid "{count, plural, one {# invoice} other {# invoices}}"
 msgstr "{count, plural, one {# invoice} other {# invoices}}"
 
@@ -354,7 +374,7 @@ msgstr "{count, plural, one {Invoice amount far outside the normal range} other 
 msgid "{count} customer rates"
 msgstr "{count} customer rates"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:276
+#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:288
 msgid "{count}+ invoices"
 msgstr "{count}+ invoices"
 
@@ -460,11 +480,11 @@ msgstr "{hidden, plural, one {Show # more meter} other {Show # more meters}}"
 msgid "{instances, plural, one {# instance} other {# instances}}"
 msgstr "{instances, plural, one {# instance} other {# instances}}"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:289
+#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:301
 msgid "{invoiceCount} · {frequency} on day {invoiceDay}"
 msgstr "{invoiceCount} · {frequency} on day {invoiceDay}"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:285
+#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:297
 msgid "{invoiceCount} · net {netDays} · {frequency} on day {invoiceDay}"
 msgstr "{invoiceCount} · net {netDays} · {frequency} on day {invoiceDay}"
 
@@ -512,7 +532,7 @@ msgstr "{months, plural, one {# month} other {# months}}"
 msgid "{more, plural, one {# more service in the usage dashboard} other {# more services in the usage dashboard}}"
 msgstr "{more, plural, one {# more service in the usage dashboard} other {# more services in the usage dashboard}}"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-section-page.tsx:36
+#: app/features/billing/components/billing-account-dashboard/billing-account-section-page.tsx:37
 msgid "{name} activity"
 msgstr "{name} activity"
 
@@ -520,7 +540,7 @@ msgstr "{name} activity"
 msgid "{name} has no card on file, so the invoice for {amount} plus tax stays unpaid until one is added."
 msgstr "{name} has no card on file, so the invoice for {amount} plus tax stays unpaid until one is added."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-section-page.tsx:36
+#: app/features/billing/components/billing-account-dashboard/billing-account-section-page.tsx:37
 msgid "{name} invoices"
 msgstr "{name} invoices"
 
@@ -894,6 +914,10 @@ msgstr "61+ days overdue"
 msgid "A contact with this email already exists."
 msgstr "A contact with this email already exists."
 
+#: app/features/billing/components/credits/schema.ts:25
+msgid "A credit can be up to $1,000,000."
+msgstr "A credit can be up to $1,000,000."
+
 #: app/features/billing/components/offer-pricing-table.tsx:486
 msgid "A discount needs fixing"
 msgstr "A discount needs fixing"
@@ -902,12 +926,12 @@ msgstr "A discount needs fixing"
 msgid "A draft in the Stripe dashboard, deleted after a day. Don't send or finalize it there."
 msgstr "A draft in the Stripe dashboard, deleted after a day. Don't send or finalize it there."
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:231
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:232
 msgid "A line on the invoice you're preparing for {name}."
 msgstr "A line on the invoice you're preparing for {name}."
 
 #. placeholder {0}: formatUtcDay(open.draft.spec?.date)
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:232
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:233
 msgid "A one-off line on {name}'s invoice of {0}."
 msgstr "A one-off line on {name}'s invoice of {0}."
 
@@ -942,9 +966,13 @@ msgstr "A supply date can start up to {CHARGE_PERIOD_MAX_YEARS_BACK} years ago."
 msgid "A whole number from 1 to {MAX_FEE_QUANTITY}."
 msgstr "A whole number from 1 to {MAX_FEE_QUANTITY}."
 
-#: app/features/billing/components/invoice-lines/send-invoice-dialog.tsx:131
+#: app/features/billing/components/invoice-lines/send-invoice-dialog.tsx:137
 msgid "A whole number of days, from {MIN_DAYS_UNTIL_DUE} to {MAX_DAYS_UNTIL_DUE}."
 msgstr "A whole number of days, from {MIN_DAYS_UNTIL_DUE} to {MAX_DAYS_UNTIL_DUE}."
+
+#: app/features/billing/components/credits/schema.ts:41
+msgid "A whole number of days, from 1 to {MAX_CREDIT_DAYS}."
+msgstr "A whole number of days, from 1 to {MAX_CREDIT_DAYS}."
 
 #: app/features/contact/components/contact-about-card.tsx:22
 #: app/routes/customer/user/detail/overview.tsx:35
@@ -1042,6 +1070,7 @@ msgstr "Actions"
 #: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:852
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:260
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:578
+#: app/features/billing/components/credits/labels.ts:18
 #: app/routes/admin/service-catalog/detail/consumers.tsx:333
 msgid "Active"
 msgstr "Active"
@@ -1127,12 +1156,12 @@ msgstr "Add filter"
 msgid "Add Group"
 msgstr "Add Group"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:219
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:220
 msgid "Add its first line. It's kept as a draft until you send it to {name}."
 msgstr "Add its first line. It's kept as a draft until you send it to {name}."
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:228
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:316
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:229
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:317
 #: app/features/billing/components/invoice-lines/line-dialog.tsx:238
 msgid "Add line"
 msgstr "Add line"
@@ -1306,7 +1335,7 @@ msgstr "All events"
 msgid "All feedback"
 msgstr "All feedback"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:305
+#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:317
 msgid "All invoices"
 msgstr "All invoices"
 
@@ -1371,7 +1400,7 @@ msgstr "Also move accounts currently on the previous default to this Offer"
 msgid "Always runs, even when an earlier stage short-circuits the pipeline."
 msgstr "Always runs, even when an earlier stage short-circuits the pipeline."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:182
+#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:193
 #: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:454
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:645
 #: app/features/billing/components/invoice-lines/draft-lines.tsx:72
@@ -1388,6 +1417,10 @@ msgstr "Amount ({0})"
 #: app/features/billing/components/contract-editor/contract-fee-list.tsx:97
 msgid "Amount ({CONTRACT_CURRENCY})"
 msgstr "Amount ({CONTRACT_CURRENCY})"
+
+#: app/features/billing/components/credits/give-credit-dialog.tsx:77
+msgid "Amount (US$)"
+msgstr "Amount (US$)"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:743
 msgid "Amount due"
@@ -1848,7 +1881,7 @@ msgstr "Billing contact updated. Upcoming invoices use the new details."
 msgid "Billing could not be read"
 msgstr "Billing could not be read"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:142
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:143
 msgid "Billing hasn't started the next invoice yet."
 msgstr "Billing hasn't started the next invoice yet."
 
@@ -1961,6 +1994,10 @@ msgstr "By the system ({actor})"
 msgid "by usage"
 msgstr "by usage"
 
+#: app/features/billing/components/credits/credits-card.tsx:193
+msgid "Can still pay for the invoice for the month it expired in"
+msgstr "Can still pay for the invoice for the month it expired in"
+
 #: app/features/group/group-dialogs.tsx:86
 msgid "Can't be changed later. Lowercase letters, numbers and hyphens."
 msgstr "Can't be changed later. Lowercase letters, numbers and hyphens."
@@ -1987,9 +2024,12 @@ msgstr "Can't go below {floor} here"
 #: app/features/billing/components/billing-account-dashboard/billing-account-offer-card.tsx:370
 #: app/features/billing/components/billing-contact/edit-contact-dialog.tsx:138
 #: app/features/billing/components/contract-editor/contract-editor.tsx:515
+#: app/features/billing/components/credits/credits-card.tsx:151
+#: app/features/billing/components/credits/credits-card.tsx:207
+#: app/features/billing/components/credits/give-credit-dialog.tsx:120
 #: app/features/billing/components/default-offer-card.tsx:77
 #: app/features/billing/components/invoice-lines/line-dialog.tsx:235
-#: app/features/billing/components/invoice-lines/send-invoice-dialog.tsx:158
+#: app/features/billing/components/invoice-lines/send-invoice-dialog.tsx:164
 #: app/features/billing/components/payment-terms.tsx:229
 #: app/features/billing/components/payment-terms.tsx:498
 #: app/features/contact-group/components/contact-group-form.tsx:97
@@ -2045,13 +2085,30 @@ msgstr "Can't go below {floor} here"
 msgid "Cancel"
 msgstr "Cancel"
 
+#: app/features/billing/components/credits/credits-card.tsx:116
+msgid "Cancel credit"
+msgstr "Cancel credit"
+
+#. placeholder {0}: credit.spec.description
+#: app/features/billing/components/credits/credits-card.tsx:205
+msgid "Cancel credit: {0}"
+msgstr "Cancel credit: {0}"
+
 #: app/routes/customer/organization/detail/member.tsx:237
 #: app/routes/customer/organization/detail/member.tsx:243
 msgid "Cancel invitation"
 msgstr "Cancel invitation"
 
+#: app/features/billing/components/credits/credits-card.tsx:114
+msgid "Cancel this credit?"
+msgstr "Cancel this credit?"
+
+#: app/features/billing/components/credits/labels.ts:24
+msgid "Cancelled"
+msgstr "Cancelled"
+
 #: app/features/billing/components/application-review.tsx:184
-#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:163
+#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:174
 #: app/features/billing/components/payment-terms.tsx:99
 msgid "Card"
 msgstr "Card"
@@ -2122,7 +2179,7 @@ msgstr "Change {0}"
 msgid "Change fees"
 msgstr "Change fees"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:247
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:248
 msgid "Change line"
 msgstr "Change line"
 
@@ -2300,6 +2357,10 @@ msgstr "Collapse"
 #: app/features/milo/components/sub-nav/milo-sub-nav.tsx:88
 msgid "Collapse sidebar"
 msgstr "Collapse sidebar"
+
+#: app/features/billing/components/credits/credits-card.tsx:81
+msgid "Comes off the account's invoices after tax."
+msgstr "Comes off the account's invoices after tax."
 
 #: app/features/billing/components/application-labels.tsx:34
 #: app/features/billing/components/billing-account-dashboard/billing-account-details-cards.tsx:56
@@ -2564,6 +2625,10 @@ msgstr "Could not load the user's actions."
 msgid "Could not load usage"
 msgstr "Could not load usage"
 
+#: app/features/billing/components/credits/credits-card.tsx:124
+msgid "Couldn't cancel the credit."
+msgstr "Couldn't cancel the credit."
+
 #. placeholder {0}: parts.map((part, index) => ( <span key={index}> {index > 0 && ', '} {part} </span> ))
 #. placeholder {1}: summary.unreadProjects.length > 0 && ( <> {parts.length > 0 && ', '} <Plural value={summary.unreadProjects.length} one="# project unread" other="# projects unread" /> </> )
 #: app/features/organization/components/org-health-strip.tsx:129
@@ -2573,6 +2638,10 @@ msgstr "Couldn't check: {0}{1}"
 #: app/components/error/error-toast-body.tsx:85
 msgid "Couldn't copy"
 msgstr "Couldn't copy"
+
+#: app/features/billing/components/credits/give-credit-dialog.tsx:55
+msgid "Couldn't give the credit."
+msgstr "Couldn't give the credit."
 
 #: app/features/organization/components/compute-projects-dialog.tsx:79
 #: app/features/organization/components/org-health-strip.tsx:278
@@ -2600,12 +2669,16 @@ msgstr "Couldn't load cluster health."
 msgid "Couldn't load counts"
 msgstr "Couldn't load counts"
 
+#: app/features/billing/components/credits/credits-card.tsx:101
+msgid "Couldn't load credits"
+msgstr "Couldn't load credits"
+
 #: app/features/dashboard/components/home/health-section.tsx:139
 msgid "Couldn't load email activity."
 msgstr "Couldn't load email activity."
 
 #: app/features/billing/components/billing-account-dashboard/account-status-badge.tsx:28
-#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:321
+#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:333
 msgid "Couldn't load invoices"
 msgstr "Couldn't load invoices"
 
@@ -2629,7 +2702,7 @@ msgstr "Couldn't load prices for this service."
 msgid "Couldn't load resources."
 msgstr "Couldn't load resources."
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:171
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:172
 msgid "Couldn't load separate invoices"
 msgstr "Couldn't load separate invoices"
 
@@ -2667,7 +2740,7 @@ msgstr "Couldn't load the organization's billing accounts"
 msgid "Couldn't load the organization's projects"
 msgstr "Couldn't load the organization's projects"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:141
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:142
 msgid "Couldn't load the upcoming invoice"
 msgstr "Couldn't load the upcoming invoice"
 
@@ -2720,7 +2793,7 @@ msgstr "Couldn't read the billing account, so these periods are calendar months.
 msgid "Couldn't read the usage rates from the offer."
 msgstr "Couldn't read the usage rates from the offer."
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:286
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:287
 msgid "Couldn't remove the line."
 msgstr "Couldn't remove the line."
 
@@ -2732,7 +2805,7 @@ msgstr "Couldn't save the billing contact."
 msgid "Couldn't save the line."
 msgstr "Couldn't save the line."
 
-#: app/features/billing/components/invoice-lines/send-invoice-dialog.tsx:90
+#: app/features/billing/components/invoice-lines/send-invoice-dialog.tsx:91
 msgid "Couldn't send the invoice."
 msgstr "Couldn't send the invoice."
 
@@ -2875,6 +2948,14 @@ msgstr "Creates a staff group in {STAFF_GROUP_NAMESPACE}."
 msgid "Credentials Reference"
 msgstr "Credentials Reference"
 
+#: app/features/billing/components/credits/credits-card.tsx:145
+msgid "Credit"
+msgstr "Credit"
+
+#: app/features/billing/components/credits/give-credit-dialog.tsx:52
+msgid "Credit given. It comes off {name}'s next invoice."
+msgstr "Credit given. It comes off {name}'s next invoice."
+
 #: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:178
 #: app/features/billing/components/payment-terms.tsx:371
 msgid "Credit limit"
@@ -2888,6 +2969,10 @@ msgstr "credit limit {0}"
 #: app/features/billing/components/invoice-lines/draft-lines.tsx:198
 msgid "Credit on the account"
 msgstr "Credit on the account"
+
+#: app/features/billing/components/credits/credits-card.tsx:76
+msgid "Credits"
+msgstr "Credits"
 
 #: app/features/billing/components/invoice-lines/line-dialog.tsx:209
 msgid "Cross-connect install, cage 12"
@@ -3009,7 +3094,7 @@ msgstr "days"
 msgid "Days after the invoice date that payment is due."
 msgstr "Days after the invoice date that payment is due."
 
-#: app/features/billing/components/invoice-lines/send-invoice-dialog.tsx:111
+#: app/features/billing/components/invoice-lines/send-invoice-dialog.tsx:117
 msgid "Days to pay"
 msgstr "Days to pay"
 
@@ -3338,8 +3423,8 @@ msgstr "Disable flag"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-draft-card.tsx:191
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-draft-card.tsx:236
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:194
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:298
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:195
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:299
 msgid "Discard"
 msgstr "Discard"
 
@@ -3347,7 +3432,7 @@ msgstr "Discard"
 msgid "Discard the draft?"
 msgstr "Discard the draft?"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:296
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:297
 msgid "Discard this invoice?"
 msgstr "Discard this invoice?"
 
@@ -3521,7 +3606,7 @@ msgid "Draft fee change"
 msgstr "Draft fee change"
 
 #. placeholder {0}: formatUtcDay(draft.spec?.date)
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:179
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:180
 msgid "Draft from {0}"
 msgstr "Draft from {0}"
 
@@ -3549,12 +3634,12 @@ msgstr "Draft offer's first invoice"
 msgid "Draft saved. Nothing is billed until it's published."
 msgstr "Draft saved. Nothing is billed until it's published."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:156
+#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:167
 msgid "Due"
 msgstr "Due"
 
 #. placeholder {0}: formatUtcDay(dueDayIn(dueDays, now))
-#: app/features/billing/components/invoice-lines/send-invoice-dialog.tsx:133
+#: app/features/billing/components/invoice-lines/send-invoice-dialog.tsx:139
 msgid "Due {0}. Leave it empty for the account's payment terms."
 msgstr "Due {0}. Leave it empty for the account's payment terms."
 
@@ -3849,6 +3934,10 @@ msgstr "Enter a whole number"
 msgid "Enter an amount above 0"
 msgstr "Enter an amount above 0"
 
+#: app/features/billing/components/credits/schema.ts:22
+msgid "Enter an amount over zero, with up to two decimal places."
+msgstr "Enter an amount over zero, with up to two decimal places."
+
 #: app/features/billing/components/contract-editor/schema.ts:169
 msgid "Enter an amount, such as 1000 or 1000.00."
 msgstr "Enter an amount, such as 1000 or 1000.00."
@@ -4021,17 +4110,31 @@ msgstr "Expand sidebar"
 msgid "Expiration Date"
 msgstr "Expiration Date"
 
+#: app/features/billing/components/credits/labels.ts:22
+msgid "Expired"
+msgstr "Expired"
+
 #: app/routes/customer/organization/detail/member.tsx:130
 msgid "Expired <0/>"
 msgstr "Expired <0/>"
 
+#: app/features/billing/components/credits/credits-card.tsx:147
 #: app/routes/customer/organization/detail/member.tsx:123
 msgid "Expires"
 msgstr "Expires"
 
+#. placeholder {0}: formatUtcDay(creditExpiryDay(days, now))
+#: app/features/billing/components/credits/give-credit-dialog.tsx:141
+msgid "Expires {0}. It still pays for that month's invoice."
+msgstr "Expires {0}. It still pays for that month's invoice."
+
 #: app/features/billing/components/billing-account-dashboard/billing-account-payment-card.tsx:180
 msgid "expires {expiry}"
 msgstr "expires {expiry}"
+
+#: app/features/billing/components/credits/give-credit-dialog.tsx:98
+msgid "Expires after (days)"
+msgstr "Expires after (days)"
 
 #: app/routes/customer/project/detail/export-policy/layout.tsx:5
 msgid "Export Policies"
@@ -4319,6 +4422,10 @@ msgstr "For example: This is how the load balancer is meant to work. The docs pa
 msgid "For example: We couldn't verify your company. Send your company registration number to support@datum.net, or add a card to continue."
 msgstr "For example: We couldn't verify your company. Send your company registration number to support@datum.net, or add a card to continue."
 
+#: app/features/billing/components/credits/give-credit-dialog.tsx:95
+msgid "For the outage on 3 December"
+msgstr "For the outage on 3 December"
+
 #: app/features/edge/components/detail/edge-config-card.tsx:34
 msgid "Force HTTPS"
 msgstr "Force HTTPS"
@@ -4443,6 +4550,16 @@ msgstr "GitHub"
 msgid "GitHub issue"
 msgstr "GitHub issue"
 
+#: app/features/billing/components/credits/credits-card.tsx:92
+#: app/features/billing/components/credits/give-credit-dialog.tsx:65
+#: app/features/billing/components/credits/give-credit-dialog.tsx:123
+msgid "Give credit"
+msgstr "Give credit"
+
+#: app/features/billing/components/credits/credits-card.tsx:146
+msgid "Given"
+msgstr "Given"
+
 #: app/routes/error/not-found.tsx:96
 msgid "Go Back"
 msgstr "Go Back"
@@ -4456,9 +4573,13 @@ msgid "Goes into the decline email as a paragraph from Datum, so write it to the
 msgstr "Goes into the decline email as a paragraph from Datum, so write it to the customer and say what they can do next. Up to {MAX_DECLINE_MESSAGE_LENGTH} characters."
 
 #. placeholder {0}: formatUtcDay(upcoming.spec?.date)
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:125
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:126
 msgid "Goes out on {0}. Only staff can see it until then."
 msgstr "Goes out on {0}. Only staff can see it until then."
+
+#: app/features/billing/components/credits/labels.ts:11
+msgid "Goodwill"
+msgstr "Goodwill"
 
 #: app/features/chainsaw-tests/components/chainsaw-tests-widget.tsx:259
 msgid "Grafana"
@@ -4540,7 +4661,7 @@ msgstr "Hash On"
 msgid "Healthy"
 msgstr "Healthy"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:181
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:182
 msgid "Held"
 msgstr "Held"
 
@@ -4747,7 +4868,7 @@ msgstr "Instances"
 msgid "Instances and served traffic are paused; data is preserved. Lift the suspension below to restore the project."
 msgstr "Instances and served traffic are paused; data is preserved. Lift the suspension below to restore the project."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:129
+#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:140
 msgid "Internal ID"
 msgstr "Internal ID"
 
@@ -4797,7 +4918,7 @@ msgstr "Invoice details"
 msgid "Invoice email"
 msgstr "Invoice email"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:118
+#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:129
 msgid "Invoice number"
 msgstr "Invoice number"
 
@@ -4813,11 +4934,11 @@ msgstr "Invoice recipients"
 msgid "Invoice totals normal"
 msgstr "Invoice totals normal"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:216
+#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:228
 msgid "Invoice unavailable"
 msgstr "Invoice unavailable"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:300
+#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:312
 #: app/routes/customer/billing-account/detail/invoices.tsx:12
 #: app/routes/customer/billing-account/detail/invoices.tsx:17
 #: app/routes/customer/billing-account/detail/invoices.tsx:26
@@ -4833,7 +4954,7 @@ msgstr "Invoices to"
 msgid "invoices to {0}"
 msgstr "invoices to {0}"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:150
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:151
 msgid "Invoices you send yourself, apart from the account's usual one."
 msgstr "Invoices you send yourself, apart from the account's usual one."
 
@@ -4893,7 +5014,7 @@ msgstr "is none of"
 msgid "ISP"
 msgstr "ISP"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:146
+#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:157
 msgid "Issued"
 msgstr "Issued"
 
@@ -4905,8 +5026,12 @@ msgstr "Issued <0/>"
 msgid "Issuing TLS certificate"
 msgstr "Issuing TLS certificate"
 
+#: app/features/billing/components/credits/give-credit-dialog.tsx:66
+msgid "It comes off {name}'s invoices after tax, from the next one on, until it's used up."
+msgstr "It comes off {name}'s invoices after tax, from the next one on, until it's used up."
+
 #. placeholder {0}: getBillingAccountDisplayName(account)
-#: app/features/billing/components/invoice-lines/send-invoice-dialog.tsx:102
+#: app/features/billing/components/invoice-lines/send-invoice-dialog.tsx:103
 msgid "It goes to {0} straight away, and can't be changed or taken back."
 msgstr "It goes to {0} straight away, and can't be changed or taken back."
 
@@ -4914,7 +5039,7 @@ msgstr "It goes to {0} straight away, and can't be changed or taken back."
 msgid "It has no billing entitlement, so nothing is charged. New accounts are given the default offer, shown below as it would bill from today."
 msgstr "It has no billing entitlement, so nothing is charged. New accounts are given the default offer, shown below as it would bill from today."
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:297
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:298
 msgid "It hasn't been sent, and nothing on it is billed. Its lines are lost."
 msgstr "It hasn't been sent, and nothing on it is billed. Its lines are lost."
 
@@ -4950,13 +5075,25 @@ msgstr "Joined {0}"
 msgid "Joined {0} as {1}"
 msgstr "Joined {0} as {1}"
 
+#: app/features/billing/components/credits/labels.ts:26
+msgid "Just added"
+msgstr "Just added"
+
 #: app/routes/customer/organization/detail/member.tsx:244
 msgid "Keep invitation"
 msgstr "Keep invitation"
 
+#: app/features/billing/components/credits/credits-card.tsx:117
+msgid "Keep it"
+msgstr "Keep it"
+
 #: app/features/billing/components/invoice-lines/schema.ts:54
 msgid "Keep it to {MAX_CHARGE_DESCRIPTION} characters."
 msgstr "Keep it to {MAX_CHARGE_DESCRIPTION} characters."
+
+#: app/features/billing/components/credits/schema.ts:34
+msgid "Keep it to {MAX_CREDIT_DESCRIPTION} characters."
+msgstr "Keep it to {MAX_CREDIT_DESCRIPTION} characters."
 
 #: app/features/billing/components/invoice-lines/schema.ts:96
 msgid "Keep the note to {MAX_CHARGE_NOTE} characters."
@@ -4978,6 +5115,7 @@ msgstr "Keep the unit short, such as port or kW."
 msgid "Keep the unit to {MAX_CHARGE_PRICING_UNIT} characters."
 msgstr "Keep the unit to {MAX_CHARGE_PRICING_UNIT} characters."
 
+#: app/features/billing/components/credits/give-credit-dialog.tsx:80
 #: app/features/feedback/components/submission-list.tsx:86
 #: app/features/feedback/components/submission-list.tsx:142
 #: app/features/feedback/components/submission-review.tsx:338
@@ -5076,9 +5214,17 @@ msgstr "Leave empty for terms with no fixed end."
 msgid "Leave empty to start immediately."
 msgstr "Leave empty to start immediately."
 
-#: app/features/billing/components/invoice-lines/send-invoice-dialog.tsx:134
+#: app/features/billing/components/credits/give-credit-dialog.tsx:146
+msgid "Leave it empty for a credit that doesn't expire."
+msgstr "Leave it empty for a credit that doesn't expire."
+
+#: app/features/billing/components/invoice-lines/send-invoice-dialog.tsx:140
 msgid "Leave it empty for the account's payment terms."
 msgstr "Leave it empty for the account's payment terms."
+
+#: app/features/billing/components/credits/credits-card.tsx:148
+msgid "Left"
+msgstr "Left"
 
 #: app/features/billing/components/application-review.tsx:311
 msgid "Legal name"
@@ -5628,6 +5774,11 @@ msgstr "Net days"
 msgid "Network"
 msgstr "Network"
 
+#: app/features/billing/components/credits/credits-card.tsx:174
+#: app/features/billing/components/credits/give-credit-dialog.tsx:99
+msgid "Never"
+msgstr "Never"
+
 #: app/features/billing/components/invoice-lines/line-dialog.tsx:496
 msgid "Never shown to the customer. Up to {MAX_CHARGE_NOTE} characters."
 msgstr "Never shown to the customer. Up to {MAX_CHARGE_NOTE} characters."
@@ -5652,8 +5803,8 @@ msgstr "New fees take effect on <0/>, the next billing date."
 msgid "New Fraud Evaluation"
 msgstr "New Fraud Evaluation"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:161
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:218
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:162
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:219
 msgid "New invoice"
 msgstr "New invoice"
 
@@ -5973,15 +6124,15 @@ msgstr "No hostnames configured"
 msgid "No instances."
 msgstr "No instances."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:357
+#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:369
 msgid "No invoices"
 msgstr "No invoices"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:341
+#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:353
 msgid "No invoices match your search"
 msgstr "No invoices match your search"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:322
+#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:334
 msgid "No invoices yet"
 msgstr "No invoices yet"
 
@@ -6282,7 +6433,7 @@ msgstr "Nobody changed anything in the last 24 hours."
 msgid "None"
 msgstr "None"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:172
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:173
 msgid "None being prepared."
 msgstr "None being prepared."
 
@@ -6290,6 +6441,10 @@ msgstr "None being prepared."
 #: app/features/service-catalog/components/monitored-resources-card.tsx:31
 msgid "None declared."
 msgstr "None declared."
+
+#: app/features/billing/components/credits/credits-card.tsx:102
+msgid "None given yet."
+msgstr "None given yet."
 
 #: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:777
 msgid "None still running"
@@ -6502,7 +6657,7 @@ msgstr "Nothing needs attention"
 msgid "Nothing needs attention here."
 msgstr "Nothing needs attention here."
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:355
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:363
 msgid "Nothing on it yet. An invoice with nothing on it isn't sent."
 msgstr "Nothing on it yet. An invoice with nothing on it isn't sent."
 
@@ -6538,6 +6693,11 @@ msgstr "Observed"
 #: app/features/milo/components/page/list-pagination.tsx:75
 msgid "of"
 msgstr "of"
+
+#. placeholder {0}: formatChargeAmount(credit.spec.amount)
+#: app/features/billing/components/credits/credits-card.tsx:181
+msgid "of {0}"
+msgstr "of {0}"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:217
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:123
@@ -6683,7 +6843,7 @@ msgid "Only what's ticked"
 msgstr "Only what's ticked"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:620
-#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:203
+#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:215
 #: app/features/billing/utils.ts:76
 msgid "Open"
 msgstr "Open"
@@ -6709,7 +6869,7 @@ msgstr "Open in Cloud Portal"
 msgid "Open instance"
 msgstr "Open instance"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:216
+#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:228
 msgid "Open invoice"
 msgstr "Open invoice"
 
@@ -6729,7 +6889,7 @@ msgstr "Open menu"
 msgid "Open quota usage"
 msgstr "Open quota usage"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:212
+#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:224
 msgid "Open the invoice in Stripe"
 msgstr "Open the invoice in Stripe"
 
@@ -7090,7 +7250,7 @@ msgstr "per unit"
 msgid "per year"
 msgstr "per year"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:135
+#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:146
 #: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:421
 msgid "Period"
 msgstr "Period"
@@ -7462,6 +7622,10 @@ msgstr "Project suspended"
 msgid "Projects"
 msgstr "Projects"
 
+#: app/features/billing/components/credits/labels.ts:7
+msgid "Promotional"
+msgstr "Promotional"
+
 #: app/features/contact/components/contact-type-badge.tsx:42
 msgid "Prospect"
 msgstr "Prospect"
@@ -7830,7 +7994,7 @@ msgstr "Remove from {0}"
 msgid "Remove from Contact Group"
 msgstr "Remove from Contact Group"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:271
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:272
 msgid "Remove line"
 msgstr "Remove line"
 
@@ -7839,7 +8003,7 @@ msgstr "Remove line"
 msgid "Remove tax ID {0}"
 msgstr "Remove tax ID {0}"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:269
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:270
 msgid "Remove this line?"
 msgstr "Remove this line?"
 
@@ -7978,7 +8142,7 @@ msgstr "Retry"
 msgid "Review"
 msgstr "Review"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:203
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:204
 msgid "Review and send"
 msgstr "Review and send"
 
@@ -8079,6 +8243,10 @@ msgstr "Save line"
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:110
 msgid "Saved {saved}."
 msgstr "Saved {saved}."
+
+#: app/features/billing/components/credits/schema.ts:32
+msgid "Say what it's for."
+msgstr "Say what it's for."
 
 #: app/features/billing/components/invoice-lines/schema.ts:98
 msgid "Say why the line isn't taxable."
@@ -8227,8 +8395,8 @@ msgstr "Search grants..."
 msgid "Search groups..."
 msgstr "Search groups..."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:334
-#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:335
+#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:346
+#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:347
 msgid "Search invoices"
 msgstr "Search invoices"
 
@@ -8442,7 +8610,7 @@ msgstr "Selected filters"
 msgid "Self Service"
 msgstr "Self Service"
 
-#: app/features/billing/components/invoice-lines/send-invoice-dialog.tsx:165
+#: app/features/billing/components/invoice-lines/send-invoice-dialog.tsx:171
 msgid "Send invoice"
 msgstr "Send invoice"
 
@@ -8455,15 +8623,15 @@ msgstr "Send link"
 msgid "Send passkey recovery link"
 msgstr "Send passkey recovery link"
 
-#: app/features/billing/components/invoice-lines/send-invoice-dialog.tsx:101
+#: app/features/billing/components/invoice-lines/send-invoice-dialog.tsx:102
 msgid "Send this invoice?"
 msgstr "Send this invoice?"
 
-#: app/features/billing/components/invoice-lines/send-invoice-dialog.tsx:82
+#: app/features/billing/components/invoice-lines/send-invoice-dialog.tsx:83
 msgid "Sending the invoice. It shows under invoices once Stripe has it."
 msgstr "Sending the invoice. It shows under invoices once Stripe has it."
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:183
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:184
 msgid "Sending…"
 msgstr "Sending…"
 
@@ -8489,7 +8657,7 @@ msgstr "Sent by {0}"
 msgid "Sent from"
 msgstr "Sent from"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:148
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:149
 msgid "Separate invoices"
 msgstr "Separate invoices"
 
@@ -8748,7 +8916,7 @@ msgstr "Some projects couldn't be loaded, so this list may be missing items from
 msgid "someone"
 msgstr "someone"
 
-#: app/features/billing/components/invoice-lines/send-invoice-dialog.tsx:88
+#: app/features/billing/components/invoice-lines/send-invoice-dialog.tsx:89
 msgid "Someone changed this invoice while you were looking at it. Check it again, then send it."
 msgstr "Someone changed this invoice while you were looking at it. Check it again, then send it."
 
@@ -8756,7 +8924,7 @@ msgstr "Someone changed this invoice while you were looking at it. Check it agai
 msgid "Someone else changed or removed this line. Close this and look at the invoice again."
 msgstr "Someone else changed or removed this line. Close this and look at the invoice again."
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:285
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:286
 msgid "Someone else changed or removed this line. Look at the invoice again."
 msgstr "Someone else changed or removed this line. Look at the invoice again."
 
@@ -8812,6 +8980,10 @@ msgstr "spend this period"
 #: app/features/billing/components/billing-account-dashboard/billing-account-usage-card.tsx:158
 msgid "spent so far, before tax and credits"
 msgstr "spent so far, before tax and credits"
+
+#: app/features/billing/components/credits/labels.ts:9
+msgid "Sponsorship"
+msgstr "Sponsorship"
 
 #: app/routes/admin/group/index.tsx:32
 msgid "Staff"
@@ -8909,12 +9081,13 @@ msgstr "State or region is too long (128 characters max)"
 #: app/features/billing/components/application-list.tsx:173
 #: app/features/billing/components/application-review.tsx:245
 #: app/features/billing/components/application-review.tsx:303
-#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:194
+#: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:206
 #: app/features/billing/components/billing-account-dashboard/billing-account-projects-card.tsx:149
 #: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:604
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:651
 #: app/features/billing/components/billing-account-list.tsx:216
 #: app/features/billing/components/billing-account-list.tsx:292
+#: app/features/billing/components/credits/credits-card.tsx:149
 #: app/features/billing/components/org-billing-accounts-card.tsx:63
 #: app/features/contact/components/contact-groups-table.tsx:99
 #: app/features/contact/components/contact-list.tsx:102
@@ -9141,6 +9314,11 @@ msgstr "Test docs"
 msgid "Tests show up here once tagged metadata.labels.stability: stable in their chainsaw-test.yaml"
 msgstr "Tests show up here once tagged metadata.labels.stability: stable in their chainsaw-test.yaml"
 
+#. placeholder {0}: creditMoney(creditLeft(cancelling))
+#: app/features/billing/components/credits/credits-card.tsx:115
+msgid "The {0} left can't be used any more. What invoices have already used stays. This can't be undone."
+msgstr "The {0} left can't be used any more. What invoices have already used stays. This can't be undone."
+
 #: app/features/billing/components/contract-editor/billing-day-field.tsx:125
 msgid "The <0/> of each month"
 msgstr "The <0/> of each month"
@@ -9236,6 +9414,10 @@ msgstr "The current terms take effect on {changeDay}"
 msgid "The customer applied for payment terms on <0/> and is waiting for a decision."
 msgstr "The customer applied for payment terms on <0/> and is waiting for a decision."
 
+#: app/features/billing/components/credits/give-credit-dialog.tsx:93
+msgid "The customer can read this."
+msgstr "The customer can read this."
+
 #: app/features/billing/components/application-review.tsx:395
 msgid "The customer isn't sure how they'd like to pay, so they didn't give invoice details. Their situation below explains what they need."
 msgstr "The customer isn't sure how they'd like to pay, so they didn't give invoice details. Their situation below explains what they need."
@@ -9289,7 +9471,7 @@ msgstr "The fraud verdict from the score against policy thresholds: Accepted, Re
 msgid "The invoice comes to {amount}, so nothing is charged."
 msgstr "The invoice comes to {amount}, so nothing is charged."
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:248
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:249
 msgid "The invoice shows the line as you leave it."
 msgstr "The invoice shows the line as you leave it."
 
@@ -9838,6 +10020,11 @@ msgstr "unusual invoice totals"
 msgid "Unverified"
 msgstr "Unverified"
 
+#. placeholder {0}: creditMoney(left)
+#: app/features/billing/components/credits/credits-card.tsx:238
+msgid "Up to {0} of credit comes off this when it's sent, after tax."
+msgstr "Up to {0} of credit comes off this when it's sent, after tax."
+
 #: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:113
 msgid "Up to {maxTotal}, over {factor}× the median of this account's other recent invoices ({baseline}). Check usage for a metering or pricing error."
 msgstr "Up to {maxTotal}, over {factor}× the median of this account's other recent invoices ({baseline}). Check usage for a metering or pricing error."
@@ -9846,7 +10033,7 @@ msgstr "Up to {maxTotal}, over {factor}× the median of this account's other rec
 msgid "up to {upTo}"
 msgstr "up to {upTo}"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:122
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:123
 msgid "Upcoming invoice"
 msgstr "Upcoming invoice"
 
@@ -9965,6 +10152,10 @@ msgstr "Use this when a post already covers the feedback. The submitter votes fo
 #: app/features/feedback/components/submission-review.tsx:641
 msgid "Use this when the feedback describes a vulnerability. It becomes a private security report for the Security Team, still owned by the submitter, and it leaves this queue. You may not be able to read it afterwards."
 msgstr "Use this when the feedback describes a vulnerability. It becomes a private security report for the Security Team, still owned by the submitter, and it leaves this queue. You may not be able to read it afterwards."
+
+#: app/features/billing/components/credits/labels.ts:20
+msgid "Used up"
+msgstr "Used up"
 
 #: app/features/activity/components/activity-list.tsx:118
 #: app/features/activity/components/activity-list.tsx:393
@@ -10153,6 +10344,10 @@ msgstr "Welcome back."
 #: app/features/organization/components/org-recent-changes.tsx:65
 msgid "What changed"
 msgstr "What changed"
+
+#: app/features/billing/components/credits/give-credit-dialog.tsx:92
+msgid "What it's for"
+msgstr "What it's for"
 
 #: app/features/billing/components/billing-account-dashboard/org-billing-overview.tsx:131
 msgid "What the account is billed for, by service. Open a service for its rates."

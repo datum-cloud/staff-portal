@@ -710,8 +710,8 @@ export function summarizeBalance(balance: BillingAccountBalance) {
 }
 
 /**
- * One credit grant. Billing keeps no running balance on a grant: what's
- * used and left comes from the balance, when the provider serves it.
+ * One credit grant, with what's used and left of it as of the last invoice:
+ * from the balance when it's served, else from the grant's own status.
  */
 export function summarizeCreditGrant(
   grant: ComMiloapisBillingV1Alpha1CreditGrant,
@@ -734,8 +734,12 @@ export function summarizeCreditGrant(
     effectiveAt: grant.status?.effectiveAt ?? null,
     // Null when the grant never expires.
     expiresAt: grant.status?.expiresAt ?? null,
-    used: ledger?.used ?? null,
-    remaining: ledger?.remaining ?? null,
+    used: ledger?.used ?? grant.status?.used ?? null,
+    // An expired grant keeps what's left until the invoice for the month it
+    // expired in has gone out.
+    remaining: ledger?.remaining ?? grant.status?.remaining ?? null,
+    // The only services it pays for; null when it pays for anything.
+    services: grant.spec.services ?? null,
   };
 }
 

@@ -427,9 +427,15 @@ describe('getBillingAccountCredits', () => {
   });
   const balancePath = `${ORG}/apis/usage.billing.miloapis.com/v1alpha1/namespaces/organization-org-acme/billingaccountbalances/acme`;
 
-  it("lists the grants without what's left when the balance isn't served", async () => {
+  it("takes what's left from each grant when the balance isn't served", async () => {
+    const used = {
+      ...grant('goodwill', 'acme'),
+      status: { phase: 'Active', used: '25.00', remaining: '75.00' },
+    };
     serve({
-      [`${ORG_BILLING}/creditgrants`]: { items: [grant('goodwill', 'acme'), grant('x', 'other')] },
+      [`${ORG_BILLING}/creditgrants`]: {
+        items: [used, { ...grant('new', 'acme'), status: undefined }, grant('x', 'other')],
+      },
     });
     const result = await run('getBillingAccountCredits', {
       orgName: 'org-acme',
@@ -439,8 +445,11 @@ describe('getBillingAccountCredits', () => {
     expect(result.balance).toBeNull();
     expect(result.balanceError).toContain("isn't served");
     expect(result).toMatchObject({
-      grantCount: 1,
-      grants: [{ name: 'goodwill', reason: 'Goodwill', remaining: null }],
+      grantCount: 2,
+      grants: [
+        { name: 'goodwill', reason: 'Goodwill', used: '25.00', remaining: '75.00' },
+        { name: 'new', remaining: null },
+      ],
     });
   });
 

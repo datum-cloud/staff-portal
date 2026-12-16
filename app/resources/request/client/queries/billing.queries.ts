@@ -12,6 +12,7 @@ import {
   billingArrangementListForOrgQuery,
   billingEntitlementForAccountQuery,
   changeContractFees,
+  cancelCredit,
   changeInvoiceDraft,
   contractDraftQuery,
   contractOfferListQuery,
@@ -19,7 +20,9 @@ import {
   createBillingArrangementDecline,
   createOffer,
   createSeparateInvoice,
+  creditListForAccountQuery,
   deleteInvoiceDraft,
+  giveCredit,
   discardContractDraft,
   invoiceDraftListForAccountQuery,
   invoiceListForOrgQuery,
@@ -45,6 +48,7 @@ import {
   type SetUpContractInput,
 } from '../apis/billing.api';
 import type { ContactMergePatch } from '@/features/billing/lib/contact-details';
+import { creditPhase, type CreditGrant } from '@/features/billing/lib/credits';
 import {
   isSettling,
   type InvoiceDraft,
@@ -76,6 +80,8 @@ export const billingQueryKeys = {
   invoices: (orgName: string) => ['billing-accounts', 'invoices', orgName] as const,
   invoiceDrafts: (orgName: string, accountName: string) =>
     ['billing-accounts', 'invoice-drafts', orgName, accountName] as const,
+  credits: (orgName: string, accountName: string) =>
+    ['billing-accounts', 'credits', orgName, accountName] as const,
   offers: {
     all: ['offers'] as const,
     list: (params?: ListQueryParams) => ['offers', 'list', params] as const,
@@ -611,3 +617,41 @@ export const useDeleteInvoiceDraftMutation = (orgName: string, accountName: stri
   useInvoiceDraftMutation(orgName, accountName, (name: string) =>
     deleteInvoiceDraft(orgName, name)
   );
+
+// ─── Credits ─────────────────────────────────────────────────────────────────
+
+/** The account's credits, read again soon while billing has yet to look at one. */
+export const useCreditListForAccountQuery = (
+  orgName: string,
+  accountName: string,
+  { enabled = true }: { enabled?: boolean } = {}
+) =>
+  useQuery({
+    queryKey: billingQueryKeys.credits(orgName, accountName),
+    queryFn: () => creditListForAccountQuery(orgName, accountName),
+    enabled: enabled && !!orgName && !!accountName,
+    staleTime: 30 * 1000,
+    refetchInterval: (query) =>
+      query.state.data?.items.some((credit) => creditPhase(credit) === 'Pending')
+        ? INVOICE_DRAFT_SETTLING_INTERVAL
+        : false,
+  });
+
+const useCreditMutation = <Input, Result>(
+  orgName: string,
+  accountName: string,
+  mutationFn: (input: Input) => Promise<Result>
+) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: billingQueryKeys.credits(orgName, accountName) }),
+  });
+};
+
+export const useGiveCreditMutation = (orgName: string, accountName: string) =>
+  useCreditMutation(orgName, accountName, (spec: CreditGrant['spec']) => giveCredit(orgName, spec));
+
+export const useCancelCreditMutation = (orgName: string, accountName: string) =>
+  useCreditMutation(orgName, accountName, (name: string) => cancelCredit(orgName, name));

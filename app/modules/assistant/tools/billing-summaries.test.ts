@@ -975,8 +975,9 @@ describe('credits', () => {
       expiresAt: '2027-01-01T00:00:00Z',
       used: '20.00',
       remaining: '80.00',
+      services: null,
     });
-    // Without the balance, what's left isn't known.
+    // Without the balance or a status, what's left isn't known.
     expect(summarizeCreditGrants(grants, null).grants[1]).toMatchObject({
       used: null,
       remaining: null,
