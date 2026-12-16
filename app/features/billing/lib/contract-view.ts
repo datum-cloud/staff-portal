@@ -8,9 +8,11 @@ import {
   type Invoice,
 } from '../utils';
 import {
+  contractFeeName,
   contractInvoiceDay,
   discountedFeeTotal,
   feeEndsAt,
+  feeLabel,
   addMonthsClamped,
   getContractFees,
   isContractDraft,
@@ -76,7 +78,7 @@ const validDate = (value: string | undefined): Date | undefined => {
   return date && !Number.isNaN(date.getTime()) ? date : undefined;
 };
 
-/** How each pricing in an Offer's snapshot is taxed, by pricing name. */
+/** How each pricing in an Offer's snapshot is taxed, by pricing name: the same wherever it's supplied. */
 const offerTaxByPricing = (
   offer: ComMiloapisBillingV1Alpha1Offer | null | undefined
 ): Map<string, PricingTax> =>
@@ -118,7 +120,10 @@ export const accountContractFees = (
   // A contract that only bills usage has none.
   const published = contract.fees ?? [];
   const discounts = new Map(
-    (account.status?.discounts ?? []).map((discount) => [discount.name, discount.percentage])
+    (account.status?.discounts ?? []).map((discount) => [
+      contractFeeName(discount),
+      discount.percentage,
+    ])
   );
   const offerTax = offerTaxByPricing(offer);
   // The list fee a customer's own amount is for isn't published on the
@@ -134,8 +139,10 @@ export const accountContractFees = (
     return [
       {
         ...(endsAt ? { endsAt } : {}),
-        name: fee.name,
-        label: fee.displayName || fee.name,
+        name: contractFeeName(fee),
+        pricing: fee.name,
+        label: feeLabel(fee.displayName || fee.name, fee.location),
+        ...(fee.location ? { location: fee.location } : {}),
         chargeType: fee.chargeType,
         amount,
         quantity: fee.quantity && fee.quantity > 0 ? fee.quantity : 1,
@@ -144,7 +151,7 @@ export const accountContractFees = (
         ...(tax ? { tax } : {}),
         serviceRef: fee.serviceRef || undefined,
         basedOn: basedOn.get(fee.name) || undefined,
-        discount: discounts.get(fee.name) || undefined,
+        discount: discounts.get(contractFeeName(fee)) || undefined,
         description: fee.description?.trim() || undefined,
         ...(fee.chargeType === 'OneTime' && fee.servicePeriod
           ? { servicePeriod: { ...fee.servicePeriod } }

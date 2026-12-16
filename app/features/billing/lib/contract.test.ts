@@ -335,6 +335,38 @@ describe('getContractFees', () => {
   });
 });
 
+describe('a pricing charged at two locations', () => {
+  const at = (location: string, quantity: number) => ({
+    ...fixed('rack', 'Recurring', '900.00', 'Rack'),
+    key: `rack-${location}`,
+    location,
+    quantity,
+  });
+
+  it('is two fees, told apart by their keys', () => {
+    const fees = getContractFees(offer([at('east', 2), at('west', 1)]));
+    expect(fees.map((f) => [f.name, f.pricing, f.label, f.displayName, f.quantity])).toEqual([
+      ['rack-east', 'rack', 'Rack · east', 'Rack', 2],
+      ['rack-west', 'rack', 'Rack · west', 'Rack', 1],
+    ]);
+  });
+
+  it("is two refs, with a key only when it isn't the one billing gives it", () => {
+    const { servicePricingRefs } = contractOfferPlan({
+      namespace: 'milo-system',
+      fees: [
+        { name: 'rack', chargeType: 'Recurring', location: 'east', key: 'rack-east' },
+        { name: 'rack-2', chargeType: 'Recurring', location: 'west', key: 'rack-west' },
+      ],
+      usageRefs: [],
+    });
+    expect(servicePricingRefs).toEqual([
+      { name: 'rack', namespace: 'milo-system', location: 'east' },
+      { name: 'rack-2', namespace: 'milo-system', location: 'west', key: 'rack-west' },
+    ]);
+  });
+});
+
 describe('getUsagePricingRefs', () => {
   it('keeps the usage refs with their discounts', () => {
     const refs = getUsagePricingRefs(

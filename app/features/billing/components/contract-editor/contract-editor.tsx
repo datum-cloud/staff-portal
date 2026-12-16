@@ -22,7 +22,8 @@ import {
 import {
   buildListFeePlan,
   isPricedPerContract,
-  listFeeNames,
+  feeOptionsByLocation,
+  listFeeKeys,
   listFeeOptions,
   listFeeRowsFromOffer,
   rowServicePeriod,
@@ -260,8 +261,8 @@ function ContractEditorForm({
   // a pricing added or removed meanwhile would otherwise shift the rows.
   const [{ usageOptions, feeOptions }] = useState(() => ({
     usageOptions: listUsageMeterOptions(pricings),
-    feeOptions: listFeeOptions(pricings).filter(
-      (option) => allowOneTime || option.chargeType === 'Recurring'
+    feeOptions: feeOptionsByLocation(
+      listFeeOptions(pricings).filter((option) => allowOneTime || option.chargeType === 'Recurring')
     ),
   }));
   const services = useMemo<ServiceOption[]>(
@@ -285,9 +286,10 @@ function ContractEditorForm({
   const listFeeRows = listFeeRowsFromOffer(feeOptions, pickFrom);
   // Fees the price list's rows show stay there; the rest are the contract's
   // own, including any whose list fee has gone, so saving keeps them.
-  const listedFees = base ? listFeeNames(listFeeRows) : new Set<string>();
+  const listedFees = base ? listFeeKeys(listFeeRows) : new Set<string>();
   const currentFees = getContractFees(base).filter(
-    (fee) => (allowOneTime || fee.chargeType === 'Recurring') && !listedFees.has(fee.name)
+    (fee) =>
+      (allowOneTime || fee.chargeType === 'Recurring') && !listedFees.has(fee.key ?? fee.name)
   );
   const currentFeeByName = new Map(currentFees.map((fee) => [fee.name, fee]));
   // Usage the price list can't show, such as a pricing being deleted, is
@@ -301,7 +303,7 @@ function ContractEditorForm({
 
   const defaultFees: ContractFeeRow[] = base
     ? currentFees.map((fee) => ({
-        label: fee.label,
+        label: fee.displayName ?? fee.label,
         chargeType: fee.chargeType,
         // Fees the contract charges now keep their timing: in advance for
         // one from before the choice existed, as billing reads it.
@@ -315,7 +317,8 @@ function ContractEditorForm({
         sku: fee.sku ?? '',
         ...taxFields(fee.tax),
         serviceRef: fee.serviceRef ?? NO_SERVICE,
-        existingPricing: fee.name,
+        existingFee: fee.name,
+        location: fee.location,
       }))
     : [];
 
@@ -372,9 +375,7 @@ function ContractEditorForm({
       displayName: t`${getBillingAccountDisplayName(account)} offer`,
       fees: [
         ...values.fees.map((fee) => {
-          const existing = fee.existingPricing
-            ? currentFeeByName.get(fee.existingPricing)
-            : undefined;
+          const existing = fee.existingFee ? currentFeeByName.get(fee.existingFee) : undefined;
           return {
             label: fee.label.trim(),
             chargeType: fee.chargeType,
@@ -384,8 +385,12 @@ function ContractEditorForm({
             sku: fee.sku.trim() || undefined,
             tax: rowTax(fee),
             serviceRef: fee.serviceRef === NO_SERVICE ? undefined : fee.serviceRef,
-            existingPricing: existing && sameFeePricing(fee, existing) ? existing.name : undefined,
+            existingPricing:
+              existing && sameFeePricing(fee, existing) ? existing.pricing : undefined,
             key: lineKeyFor(fee, existing),
+            location: fee.location,
+            // Billing only takes a line at a location its pricing is sold at.
+            ...(fee.location ? { locations: [fee.location] } : {}),
             ...(fee.chargeType === 'Recurring'
               ? {
                   interval: fee.interval,

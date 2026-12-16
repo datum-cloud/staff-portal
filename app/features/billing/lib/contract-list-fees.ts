@@ -55,6 +55,10 @@ export interface ListFeeOption {
   description: string;
   /** The pricing's notes, for staff only and never shown to customers, or ''. */
   notes: string;
+  /** The Locations it's sold at; empty for one that isn't sold by location. */
+  locations: string[];
+  /** The one this option is for, once split by feeOptionsByLocation. */
+  location?: string;
 }
 
 const isFeeChargeType = (value: string | undefined): value is FeeChargeType =>
@@ -88,8 +92,25 @@ export const feeOptionFromPricing = (pricing: ServicePricing): ListFeeOption | u
     ...(spec.chargeType === 'Recurring' ? { interval: spec.interval ?? 'monthly' } : {}),
     description: spec.description?.trim() ?? '',
     notes: spec.notes?.trim() ?? '',
+    locations: (spec.locations ?? []).map((location) => location.name),
   };
 };
+
+/**
+ * The price list's fees with one sold by location split into one for each
+ * place, so a contract can charge it at several, each with its own quantity
+ * and price. Billing needs a location for such a fee.
+ */
+export const feeOptionsByLocation = (options: ListFeeOption[]): ListFeeOption[] =>
+  options.flatMap((option) =>
+    option.locations.length > 0
+      ? option.locations.map((location) => ({ ...option, location }))
+      : [option]
+  );
+
+/** What tells an option, or the form's row for it, from the rest. */
+export const feeOptionKey = ({ name, location }: { name: string; location?: string }) =>
+  location ? `${name}@${location}` : name;
 
 /**
  * The price list's fees, by service, one-time first: list pricings only,
@@ -114,6 +135,8 @@ export const listFeeOptions = (pricings: ServicePricing[]): ListFeeOption[] =>
 export interface ListFeeRow {
   /** The list pricing. */
   name: string;
+  /** The Location it's for, when it's sold by location. */
+  location?: string;
   /** Whether the contract charges it. */
   selected: boolean;
   /** How many, as typed. */
@@ -167,21 +190,22 @@ export const rowServicePeriod = (row: {
   row.setPeriod ? { start: row.periodStart, end: row.periodEnd } : undefined;
 
 /**
- * The form's starting rows: each list fee ticked if `offer` charges it, or a
- * customer fee based on it, with its quantity, discount, timing and supply
- * date. A row takes the first such ref; any other for the same list fee is
- * left to listFeeNames. A ref without a timing is billed in advance, as
+ * The form's starting rows: each list fee ticked if `offer` charges it at
+ * the option's location, or a customer fee based on it, with its quantity,
+ * discount, timing and supply date. A row takes the first such ref; any
+ * other for the same list fee is left to listFeeKeys. A ref without a timing is billed in advance, as
  * billing reads it; an unticked row starts in arrears, as new fees do.
  */
 export const listFeeRowsFromOffer = (
   options: ListFeeOption[],
   offer: ComMiloapisBillingV1Alpha1Offer | null | undefined
 ): ListFeeRow[] => {
-  const snapshots = new Map((offer?.spec?.servicePricings ?? []).map((s) => [s.name, s]));
+  const snapshots = new Map((offer?.spec?.servicePricings ?? []).map((s) => [feeOptionKey(s), s]));
   const refs = offer?.spec?.servicePricingRefs ?? [];
   return options.map((option) => {
     const blank: ListFeeRow = {
       name: option.name,
+      ...(option.location ? { location: option.location } : {}),
       selected: false,
       quantity: '1',
       discount: '',
@@ -192,7 +216,8 @@ export const listFeeRowsFromOffer = (
       ...unsetServicePeriod,
     };
     for (const ref of refs) {
-      const snap = snapshots.get(ref.name);
+      if ((ref.location ?? '') !== (option.location ?? '')) continue;
+      const snap = snapshots.get(feeOptionKey(ref));
       const quantity = String(snap?.quantity || ref.quantity || 1);
       const discount = discountText(ref.discount?.percentage);
       const billingTiming = ref.billingTiming ?? snap?.billingTiming ?? 'InAdvance';
@@ -232,18 +257,13 @@ export const listFeeRowsFromOffer = (
 };
 
 /**
- * The offer's fees the price list's rows account for, from the rows
- * listFeeRowsFromOffer built for it. Any other fee, such as a second one
- * for the same list fee, or one whose list fee has gone, stays one of the
+ * The service keys of the offer's fees the price list's rows account for,
+ * from the rows listFeeRowsFromOffer built for it. Any other fee, such as a
+ * second one for the same list fee, or one whose list fee has gone, stays one of the
  * contract's own fees, so saving keeps it.
  */
-export const listFeeNames = (rows: ListFeeRow[]): Set<string> =>
-  new Set(
-    rows
-      .filter((row) => row.selected)
-      .map((row) => (row.custom ? (row.currentPricing ?? '') : row.name))
-      .filter(Boolean)
-  );
+export const listFeeKeys = (rows: ListFeeRow[]): Set<string> =>
+  new Set(rows.flatMap((row) => (row.selected && row.currentKey ? [row.currentKey] : [])));
 
 /** A fee for the contract's Offer: a list fee, or the customer's own. */
 export interface PlannedListFee {
@@ -270,6 +290,10 @@ export interface PlannedListFee {
   existingPricing?: string;
   /** For a customer fee to create: the list fee it's based on. */
   basedOn?: string;
+  /** Where it's supplied, for a fee sold by location. */
+  location?: string;
+  /** For a customer fee to create: where its list fee is sold, which it has to match. */
+  locations?: string[];
   /** The service key it keeps, for a fee the contract already charges. */
   key?: string;
 }
@@ -288,10 +312,10 @@ export const buildListFeePlan = (
   options: ListFeeOption[],
   current?: ComMiloapisBillingV1Alpha1Offer | null
 ): PlannedListFee[] => {
-  const optionByName = new Map(options.map((option) => [option.name, option]));
+  const optionByKey = new Map(options.map((option) => [feeOptionKey(option), option]));
   const snapshots = new Map((current?.spec?.servicePricings ?? []).map((s) => [s.name, s]));
   return rows.flatMap((row): PlannedListFee[] => {
-    const option = optionByName.get(row.name);
+    const option = optionByKey.get(feeOptionKey(row));
     if (!row.selected || !option) return [];
     const amount = listFeeRowAmount(row, option);
     const fee: PlannedListFee = {
@@ -305,6 +329,7 @@ export const buildListFeePlan = (
       serviceRef: option.serviceRef || undefined,
       discount: parseDiscount(row.discount),
       ...(row.currentKey ? { key: row.currentKey } : {}),
+      ...(option.location ? { location: option.location } : {}),
       ...(option.chargeType === 'Recurring'
         ? {
             interval: option.interval ?? 'monthly',
@@ -323,6 +348,13 @@ export const buildListFeePlan = (
     ) {
       return [{ ...fee, amount: kept.spec.amount ?? '', existingPricing: kept.name }];
     }
-    return [{ ...fee, amount: toPricingAmount(amount), basedOn: option.name }];
+    return [
+      {
+        ...fee,
+        amount: toPricingAmount(amount),
+        basedOn: option.name,
+        ...(option.locations.length > 0 ? { locations: option.locations } : {}),
+      },
+    ];
   });
 };

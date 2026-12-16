@@ -306,6 +306,57 @@ describe('contractNextInvoice', () => {
   });
 });
 
+describe('contractServiceChanges for a fee at two locations', () => {
+  const rack = (name: string, location: string, amount: string, basedOn?: string) =>
+    recurring(name, 'Rack', amount, {
+      serviceRef: COLO,
+      location,
+      key: `rack-${location}`,
+      basedOn,
+    });
+
+  it('reprices the one that changed, and leaves the other', () => {
+    const before = version('contract-v1', '2026-11-12T00:00:00Z', [
+      rack('rack', 'east', '900.00'),
+      rack('rack', 'west', '900.00'),
+    ]);
+    const after = version('contract-v2', '2026-11-20T00:00:00Z', [
+      rack('rack', 'east', '900.00'),
+      rack('v2-rack', 'west', '800.00', 'rack'),
+    ]);
+    const versions = [
+      { offer: before, effectiveAt: startsAt },
+      { offer: after, effectiveAt: changeAt },
+    ];
+    const changes = contractServiceChanges({ versions, listPricings, startsAt });
+    expect([...(changes?.changes ?? [])].map(([name, { kind }]) => [name, kind])).toEqual([
+      ['rack-west', 'price'],
+    ]);
+    expect(day(changes?.since.get('rack-east'))).toBe('2026-11-12');
+    expect(changes?.removedFees).toEqual([]);
+  });
+
+  it("doesn't take one at another location for the same fee", () => {
+    const versions = [
+      {
+        offer: version('contract-v1', '2026-11-12T00:00:00Z', [
+          rack('v1-rack', 'east', '800.00', 'rack'),
+        ]),
+        effectiveAt: startsAt,
+      },
+      {
+        offer: version('contract-v2', '2026-11-20T00:00:00Z', [
+          rack('v2-rack', 'west', '800.00', 'rack'),
+        ]),
+        effectiveAt: changeAt,
+      },
+    ];
+    const changes = contractServiceChanges({ versions, listPricings, startsAt });
+    expect(changes?.changes.get('rack-west')?.kind).toBe('starts');
+    expect(changes?.removedFees.map(({ fee }) => fee.name)).toEqual(['rack-east']);
+  });
+});
+
 describe('contractServiceChanges', () => {
   const versions = contractVersions({
     contract: pendingContract,

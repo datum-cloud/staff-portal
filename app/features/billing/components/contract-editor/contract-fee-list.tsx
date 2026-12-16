@@ -119,6 +119,11 @@ export function ContractFeeList({
                     onClick={() => remove(index)}
                   />
                 </div>
+                {fees[index]?.location ? (
+                  <Text size="xs" textColor="muted">
+                    <Trans>Supplied at {fees[index].location}</Trans>
+                  </Text>
+                ) : null}
                 <div className="grid grid-cols-2 items-start gap-2 sm:grid-cols-[8rem_8rem_9rem_9rem]">
                   <Form.Field name={`fees.${index}.chargeType`} label={t`Charged`} required>
                     <Form.Select>

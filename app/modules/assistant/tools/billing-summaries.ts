@@ -8,6 +8,7 @@ import {
 import {
   CONTRACT_CURRENCY,
   contractBillingDay,
+  contractFeeName,
   contractInvoiceDay,
   discountedFeeTotal,
   draftPublishProblem,
@@ -1350,7 +1351,10 @@ export function summarizeFleetContract(account: BillingAccount, now: Date, withi
   const term = withoutOfferAfter(summarizeContractTerm(account, undefined));
   const renewal = summarizeContractRenewal(account);
   const discounts = new Map(
-    (account.status?.discounts ?? []).map((discount) => [discount.name, discount.percentage])
+    (account.status?.discounts ?? []).map((discount) => [
+      contractFeeName(discount),
+      discount.percentage,
+    ])
   );
   const fees = contract.fees ?? [];
   // A fee with no end, or whose last period isn't over yet.
@@ -1404,7 +1408,7 @@ export function summarizeFleetContract(account: BillingAccount, now: Date, withi
           chargeType: fee.chargeType,
           amount: Number.parseFloat(fee.amount),
           quantity: fee.quantity,
-          discount: discounts.get(fee.name) || undefined,
+          discount: discounts.get(contractFeeName(fee)) || undefined,
         }),
       }))
     ),
