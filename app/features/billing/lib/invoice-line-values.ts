@@ -499,6 +499,14 @@ export const chargeItemOptions = (
   };
 };
 
+/** The catalog item a line form's item names; none for a custom one. */
+export const chargeItem = (options: ChargeItemOptions, item: string): ListFeeOption | undefined => {
+  const name = catalogPricingName(item);
+  return name
+    ? [...options.accountPrices, ...options.catalog].find((option) => option.name === name)
+    : undefined;
+};
+
 /**
  * A pricing's amount as a price to charge: at least two places, and every
  * one it has up to twelve; as it is when it has more, which billing refuses.

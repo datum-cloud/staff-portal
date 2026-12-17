@@ -1,4 +1,5 @@
-import type { LineFormValues } from '../../lib/invoice-drafts';
+import type { ListFeeOption } from '../../lib/contract-list-fees';
+import { isNeverTaxed, type LineFormValues } from '../../lib/invoice-drafts';
 import {
   CHARGE_PERIOD_MAX_YEARS_AHEAD,
   CHARGE_PERIOD_MAX_YEARS_BACK,
@@ -21,12 +22,17 @@ import { z } from 'zod';
 /**
  * The line dialog's schema: billing's rules for a staff line, checked as
  * staff type, so most refusals never reach the webhook. Billing checks them
- * all again.
+ * all again. `itemOf` finds the catalog item picked, which says whether the
+ * line needs a location and whether leaving out tax needs a reason.
  */
-export const buildLineSchema = (now: Date) =>
+export const buildLineSchema = (
+  now: Date,
+  itemOf: (item: string) => ListFeeOption | undefined = () => undefined
+) =>
   z
     .object({
       item: z.string(),
+      location: z.string().default(''),
       description: z.string(),
       quantity: z.string(),
       unitAmount: z.string(),
@@ -46,6 +52,10 @@ export const buildLineSchema = (now: Date) =>
 
       if (!values.item.trim()) {
         issue('item', t`Pick a catalog item, or type a name for a custom one.`);
+      }
+      const item = itemOf(values.item);
+      if (item && item.locations.length > 0 && !values.location) {
+        issue('location', t`Pick where it's supplied.`);
       }
       const description = values.description.trim();
       if (!description) {
@@ -94,7 +104,7 @@ export const buildLineSchema = (now: Date) =>
       const note = values.note.trim();
       if (note.length > MAX_CHARGE_NOTE) {
         issue('note', t`Keep the note to ${MAX_CHARGE_NOTE} characters.`);
-      } else if (values.notTaxable && !note) {
+      } else if (values.notTaxable && !note && !isNeverTaxed(item)) {
         issue('note', t`Say why the line isn't taxable.`);
       }
 

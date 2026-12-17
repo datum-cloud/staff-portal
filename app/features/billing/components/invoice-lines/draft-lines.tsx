@@ -98,9 +98,9 @@ export function DraftLines({
                       </Badge>
                     ) : null}
                   </div>
-                  {line.addedBy || line.note ? (
+                  {line.location || line.addedBy || line.note ? (
                     <Text as="p" size="xs" textColor="muted" className="break-words">
-                      {[line.addedBy, line.note].filter(Boolean).join(' · ')}
+                      {[line.location, line.addedBy, line.note].filter(Boolean).join(' · ')}
                     </Text>
                   ) : null}
                 </TableCell>
