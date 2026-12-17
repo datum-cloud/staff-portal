@@ -6,10 +6,9 @@
  * instead of `PluginPageOutlet`: there's exactly one page to render, at the
  * host's own `/admin/service-catalog/:name` URL, not a `<Routes>` subtree
  * under a plugin mount — so this wires the same primitives
- * (`LazyPluginComponent`, `PluginErrorBoundary`, `DevPluginBadge`) directly
+ * (`LazyPluginComponent`, `PluginErrorBoundary`) directly
  * rather than going through the mount machinery.
  */
-import { DevPluginBadge } from './dev-plugin-badge';
 import type { PluginRemoteRef } from './federation-host';
 import { LazyPluginComponent } from './lazy-plugin-component';
 import { PAGE_FILL_WRAPPER_CLASSES, usePageFillPassthrough } from './page-fill';
@@ -52,11 +51,6 @@ export function ServiceOverviewOverride({
       ref={fillRef}
       data-page-fill={fill ? '' : undefined}
       className={`relative flex flex-1 flex-col ${PAGE_FILL_WRAPPER_CLASSES}`}>
-      {plugin.devMode && (
-        <div className="absolute top-2 right-4 z-10">
-          <DevPluginBadge />
-        </div>
-      )}
       <PluginErrorBoundary slug={plugin.slug} displayName={plugin.displayName}>
         <LazyPluginComponent
           pluginRef={pluginRef}
