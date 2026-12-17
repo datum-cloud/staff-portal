@@ -205,7 +205,10 @@ const upcoming = (lines: InvoiceDraftLine[]) =>
     },
   }) as InvoiceDraft;
 
-const mountCards = (switched = true) => {
+const mountCards = (
+  switched = true,
+  over: { account?: BillingAccount; entitlement?: BillingEntitlement | null } = {}
+) => {
   client.setConfig({ axios: httpClient });
   // The app wraps every form in RHFAdapter (app/root.tsx).
   cy.mount(
@@ -213,8 +216,8 @@ const mountCards = (switched = true) => {
       <div className="flex flex-col gap-4 p-4">
         <InvoiceDraftCards
           orgName="halcyon"
-          account={account}
-          entitlement={entitlement(switched)}
+          account={over.account ?? account}
+          entitlement={over.entitlement === undefined ? entitlement(switched) : over.entitlement}
           now={NOW}
         />
       </div>
@@ -263,6 +266,39 @@ describe('InvoiceDraftCards', () => {
     fakeBilling([upcoming([cabinets])]);
     mountCards(false);
     cy.contains('Upcoming invoice').should('not.exist');
+  });
+
+  it('lets staff invoice an account with no Offer, which has no upcoming invoice', () => {
+    fakeBilling([]);
+    mountCards(false, { entitlement: null });
+    cy.contains('This account has no Offer').should('be.visible');
+    cy.contains('Upcoming invoice').should('not.exist');
+    cy.contains('button', 'Invoice services now').should('not.exist');
+
+    cy.contains('button', 'New invoice').click();
+    typeCustomItem('Cage build', '1000');
+    cy.contains('[role="dialog"] button', 'Add line').click();
+    cy.wait('@create')
+      .its('request.body.spec')
+      .should((spec) => {
+        expect(spec.send).to.equal('Manual');
+        expect(spec.billingAccountRef.name).to.equal('halcyon');
+      });
+    cy.contains('tr', 'To pay').should('contain.text', '$1,100.00');
+    cy.contains('button', 'Review and send').click();
+    cy.contains('[role="dialog"] button', 'Send invoice').click();
+    cy.wait('@patch').its('request.body.spec.send').should('equal', 'Now');
+  });
+
+  it('shows nothing for an account with no Offer that can’t be invoiced', () => {
+    fakeBilling([]);
+    cy.intercept('GET', '**/invoicedrafts?*', ok({ items: [] })).as('drafts');
+    mountCards(false, {
+      account: { ...account, status: { conditions: [] } } as unknown as BillingAccount,
+      entitlement: null,
+    });
+    cy.wait('@drafts');
+    cy.contains('Separate invoices').should('not.exist');
   });
 
   it('adds a line to the upcoming invoice, keeping billing’s', () => {

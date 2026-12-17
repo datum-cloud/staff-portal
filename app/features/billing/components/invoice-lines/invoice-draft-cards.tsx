@@ -5,6 +5,7 @@ import {
   canSend,
   defaultLinePeriod,
   draftServiceKeys,
+  hasNoOffer,
   heldInvoices,
   holdReasons,
   isBuilt,
@@ -79,8 +80,9 @@ const draftName = (draft: InvoiceDraft) => draft.metadata?.name ?? '';
  * The account's invoices that haven't gone out, for staff: any billing held
  * because they look wrong, for them to put right and release, the upcoming
  * one billing builds, which they can add lines to, and separate invoices
- * they prepare and send themselves. Shows nothing for an account OpenMeter still
- * invoices, or staff who can't read drafts.
+ * they prepare and send themselves. An account with no Offer has only the
+ * separate ones. Shows nothing for an account OpenMeter still invoices, or
+ * staff who can't read drafts.
  */
 export function InvoiceDraftCards({
   orgName,
@@ -95,7 +97,8 @@ export function InvoiceDraftCards({
 }) {
   const accountName = account.metadata?.name ?? '';
   const name = getBillingAccountDisplayName(account);
-  const enabled = isInvoicedByBilling(entitlement);
+  const invoicedByBilling = isInvoicedByBilling(entitlement);
+  const enabled = invoicedByBilling || hasNoOffer(entitlement);
   const draftsQuery = useInvoiceDraftListForAccountQuery(orgName, accountName, { enabled });
   const createInvoice = useCreateSeparateInvoiceMutation(orgName, accountName);
   const changeDraft = useChangeInvoiceDraftMutation(orgName, accountName);
@@ -103,7 +106,9 @@ export function InvoiceDraftCards({
   const [open, setOpen] = useState<Open | null>(null);
   const close = () => setOpen(null);
   // The services staff can invoice now: the fees on the account's Offer.
-  const offerQuery = useOfferDetailQuery(enabled ? (entitlement?.spec?.offerRef?.name ?? '') : '');
+  const offerQuery = useOfferDetailQuery(
+    invoicedByBilling ? (entitlement?.spec?.offerRef?.name ?? '') : ''
+  );
   const fees = getContractFees(offerQuery.data);
 
   // One that has gone out is in the invoices list now, so read that again.
@@ -126,6 +131,10 @@ export function InvoiceDraftCards({
   const held = heldInvoices(drafts);
   const upcoming = upcomingInvoice(drafts);
   const separate = separateInvoices(drafts);
+  const canInvoice = isInvoiceWriterReady(account);
+  // With no Offer and no way to be invoiced, there's nothing to show or do.
+  if (!invoicedByBilling && !canInvoice && separate.length === 0) return null;
+
   const currentPeriod = defaultLinePeriod(account, entitlement, now);
   const actions = {
     onAdd: (draft: InvoiceDraft) => setOpen({ dialog: 'add', draft }),
@@ -187,51 +196,59 @@ export function InvoiceDraftCards({
         </SectionCard>
       ) : null}
 
-      <SectionCard
-        title={<Trans>Upcoming invoice</Trans>}
-        description={
-          upcoming ? (
-            <Trans>
-              Goes out on {formatUtcDay(upcoming.spec?.date)}. Only staff can see it until then.
-            </Trans>
-          ) : undefined
-        }
-        action={
-          <div className="flex items-center gap-2">
-            {canMoveInvoiceDay(entitlement) ? (
-              <Button
-                type="quaternary"
-                theme="borderless"
-                size="small"
-                htmlType="button"
-                onClick={() => setOpen({ dialog: 'day' })}>
-                <Trans>Change invoice day</Trans>
-              </Button>
-            ) : null}
-            {upcoming && canEditLines(upcoming) ? (
-              <AddLineButton onClick={() => actions.onAdd(upcoming)} />
-            ) : null}
-          </div>
-        }>
-        <CardQueryState
-          isLoading={draftsQuery.isLoading}
-          isError={draftsQuery.isError}
-          isEmpty={!upcoming}
-          compactEmpty
-          skeleton={<TableRowsSkeleton />}
-          error={<Trans>Couldn&apos;t load the upcoming invoice</Trans>}
-          empty={<Trans>Billing hasn&apos;t started the next invoice yet.</Trans>}>
-          {upcoming ? <DraftBody orgName={orgName} draft={upcoming} {...actions} /> : null}
-        </CardQueryState>
-      </SectionCard>
+      {invoicedByBilling ? (
+        <SectionCard
+          title={<Trans>Upcoming invoice</Trans>}
+          description={
+            upcoming ? (
+              <Trans>
+                Goes out on {formatUtcDay(upcoming.spec?.date)}. Only staff can see it until then.
+              </Trans>
+            ) : undefined
+          }
+          action={
+            <div className="flex items-center gap-2">
+              {canMoveInvoiceDay(entitlement) ? (
+                <Button
+                  type="quaternary"
+                  theme="borderless"
+                  size="small"
+                  htmlType="button"
+                  onClick={() => setOpen({ dialog: 'day' })}>
+                  <Trans>Change invoice day</Trans>
+                </Button>
+              ) : null}
+              {upcoming && canEditLines(upcoming) ? (
+                <AddLineButton onClick={() => actions.onAdd(upcoming)} />
+              ) : null}
+            </div>
+          }>
+          <CardQueryState
+            isLoading={draftsQuery.isLoading}
+            isError={draftsQuery.isError}
+            isEmpty={!upcoming}
+            compactEmpty
+            skeleton={<TableRowsSkeleton />}
+            error={<Trans>Couldn&apos;t load the upcoming invoice</Trans>}
+            empty={<Trans>Billing hasn&apos;t started the next invoice yet.</Trans>}>
+            {upcoming ? <DraftBody orgName={orgName} draft={upcoming} {...actions} /> : null}
+          </CardQueryState>
+        </SectionCard>
+      ) : null}
 
       <SectionCard
         title={<Trans>Separate invoices</Trans>}
         description={
-          <Trans>Invoices you send yourself, apart from the account&apos;s usual one.</Trans>
+          invoicedByBilling ? (
+            <Trans>Invoices you send yourself, apart from the account&apos;s usual one.</Trans>
+          ) : (
+            <Trans>
+              Invoices you send yourself. This account has no Offer, so it gets no others.
+            </Trans>
+          )
         }
         action={
-          isInvoiceWriterReady(account) ? (
+          canInvoice ? (
             <div className="flex items-center gap-2">
               {fees.length > 0 ? (
                 <Button
