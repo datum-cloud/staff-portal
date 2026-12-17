@@ -13,6 +13,7 @@ import {
   billingEntitlementForAccountQuery,
   changeContractFees,
   cancelCredit,
+  billingAccountLedgerQuery,
   changeInvoiceDraft,
   contractDraftQuery,
   contractOfferListQuery,
@@ -76,6 +77,8 @@ export const billingQueryKeys = {
   paymentMethods: (orgName: string) => ['billing-accounts', 'payment-methods', orgName] as const,
   paymentMethodsAll: ['billing-accounts', 'payment-methods', 'all'] as const,
   invoices: (orgName: string) => ['billing-accounts', 'invoices', orgName] as const,
+  ledger: (orgName: string, accountName: string) =>
+    ['billing-accounts', 'ledger', orgName, accountName] as const,
   invoiceDrafts: (orgName: string, accountName: string) =>
     ['billing-accounts', 'invoice-drafts', orgName, accountName] as const,
   heldInvoiceDrafts: ['billing-accounts', 'held-invoice-drafts'] as const,
@@ -208,6 +211,15 @@ export const useInvoiceListForOrgQuery = (orgName: string) =>
     queryFn: () => invoiceListForOrgQuery(orgName),
     enabled: !!orgName,
     staleTime: 5 * 60 * 1000,
+  });
+
+/** The account's ledger, or `null` where it isn't served. */
+export const useBillingAccountLedgerQuery = (orgName: string, accountName: string) =>
+  useQuery({
+    queryKey: billingQueryKeys.ledger(orgName, accountName),
+    queryFn: ({ signal }) => billingAccountLedgerQuery(orgName, accountName, signal),
+    enabled: !!orgName && !!accountName,
+    staleTime: 60 * 1000,
   });
 
 /** Cluster-wide payment methods — used to attach Failed status on list views. */

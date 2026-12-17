@@ -6,6 +6,88 @@ export type ClientOptions = {
 };
 
 /**
+ * BillingAccountLedger lists what changed a BillingAccount's balance, in date order, with the balance after each change: invoices issued, payments collected, credit applied, credit notes, refunds, chargebacks, changes to the customer's balance, and invoices voided or written off.
+ *
+ * A BillingAccountLedger is a read-only, non-persisted virtual resource served live by the usage aggregated API server (usage.billing.miloapis.com/v1alpha1). It is read via GET or LIST in the billing account's namespace, using the billing account name as the resource name.
+ *
+ * It's worked out from the account's Invoices and the changes the provider made to the customer's balance, so it can't say something they don't. Events that move no money, such as a failed payment or a reminder, aren't entries.
+ */
+export type ComMiloapisGoBillingApiUsageV1Alpha1BillingAccountLedger = {
+  /**
+   * APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+   */
+  apiVersion?: string;
+  /**
+   * Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+   */
+  kind?: string;
+  metadata?: IoK8sApimachineryPkgApisMetaV1ObjectMeta;
+  status?: ComMiloapisGoBillingApiUsageV1Alpha1BillingAccountLedgerStatus;
+};
+
+/**
+ * BillingAccountLedgerList contains a list of BillingAccountLedger.
+ */
+export type ComMiloapisGoBillingApiUsageV1Alpha1BillingAccountLedgerList = {
+  /**
+   * APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+   */
+  apiVersion?: string;
+  items: Array<ComMiloapisGoBillingApiUsageV1Alpha1BillingAccountLedger>;
+  /**
+   * Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+   */
+  kind?: string;
+  metadata?: IoK8sApimachineryPkgApisMetaV1ListMeta;
+};
+
+/**
+ * BillingAccountLedgerStatus carries an account's ledger. Amounts are decimal strings in Currency, all written with the same number of decimal places: as many as the most precise amount the ledger is worked out from (two for USD, three for KWD, none for JPY). Nothing is rounded, so the entries' amounts add up to the balances exactly as written.
+ */
+export type ComMiloapisGoBillingApiUsageV1Alpha1BillingAccountLedgerStatus = {
+  /**
+   * Aging splits what's owed on the account's Open and PastDue invoices by how long it's been overdue.
+   */
+  aging: ComMiloapisGoBillingApiUsageV1Alpha1LedgerAging;
+  /**
+   * Balance is what the account owes now: OpeningBalance plus every entry's amount. Negative when the account is in credit.
+   */
+  balance: string;
+  /**
+   * BalanceMismatch is how far Balance is from what the account should owe, as a signed decimal string: Balance less the sum of amountDue over the account's Open and PastDue invoices, the customer balance, and the amounts under open chargebacks. Unset when they agree, which they should. A value here means the provider reported something the ledger can't account for.
+   */
+  balanceMismatch?: string;
+  /**
+   * Currency is the ISO 4217 currency code for all amounts. Empty for an account with no invoices.
+   */
+  currency?: string;
+  /**
+   * CustomerBalance is the balance the provider holds for the customer outside any invoice, which it carries onto their next invoice: positive for what they owe, negative for credit. Unset when the provider didn't report it.
+   */
+  customerBalance?: string;
+  /**
+   * Entries are the changes to the balance, oldest first.
+   */
+  entries?: Array<ComMiloapisGoBillingApiUsageV1Alpha1LedgerEntry>;
+  /**
+   * OpeningBalance is what the account owed before the first entry in Entries: zero unless Truncated, when it's the sum of the entries left out.
+   */
+  openingBalance: string;
+  /**
+   * RetrievedAt is when the ledger was worked out.
+   */
+  retrievedAt: IoK8sApimachineryPkgApisMetaV1Time;
+  /**
+   * Totals add up the entries in Entries by kind.
+   */
+  totals: ComMiloapisGoBillingApiUsageV1Alpha1LedgerTotals;
+  /**
+   * Truncated is true when the account has more entries than a ledger returns. Entries then holds the newest, and OpeningBalance carries the rest.
+   */
+  truncated?: boolean;
+};
+
+/**
  * BillingAccountReference names a billing account.
  */
 export type ComMiloapisGoBillingApiUsageV1Alpha1BillingAccountReference = {
@@ -17,6 +99,178 @@ export type ComMiloapisGoBillingApiUsageV1Alpha1BillingAccountReference = {
    * Namespace is the namespace of the billing account. In an organization it defaults to the organization's namespace, and any other namespace is rejected. Platform queries must set it.
    */
   namespace?: string;
+};
+
+/**
+ * LedgerAging splits what's owed on open invoices by how many whole days past their due date they are, as of RetrievedAt: an invoice due a few hours ago is in Overdue1To30, and one due exactly 30 days and some hours ago is too. Each is a decimal string. An invoice with no due date counts as Current.
+ */
+export type ComMiloapisGoBillingApiUsageV1Alpha1LedgerAging = {
+  /**
+   * Current is owed on invoices that aren't due yet.
+   */
+  current: string;
+  /**
+   * Overdue1To30 is owed on invoices 1 to 30 days overdue.
+   */
+  overdue1To30: string;
+  /**
+   * Overdue31To60 is owed on invoices 31 to 60 days overdue.
+   */
+  overdue31To60: string;
+  /**
+   * Overdue61To90 is owed on invoices 61 to 90 days overdue.
+   */
+  overdue61To90: string;
+  /**
+   * OverdueOver90 is owed on invoices more than 90 days overdue.
+   */
+  overdueOver90: string;
+};
+
+/**
+ * LedgerEntry is one change to what a billing account owes.
+ */
+export type ComMiloapisGoBillingApiUsageV1Alpha1LedgerEntry = {
+  /**
+   * Amount is the change, as a signed decimal string: positive adds to what the account owes, negative takes from it.
+   */
+  amount: string;
+  /**
+   * Balance is what the account owed after this entry.
+   */
+  balance: string;
+  /**
+   * DueDate is when an Invoice entry's invoice is due.
+   */
+  dueDate?: IoK8sApimachineryPkgApisMetaV1Time;
+  /**
+   * InvoiceRef names the invoice the entry belongs to. Unset for a change to the customer's balance that isn't tied to one.
+   */
+  invoiceRef?: ComMiloapisGoBillingApiUsageV1Alpha1LedgerInvoiceRef;
+  /**
+   * Payment says how a Payment entry was paid.
+   */
+  payment?: ComMiloapisGoBillingApiUsageV1Alpha1LedgerPayment;
+  /**
+   * Source names the credit note, refund, chargeback or balance change behind the entry.
+   */
+  source?: ComMiloapisGoBillingApiUsageV1Alpha1LedgerSource;
+  /**
+   * Time is when it happened.
+   */
+  time: IoK8sApimachineryPkgApisMetaV1Time;
+  /**
+   * Type is what it records: see LedgerEntryType.
+   */
+  type: string;
+};
+
+/**
+ * LedgerInvoiceRef names an Invoice in the ledger's namespace.
+ */
+export type ComMiloapisGoBillingApiUsageV1Alpha1LedgerInvoiceRef = {
+  /**
+   * Name is the Invoice's name.
+   */
+  name: string;
+  /**
+   * Number is the invoice's number as the customer sees it. Empty when the invoice has none.
+   */
+  number?: string;
+};
+
+/**
+ * LedgerPayment is the payment behind a Payment entry, from the Invoice's status.payments.
+ */
+export type ComMiloapisGoBillingApiUsageV1Alpha1LedgerPayment = {
+  /**
+   * BankName is the bank a bank account is with.
+   */
+  bankName?: string;
+  /**
+   * Brand is a card's network (e.g. "visa").
+   */
+  brand?: string;
+  /**
+   * ID is the provider's identifier for the payment. Empty for a payment worked out from an invoice that doesn't list its payments.
+   */
+  id?: string;
+  /**
+   * Last4 is the last four digits of the card or bank account.
+   */
+  last4?: string;
+  /**
+   * MethodType is how it was paid: Card, BankAccount, BankTransfer, OutOfBand or Other. Empty when the provider doesn't know.
+   */
+  methodType?: string;
+  /**
+   * Reference is what the payer quoted with the payment, such as a bank transfer's remittance reference.
+   */
+  reference?: string;
+};
+
+/**
+ * LedgerSource is the provider's record behind an entry that isn't an invoice or a payment.
+ */
+export type ComMiloapisGoBillingApiUsageV1Alpha1LedgerSource = {
+  /**
+   * Description is a credit note's memo, which the customer already sees on the credit note. A balance change's own note is staff-only in the provider, so the ledger never carries it.
+   */
+  description?: string;
+  /**
+   * ID is the provider's identifier for it: the credit note, refund, dispute or balance change.
+   */
+  id?: string;
+  /**
+   * Number is a credit note's number as the customer sees it.
+   */
+  number?: string;
+  /**
+   * PaymentID is the payment a refund or chargeback is against.
+   */
+  paymentId?: string;
+  /**
+   * Reason is why it happened, such as a credit note's or refund's reason, or a chargeback's reason as the provider gives it.
+   */
+  reason?: string;
+};
+
+/**
+ * LedgerTotals add up a ledger's entries by kind. Each is positive except Adjusted.
+ */
+export type ComMiloapisGoBillingApiUsageV1Alpha1LedgerTotals = {
+  /**
+   * Adjusted is the sum of the BalanceAdjustment entries, signed: positive when staff added more than they credited.
+   */
+  adjusted: string;
+  /**
+   * CreditNotes is what credit notes took off invoices: the CreditNote and RefundCredit entries, less the CreditNoteVoid entries.
+   */
+  creditNotes: string;
+  /**
+   * Credited is the sum of the Credit entries.
+   */
+  credited: string;
+  /**
+   * Disputed is what chargebacks took back and didn't return: the Dispute entries less the DisputeWon entries. A lost chargeback stays in it, and is also in Voided.
+   */
+  disputed: string;
+  /**
+   * Invoiced is the sum of the Invoice entries.
+   */
+  invoiced: string;
+  /**
+   * Paid is the sum of the Payment and Overpayment entries: all the money collected.
+   */
+  paid: string;
+  /**
+   * Refunded is the sum of the Refund entries.
+   */
+  refunded: string;
+  /**
+   * Voided is the sum of the Void, WriteOff and DisputeLost entries.
+   */
+  voided: string;
 };
 
 /**
@@ -55,6 +309,80 @@ export type ComMiloapisGoBillingApiUsageV1Alpha1MeterUsage = {
    * Unit is the unit of every value, from the MeterDefinition.
    */
   unit?: string;
+};
+
+/**
+ * PricedUsageLine is the usage one price of an Offer charges for over part of a query's time range. Amounts are decimal strings in Currency, not rounded:
+ *
+ * amount = amountBeforeDiscounts - discountAmount
+ */
+export type ComMiloapisGoBillingApiUsageV1Alpha1PricedUsageLine = {
+  /**
+   * Amount is what the usage costs after the discount.
+   */
+  amount: string;
+  /**
+   * AmountBeforeDiscounts is what the usage costs at the price.
+   */
+  amountBeforeDiscounts: string;
+  /**
+   * Currency is the ISO 4217 code of the amounts, for example "USD".
+   */
+  currency: string;
+  /**
+   * DiscountAmount is what the Offer's discount takes off: "0" when nothing is.
+   */
+  discountAmount: string;
+  /**
+   * EndTime is the end of the usage priced, exclusive.
+   */
+  endTime: IoK8sApimachineryPkgApisMetaV1Time;
+  /**
+   * Match is the dimension value the price is for, when the pricing has a rate per value, such as one per region. Unset for the catch-all rate and for a pricing with one rate.
+   */
+  match?: ComMiloapisGoBillingApiUsageV1Alpha1UsageDimensionMatch;
+  /**
+   * MeterDefinition is the name of the MeterDefinition the usage was read from.
+   */
+  meterDefinition: string;
+  /**
+   * Offer is the Offer whose price this is.
+   */
+  offer: string;
+  /**
+   * Quantity is the usage in the pricing's unit, after any unit conversion, as a decimal string.
+   */
+  quantity: string;
+  /**
+   * ServiceKey is the key of the Offer line (the service) the price belongs to.
+   */
+  serviceKey: string;
+  /**
+   * ServicePricing is the name of the ServicePricing the Offer line snapshotted.
+   */
+  servicePricing: string;
+  /**
+   * StartTime is the start of the usage priced, inclusive.
+   */
+  startTime: IoK8sApimachineryPkgApisMetaV1Time;
+  /**
+   * Unit is the pricing's unit, such as "vcpu-hour".
+   */
+  unit?: string;
+};
+
+/**
+ * UsageDimensionMatch is the dimension value a usage price is for.
+ */
+export type ComMiloapisGoBillingApiUsageV1Alpha1UsageDimensionMatch = {
+  /**
+   * Dimension is the dimension, such as "region".
+   */
+  dimension: string;
+  /**
+   * Value is its value, such as "us-east".
+   */
+  value: string;
 };
 
 /**
@@ -97,6 +425,38 @@ export type ComMiloapisGoBillingApiUsageV1Alpha1UsagePoint = {
    * Value is the meter's aggregation over the bucket, as a decimal string (for example "18.2").
    */
   value: string;
+};
+
+/**
+ * UsagePricing says which prices apply to the usage a query prices.
+ */
+export type ComMiloapisGoBillingApiUsageV1Alpha1UsagePricing = {
+  /**
+   * Offers lists the Offer that applied to each part of the time range, oldest first. Together they cover it exactly: the first starts at startTime, each starts where the one before it ends, and the last ends at endTime. An Offer change mid-period is two entries.
+   */
+  offers: Array<ComMiloapisGoBillingApiUsageV1Alpha1UsagePricingOffer>;
+  /**
+   * TierStartTime is where the usage period starts for tiered prices and free allowances: usage from it up to startTime counts towards the tiers but isn't priced again. Defaults to startTime. It's earlier when a usage period is priced in parts, such as a late correction for part of a period, or a child service measured over its parent's period.
+   */
+  tierStartTime?: IoK8sApimachineryPkgApisMetaV1Time;
+};
+
+/**
+ * UsagePricingOffer is the Offer that priced usage over part of a query's time range.
+ */
+export type ComMiloapisGoBillingApiUsageV1Alpha1UsagePricingOffer = {
+  /**
+   * EndTime is when it stops, exclusive.
+   */
+  endTime: IoK8sApimachineryPkgApisMetaV1Time;
+  /**
+   * Name of the Offer. It must be published.
+   */
+  name: string;
+  /**
+   * StartTime is when the Offer starts pricing, inclusive.
+   */
+  startTime: IoK8sApimachineryPkgApisMetaV1Time;
 };
 
 /**
@@ -179,6 +539,10 @@ export type ComMiloapisGoBillingApiUsageV1Alpha1UsageQuerySpec = {
    */
   meters?: Array<string>;
   /**
+   * Pricing asks for the usage priced line by line, the way an invoice bills it, from the prices of the Offers named here instead of the billing account's plan. Billing's invoice run uses it. Only platform queries can set it, for exactly one billing account, and then projects, meters, groupings, granularity and includeSpend are left unset: the Offers decide what is priced.
+   */
+  pricing?: ComMiloapisGoBillingApiUsageV1Alpha1UsagePricing;
+  /**
    * Projects narrows the query to usage reported by these projects (the project_name dimension). In a project, the request's own project is always applied, and naming any other project is rejected.
    */
   projects?: Array<string>;
@@ -201,9 +565,17 @@ export type ComMiloapisGoBillingApiUsageV1Alpha1UsageQueryStatus = {
    */
   billingAccounts?: Array<ComMiloapisGoBillingApiUsageV1Alpha1BillingAccountReference>;
   /**
+   * Lines holds the priced usage when spec.pricing is set: one line per usage price of each Offer that had usage over its part of the time range. Prices without usage are left out. Amounts aren't rounded: the invoice rounds each line once.
+   */
+  lines?: Array<ComMiloapisGoBillingApiUsageV1Alpha1PricedUsageLine>;
+  /**
    * Meters holds one result per meter read, in the order of spec.meters when it is set.
    */
   meters?: Array<ComMiloapisGoBillingApiUsageV1Alpha1MeterUsage>;
+  /**
+   * PricingError explains why Lines is left empty when spec.pricing is set: an Offer couldn't be read, or some usage couldn't be. Lines are all or nothing, so an invoice is never built from part of the usage.
+   */
+  pricingError?: string;
   /**
    * Scope is where the request was made, which decided what the query could read.
    */
@@ -216,6 +588,10 @@ export type ComMiloapisGoBillingApiUsageV1Alpha1UsageQueryStatus = {
    * SpendError explains why Spend is left out: some meter's usage or spend could not be read, or the meters are billed in different currencies. The meters' own results are still returned.
    */
   spendError?: string;
+  /**
+   * UsageCompleteThrough is how far the usage pipeline had got when the query ran, when spec.pricing is set: usage before it is in, apart from late events replayed later. Billing waits for it to reach the end of a period before freezing the period's invoice.
+   */
+  usageCompleteThrough?: IoK8sApimachineryPkgApisMetaV1Time;
 };
 
 /**
@@ -263,7 +639,7 @@ export type ComMiloapisGoBillingApiUsageV1Alpha1UsageSeries = {
  *
  * The usage is priced at the billing account's own rates: those of the pricings in its Offer, including a customer pricing that replaces a list price (spec.basedOn), never the list price it replaces. The Offer's discounts then come off, as they do on the invoice:
  *
- * 	amount = amountBeforeDiscounts - discountAmount
+ * amount = amountBeforeDiscounts - discountAmount
  */
 export type ComMiloapisGoBillingApiUsageV1Alpha1UsageSpend = {
   /**
@@ -334,18 +710,11 @@ export type IoK8sApimachineryPkgApisMetaV1ApiResource = {
  * APIResourceList is a list of APIResource, it is used to expose the name of the resources supported in a specific group and version, and if the resource is namespaced.
  */
 export type IoK8sApimachineryPkgApisMetaV1ApiResourceList = {
-  /**
-   * APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
-   */
-  apiVersion?: string;
+  TypeMeta: IoK8sApimachineryPkgApisMetaV1TypeMeta;
   /**
    * groupVersion is the group and version this APIResourceList is for.
    */
   groupVersion: string;
-  /**
-   * Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
-   */
-  kind?: string;
   /**
    * resources contains the name of the resources and if they are namespaced.
    */
@@ -361,6 +730,34 @@ export type IoK8sApimachineryPkgApisMetaV1ApiResourceList = {
  */
 export type IoK8sApimachineryPkgApisMetaV1FieldsV1 = {
   [key: string]: unknown;
+};
+
+/**
+ * ListMeta describes metadata that synthetic resources must have, including lists and various status objects. A resource may have only one of {ObjectMeta, ListMeta}.
+ */
+export type IoK8sApimachineryPkgApisMetaV1ListMeta = {
+  /**
+   * continue may be set if the user set a limit on the number of items returned, and indicates that the server has more data available. The value is opaque and may be used to issue another request to the endpoint that served this list to retrieve the next set of available objects. Continuing a consistent list may not be possible if the server configuration has changed or more than a few minutes have passed. The resourceVersion field returned when using this continue value will be identical to the value in the first response, unless you have received this token from an error message.
+   */
+  continue?: string;
+  /**
+   * remainingItemCount is the number of subsequent items in the list which are not included in this list response. If the list request contained label or field selectors, then the number of remaining items is unknown and the field will be left unset and omitted during serialization. If the list is complete (either because it is not chunking or because this is the last chunk), then there are no more remaining items and this field will be left unset and omitted during serialization. Servers older than v1.15 do not set this field. The intended use of the remainingItemCount is *estimating* the size of a collection. Clients should not rely on the remainingItemCount to be set or to be exact.
+   */
+  remainingItemCount?: number;
+  /**
+   * String that identifies the server's internal version of this object that can be used by clients to determine when objects have changed. Value must be treated as opaque by clients and passed unmodified back to the server. Populated by the system. Read-only. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#concurrency-control-and-consistency
+   */
+  resourceVersion?: string;
+  /**
+   * Deprecated: selfLink is a legacy read-only field that is no longer populated by the system.
+   */
+  selfLink?: string;
+  /**
+   * shardInfo is set when the list is a filtered subset of the full collection, as selected by a shard selector on the request. It echoes back the selector so clients can verify which shard they received and merge sharded responses. Clients should not cache sharded list responses as a full representation of the collection.
+   *
+   * This is an alpha field and requires enabling the ShardedListAndWatch feature gate.
+   */
+  shardInfo?: IoK8sApimachineryPkgApisMetaV1ShardInfo;
 };
 
 /**
@@ -512,9 +909,33 @@ export type IoK8sApimachineryPkgApisMetaV1OwnerReference = {
 };
 
 /**
+ * ShardInfo describes the shard selector that was applied to produce a list response. Its presence on a list response indicates the list is a filtered subset.
+ */
+export type IoK8sApimachineryPkgApisMetaV1ShardInfo = {
+  /**
+   * selector is the shard selector string from the request, echoed back so clients can verify which shard they received and merge responses from multiple shards.
+   */
+  selector: string;
+};
+
+/**
  * Time is a wrapper around time.Time which supports correct marshaling to YAML and JSON.  Wrappers are provided for many of the factory methods that the time package offers.
  */
 export type IoK8sApimachineryPkgApisMetaV1Time = string;
+
+/**
+ * TypeMeta describes an individual object in an API response or request with strings representing the type of the object and its API schema version. Structures that are versioned or persisted should inline TypeMeta.
+ */
+export type IoK8sApimachineryPkgApisMetaV1TypeMeta = {
+  /**
+   * APIVersion defines the versioned schema of this representation of an object. Servers should convert recognized schemas to the latest internal value, and may reject unrecognized values. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+   */
+  apiVersion?: string;
+  /**
+   * Kind is a string value representing the REST resource this object represents. Servers may infer this from the endpoint the client submits requests to. Cannot be updated. In CamelCase. More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+   */
+  kind?: string;
+};
 
 export type GetUsageBillingMiloapisComV1Alpha1ApiResourcesData = {
   body?: never;
@@ -532,6 +953,256 @@ export type GetUsageBillingMiloapisComV1Alpha1ApiResourcesResponses = {
 
 export type GetUsageBillingMiloapisComV1Alpha1ApiResourcesResponse =
   GetUsageBillingMiloapisComV1Alpha1ApiResourcesResponses[keyof GetUsageBillingMiloapisComV1Alpha1ApiResourcesResponses]['data'];
+
+export type ListUsageBillingMiloapisComV1Alpha1BillingAccountLedgerForAllNamespacesData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * allowWatchBookmarks requests watch events with type "BOOKMARK". Servers that do not implement bookmarks may ignore this flag and bookmarks are sent at the server's discretion. Clients should not assume bookmarks are returned at any specific interval, nor may they assume the server will send any BOOKMARK event during a session. If this is not a watch, this field is ignored.
+     */
+    allowWatchBookmarks?: boolean;
+    /**
+     * The continue option should be set when retrieving more results from the server. Since this value is server defined, clients may only use the continue value from a previous query result with identical query parameters (except for the value of continue) and the server may reject a continue value it does not recognize. If the specified continue value is no longer valid whether due to expiration (generally five to fifteen minutes) or a configuration change on the server, the server will respond with a 410 ResourceExpired error together with a continue token. If the client needs a consistent list, it must restart their list without the continue field. Otherwise, the client may send another list request with the token received with the 410 error, the server will respond with a list starting from the next key, but from the latest snapshot, which is inconsistent from the previous list results - objects that are created, modified, or deleted after the first list request will be included in the response, as long as their keys are after the "next key".
+     *
+     * This field is not supported when watch is true. Clients may start a watch from the last resourceVersion value returned by the server and not miss any modifications.
+     */
+    continue?: string;
+    /**
+     * A selector to restrict the list of returned objects by their fields. Defaults to everything.
+     */
+    fieldSelector?: string;
+    /**
+     * A selector to restrict the list of returned objects by their labels. Defaults to everything.
+     */
+    labelSelector?: string;
+    /**
+     * limit is a maximum number of responses to return for a list call. If more items exist, the server will set the `continue` field on the list metadata to a value that can be used with the same initial query to retrieve the next set of results. Setting a limit may return fewer than the requested amount of items (up to zero items) in the event all requested objects are filtered out and clients should only use the presence of the continue field to determine whether more results are available. Servers may choose not to support the limit argument and will return all of the available results. If limit is specified and the continue field is empty, clients may assume that no more results are available. This field is not supported if watch is true.
+     *
+     * The server guarantees that the objects returned when using continue will be identical to issuing a single list call without a limit - that is, no objects created, modified, or deleted after the first request is issued will be included in any subsequent continued requests. This is sometimes referred to as a consistent snapshot, and ensures that a client that is using limit to receive smaller chunks of a very large result can ensure they see all possible objects. If objects are updated during a chunked list the version of the object that was present at the time the first list result was calculated is returned.
+     */
+    limit?: number;
+    /**
+     * If 'true', then the output is pretty printed. Defaults to 'false' unless the user-agent indicates a browser or command-line HTTP tool (curl and wget).
+     */
+    pretty?: string;
+    /**
+     * resourceVersion sets a constraint on what resource versions a request may be served from. See https://kubernetes.io/docs/reference/using-api/api-concepts/#resource-versions for details.
+     *
+     * Defaults to unset
+     */
+    resourceVersion?: string;
+    /**
+     * resourceVersionMatch determines how resourceVersion is applied to list calls. It is highly recommended that resourceVersionMatch be set for list calls where resourceVersion is set See https://kubernetes.io/docs/reference/using-api/api-concepts/#resource-versions for details.
+     *
+     * Defaults to unset
+     */
+    resourceVersionMatch?: string;
+    /**
+     * `sendInitialEvents=true` may be set together with `watch=true`. In that case, the watch stream will begin with synthetic events to produce the current state of objects in the collection. Once all such events have been sent, a synthetic "Bookmark" event  will be sent. The bookmark will report the ResourceVersion (RV) corresponding to the set of objects, and be marked with `"k8s.io/initial-events-end": "true"` annotation. Afterwards, the watch stream will proceed as usual, sending watch events corresponding to changes (subsequent to the RV) to objects watched.
+     *
+     * When `sendInitialEvents` option is set, we require `resourceVersionMatch` option to also be set. The semantic of the watch request is as following: - `resourceVersionMatch` = NotOlderThan
+     * is interpreted as "data at least as new as the provided `resourceVersion`"
+     * and the bookmark event is send when the state is synced
+     * to a `resourceVersion` at least as fresh as the one provided by the ListOptions.
+     * If `resourceVersion` is unset, this is interpreted as "consistent read" and the
+     * bookmark event is send when the state is synced at least to the moment
+     * when request started being processed.
+     * - `resourceVersionMatch` set to any other value or unset
+     * Invalid error is returned.
+     *
+     * Defaults to true if `resourceVersion=""` or `resourceVersion="0"` (for backward compatibility reasons) and to false otherwise.
+     */
+    sendInitialEvents?: boolean;
+    /**
+     * shardSelector restricts the list of returned objects using a CEL-based shard selector expression. The format uses the shardRange() function combined with || (logical OR) to specify one or more hash ranges:
+     *
+     * shardRange(object.metadata.uid, '0x0', '0x8000000000000000')
+     * shardRange(object.metadata.uid, '0x0', '0x8000000000000000') || shardRange(object.metadata.uid, '0x8000000000000000', '0x10000000000000000')
+     *
+     * Field paths use CEL-style object-rooted syntax (e.g. "object.metadata.uid"), NOT the fieldSelector format ("metadata.uid"). Currently supported paths:
+     * - object.metadata.uid
+     * - object.metadata.namespace
+     *
+     * hexStart and hexEnd are single-quoted CEL string literals with a '0x' prefix, defining the inclusive lower and exclusive upper bounds over the 64-bit FNV-1a hash space. The full range is [0x0, 0x10000000000000000), where the exclusive upper bound equals 2^64.
+     *
+     * Examples:
+     * 2-shard split:
+     * shard 0: shardRange(object.metadata.uid, '0x0000000000000000', '0x8000000000000000')
+     * shard 1: shardRange(object.metadata.uid, '0x8000000000000000', '0x10000000000000000')
+     * 4-shard split:
+     * shard 0: shardRange(object.metadata.uid, '0x0000000000000000', '0x4000000000000000')
+     * shard 1: shardRange(object.metadata.uid, '0x4000000000000000', '0x8000000000000000')
+     * shard 2: shardRange(object.metadata.uid, '0x8000000000000000', '0xc000000000000000')
+     * shard 3: shardRange(object.metadata.uid, '0xc000000000000000', '0x10000000000000000')
+     *
+     * This is an alpha field and requires enabling the ShardedListAndWatch feature gate.
+     */
+    shardSelector?: string;
+    /**
+     * Timeout for the list/watch call. This limits the duration of the call, regardless of any activity or inactivity.
+     */
+    timeoutSeconds?: number;
+    /**
+     * Watch for changes to the described resources and return them as a stream of add, update, and remove notifications. Specify resourceVersion.
+     */
+    watch?: boolean;
+  };
+  url: '/apis/usage.billing.miloapis.com/v1alpha1/billingaccountledgers';
+};
+
+export type ListUsageBillingMiloapisComV1Alpha1BillingAccountLedgerForAllNamespacesResponses = {
+  /**
+   * OK
+   */
+  200: ProxyResponse<ComMiloapisGoBillingApiUsageV1Alpha1BillingAccountLedgerList>;
+};
+
+export type ListUsageBillingMiloapisComV1Alpha1BillingAccountLedgerForAllNamespacesResponse =
+  ListUsageBillingMiloapisComV1Alpha1BillingAccountLedgerForAllNamespacesResponses[keyof ListUsageBillingMiloapisComV1Alpha1BillingAccountLedgerForAllNamespacesResponses]['data'];
+
+export type ListUsageBillingMiloapisComV1Alpha1NamespacedBillingAccountLedgerData = {
+  body?: never;
+  path: {
+    /**
+     * object name and auth scope, such as for teams and projects
+     */
+    namespace: string;
+  };
+  query?: {
+    /**
+     * allowWatchBookmarks requests watch events with type "BOOKMARK". Servers that do not implement bookmarks may ignore this flag and bookmarks are sent at the server's discretion. Clients should not assume bookmarks are returned at any specific interval, nor may they assume the server will send any BOOKMARK event during a session. If this is not a watch, this field is ignored.
+     */
+    allowWatchBookmarks?: boolean;
+    /**
+     * The continue option should be set when retrieving more results from the server. Since this value is server defined, clients may only use the continue value from a previous query result with identical query parameters (except for the value of continue) and the server may reject a continue value it does not recognize. If the specified continue value is no longer valid whether due to expiration (generally five to fifteen minutes) or a configuration change on the server, the server will respond with a 410 ResourceExpired error together with a continue token. If the client needs a consistent list, it must restart their list without the continue field. Otherwise, the client may send another list request with the token received with the 410 error, the server will respond with a list starting from the next key, but from the latest snapshot, which is inconsistent from the previous list results - objects that are created, modified, or deleted after the first list request will be included in the response, as long as their keys are after the "next key".
+     *
+     * This field is not supported when watch is true. Clients may start a watch from the last resourceVersion value returned by the server and not miss any modifications.
+     */
+    continue?: string;
+    /**
+     * A selector to restrict the list of returned objects by their fields. Defaults to everything.
+     */
+    fieldSelector?: string;
+    /**
+     * A selector to restrict the list of returned objects by their labels. Defaults to everything.
+     */
+    labelSelector?: string;
+    /**
+     * limit is a maximum number of responses to return for a list call. If more items exist, the server will set the `continue` field on the list metadata to a value that can be used with the same initial query to retrieve the next set of results. Setting a limit may return fewer than the requested amount of items (up to zero items) in the event all requested objects are filtered out and clients should only use the presence of the continue field to determine whether more results are available. Servers may choose not to support the limit argument and will return all of the available results. If limit is specified and the continue field is empty, clients may assume that no more results are available. This field is not supported if watch is true.
+     *
+     * The server guarantees that the objects returned when using continue will be identical to issuing a single list call without a limit - that is, no objects created, modified, or deleted after the first request is issued will be included in any subsequent continued requests. This is sometimes referred to as a consistent snapshot, and ensures that a client that is using limit to receive smaller chunks of a very large result can ensure they see all possible objects. If objects are updated during a chunked list the version of the object that was present at the time the first list result was calculated is returned.
+     */
+    limit?: number;
+    /**
+     * If 'true', then the output is pretty printed. Defaults to 'false' unless the user-agent indicates a browser or command-line HTTP tool (curl and wget).
+     */
+    pretty?: string;
+    /**
+     * resourceVersion sets a constraint on what resource versions a request may be served from. See https://kubernetes.io/docs/reference/using-api/api-concepts/#resource-versions for details.
+     *
+     * Defaults to unset
+     */
+    resourceVersion?: string;
+    /**
+     * resourceVersionMatch determines how resourceVersion is applied to list calls. It is highly recommended that resourceVersionMatch be set for list calls where resourceVersion is set See https://kubernetes.io/docs/reference/using-api/api-concepts/#resource-versions for details.
+     *
+     * Defaults to unset
+     */
+    resourceVersionMatch?: string;
+    /**
+     * `sendInitialEvents=true` may be set together with `watch=true`. In that case, the watch stream will begin with synthetic events to produce the current state of objects in the collection. Once all such events have been sent, a synthetic "Bookmark" event  will be sent. The bookmark will report the ResourceVersion (RV) corresponding to the set of objects, and be marked with `"k8s.io/initial-events-end": "true"` annotation. Afterwards, the watch stream will proceed as usual, sending watch events corresponding to changes (subsequent to the RV) to objects watched.
+     *
+     * When `sendInitialEvents` option is set, we require `resourceVersionMatch` option to also be set. The semantic of the watch request is as following: - `resourceVersionMatch` = NotOlderThan
+     * is interpreted as "data at least as new as the provided `resourceVersion`"
+     * and the bookmark event is send when the state is synced
+     * to a `resourceVersion` at least as fresh as the one provided by the ListOptions.
+     * If `resourceVersion` is unset, this is interpreted as "consistent read" and the
+     * bookmark event is send when the state is synced at least to the moment
+     * when request started being processed.
+     * - `resourceVersionMatch` set to any other value or unset
+     * Invalid error is returned.
+     *
+     * Defaults to true if `resourceVersion=""` or `resourceVersion="0"` (for backward compatibility reasons) and to false otherwise.
+     */
+    sendInitialEvents?: boolean;
+    /**
+     * shardSelector restricts the list of returned objects using a CEL-based shard selector expression. The format uses the shardRange() function combined with || (logical OR) to specify one or more hash ranges:
+     *
+     * shardRange(object.metadata.uid, '0x0', '0x8000000000000000')
+     * shardRange(object.metadata.uid, '0x0', '0x8000000000000000') || shardRange(object.metadata.uid, '0x8000000000000000', '0x10000000000000000')
+     *
+     * Field paths use CEL-style object-rooted syntax (e.g. "object.metadata.uid"), NOT the fieldSelector format ("metadata.uid"). Currently supported paths:
+     * - object.metadata.uid
+     * - object.metadata.namespace
+     *
+     * hexStart and hexEnd are single-quoted CEL string literals with a '0x' prefix, defining the inclusive lower and exclusive upper bounds over the 64-bit FNV-1a hash space. The full range is [0x0, 0x10000000000000000), where the exclusive upper bound equals 2^64.
+     *
+     * Examples:
+     * 2-shard split:
+     * shard 0: shardRange(object.metadata.uid, '0x0000000000000000', '0x8000000000000000')
+     * shard 1: shardRange(object.metadata.uid, '0x8000000000000000', '0x10000000000000000')
+     * 4-shard split:
+     * shard 0: shardRange(object.metadata.uid, '0x0000000000000000', '0x4000000000000000')
+     * shard 1: shardRange(object.metadata.uid, '0x4000000000000000', '0x8000000000000000')
+     * shard 2: shardRange(object.metadata.uid, '0x8000000000000000', '0xc000000000000000')
+     * shard 3: shardRange(object.metadata.uid, '0xc000000000000000', '0x10000000000000000')
+     *
+     * This is an alpha field and requires enabling the ShardedListAndWatch feature gate.
+     */
+    shardSelector?: string;
+    /**
+     * Timeout for the list/watch call. This limits the duration of the call, regardless of any activity or inactivity.
+     */
+    timeoutSeconds?: number;
+    /**
+     * Watch for changes to the described resources and return them as a stream of add, update, and remove notifications. Specify resourceVersion.
+     */
+    watch?: boolean;
+  };
+  url: '/apis/usage.billing.miloapis.com/v1alpha1/namespaces/{namespace}/billingaccountledgers';
+};
+
+export type ListUsageBillingMiloapisComV1Alpha1NamespacedBillingAccountLedgerResponses = {
+  /**
+   * OK
+   */
+  200: ProxyResponse<ComMiloapisGoBillingApiUsageV1Alpha1BillingAccountLedgerList>;
+};
+
+export type ListUsageBillingMiloapisComV1Alpha1NamespacedBillingAccountLedgerResponse =
+  ListUsageBillingMiloapisComV1Alpha1NamespacedBillingAccountLedgerResponses[keyof ListUsageBillingMiloapisComV1Alpha1NamespacedBillingAccountLedgerResponses]['data'];
+
+export type ReadUsageBillingMiloapisComV1Alpha1NamespacedBillingAccountLedgerData = {
+  body?: never;
+  path: {
+    /**
+     * name of the BillingAccountLedger
+     */
+    name: string;
+    /**
+     * object name and auth scope, such as for teams and projects
+     */
+    namespace: string;
+  };
+  query?: {
+    /**
+     * If 'true', then the output is pretty printed. Defaults to 'false' unless the user-agent indicates a browser or command-line HTTP tool (curl and wget).
+     */
+    pretty?: string;
+  };
+  url: '/apis/usage.billing.miloapis.com/v1alpha1/namespaces/{namespace}/billingaccountledgers/{name}';
+};
+
+export type ReadUsageBillingMiloapisComV1Alpha1NamespacedBillingAccountLedgerResponses = {
+  /**
+   * OK
+   */
+  200: ProxyResponse<ComMiloapisGoBillingApiUsageV1Alpha1BillingAccountLedger>;
+};
+
+export type ReadUsageBillingMiloapisComV1Alpha1NamespacedBillingAccountLedgerResponse =
+  ReadUsageBillingMiloapisComV1Alpha1NamespacedBillingAccountLedgerResponses[keyof ReadUsageBillingMiloapisComV1Alpha1NamespacedBillingAccountLedgerResponses]['data'];
 
 export type CreateUsageBillingMiloapisComV1Alpha1UsageQueryData = {
   body: ComMiloapisGoBillingApiUsageV1Alpha1UsageQuery;
