@@ -47,6 +47,13 @@ export const isInvoicedByBilling = (entitlement: BillingEntitlement | null | und
     (condition) => condition.type === INVOICE_RUN_CONDITION && condition.status === 'True'
   ) ?? false;
 
+/**
+ * Whether the account has no Offer, so nothing bills it but the separate
+ * invoices staff send. Not known, so false, until its entitlement is read.
+ */
+export const hasNoOffer = (entitlement: BillingEntitlement | null | undefined): boolean =>
+  entitlement !== undefined && !entitlement?.spec?.offerRef?.name;
+
 const isSeparate = (draft: InvoiceDraft): boolean =>
   draft.spec?.send === 'Manual' || draft.spec?.send === 'Now';
 
