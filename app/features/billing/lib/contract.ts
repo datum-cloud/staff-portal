@@ -421,23 +421,45 @@ export const feeLabel = (label: string, location: string | undefined) =>
   location ? `${label} · ${location}` : label;
 
 /**
- * The service key a changed fee keeps, so billing sees the same service at
- * a new price, from its next renewal. Without it, a fee whose pricing has a
- * new name, as any change of amount gives it, is a new service: billing
- * would charge it from the day of the change, over the period the old one
- * was already billed for. A fee that's now charged once, or at another
- * interval, is a different service.
+ * The service key a changed fee keeps, so billing sees the same service with
+ * a new price, interval or timing, from its next renewal. Without it, a fee
+ * whose pricing has a new name, as any change of amount gives it, is a new
+ * service: billing would charge it from the day of the change, over the
+ * period the old one was already billed for. A recurring fee that's now
+ * charged once, or the other way round, is a different service.
  */
 export const lineKeyFor = (
-  fee: { chargeType: ContractFee['chargeType']; interval?: FeeInterval },
+  fee: { chargeType: ContractFee['chargeType'] },
   current: ContractFee | undefined
 ): string | undefined =>
-  current &&
-  current.chargeType === fee.chargeType &&
-  (fee.chargeType === 'OneTime' ||
-    intervalMonths(fee.interval) === intervalMonths(current.interval))
-    ? current.key
-    : undefined;
+  current && current.chargeType === fee.chargeType ? current.key : undefined;
+
+/** The dates an Offer's line gives its service, which the editor doesn't show. */
+export type ServiceDates = Pick<
+  ServicePricingRef,
+  'startsAt' | 'billingStartsAt' | 'endsAt' | 'alignToInvoiceDate'
+>;
+
+const serviceDates = (line: ServiceDates): ServiceDates => ({
+  ...(line.startsAt ? { startsAt: line.startsAt } : {}),
+  ...(line.billingStartsAt ? { billingStartsAt: line.billingStartsAt } : {}),
+  ...(line.endsAt ? { endsAt: line.endsAt } : {}),
+  ...(line.alignToInvoiceDate ? { alignToInvoiceDate: true } : {}),
+});
+
+/**
+ * The dates of each recurring fee on an offer, by service key, for a changed
+ * offer to carry over: billing goes by the latest offer's, so a fee set to
+ * end would otherwise run on.
+ */
+export const serviceDatesByKey = (
+  offer: ComMiloapisBillingV1Alpha1Offer | null | undefined
+): Map<string, ServiceDates> =>
+  new Map(
+    (offer?.spec?.servicePricings ?? [])
+      .filter((snapshot) => snapshot.spec?.chargeType === 'Recurring')
+      .map((snapshot) => [snapshotServiceKey(snapshot), serviceDates(snapshot)])
+  );
 
 /** An offer's fixed fees, setup fee first, from its pricing snapshots. */
 export const getContractFees = (
@@ -556,6 +578,8 @@ export const contractOfferPlan = ({
     periods?: number;
     /** A one-time fee's supply date, when it isn't the day it's charged. */
     servicePeriod?: ServicePeriod;
+    /** A recurring fee's dates, carried over from the offer before. */
+    dates?: ServiceDates;
   }[];
   usageRefs: ServicePricingRef[];
 }): ContractOfferPlan => {
@@ -577,6 +601,10 @@ export const contractOfferPlan = ({
           ? { billingTiming: fee.billingTiming }
           : {}),
         ...(fee.chargeType === 'Recurring' && fee.periods ? { periods: fee.periods } : {}),
+        // Billing takes an end date or a number of periods, not both.
+        ...(fee.chargeType === 'Recurring' && fee.dates
+          ? serviceDates({ ...fee.dates, ...(fee.periods ? { endsAt: undefined } : {}) })
+          : {}),
         ...(fee.chargeType === 'OneTime' && fee.servicePeriod
           ? { servicePeriod: { start: fee.servicePeriod.start, end: fee.servicePeriod.end } }
           : {}),

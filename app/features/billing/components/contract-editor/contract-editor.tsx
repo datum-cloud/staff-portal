@@ -11,6 +11,7 @@ import {
   localDateForUtcDay,
   lineKeyFor,
   parsePeriods,
+  serviceDatesByKey,
   MAX_CONTRACT_BACKDATE_DAYS,
   MAX_CONTRACT_LEAD_DAYS,
   parseAmount,
@@ -141,9 +142,11 @@ export function ContractEditor({
   const description = isSetup
     ? t`Bill ${getBillingAccountDisplayName(account)} negotiated fees from a start date, with or without usage. Save a draft to finish later; nothing is billed until it's published, which moves the account onto it.`
     : contract.started
-      ? heldForLongFee
-        ? t`The offer has a quarterly or annual fee billed in advance, so changes apply when that fee's current period ends, which can be up to a year away. One-time fees aren't charged again.`
-        : t`New fees apply from the account's next billing date, so this month is billed as agreed. One-time fees aren't charged again.`
+      ? isInvoicedByBilling(entitlement)
+        ? t`Each fee changes from its next renewal, so a period that has started is billed as agreed. A fee you add starts today. One-time fees aren't charged again.`
+        : heldForLongFee
+          ? t`The offer has a quarterly or annual fee billed in advance, so changes apply when that fee's current period ends, which can be up to a year away. One-time fees aren't charged again.`
+          : t`New fees apply from the account's next billing date, so this month is billed as agreed. One-time fees aren't charged again.`
       : t`The account moves onto these fees when the offer starts.`;
 
   // The form starts from the pricings and the current offer, so it waits
@@ -369,6 +372,7 @@ function ContractEditorForm({
         rateSlots(list?.spec).map((slot) => slot.listAmount)
       );
     });
+    const currentDates = serviceDatesByKey(currentOffer);
     const offer = {
       orgName,
       accountName,
@@ -401,8 +405,12 @@ function ContractEditorForm({
           };
         }),
         ...buildListFeePlan(values.listFees.map(fromListFeeRowValues), feeOptions, base),
-        // Only billing's own invoices read keys; it refuses them otherwise.
-      ].map((fee) => (keepsKeys ? fee : { ...fee, key: undefined })),
+        // Only billing's own invoices read keys and dates; it refuses them otherwise.
+      ].map((fee) =>
+        keepsKeys
+          ? { ...fee, dates: fee.key ? currentDates.get(fee.key) : undefined }
+          : { ...fee, key: undefined }
+      ),
       usage: withKeptRefs(
         buildUsagePlan(usage, usageOptions, DEFAULT_SERVICE_PRICING_NAMESPACE, base),
         keptUsageRefs
@@ -510,6 +518,7 @@ function ContractEditorForm({
               <SectionCard title={<Trans>Summary</Trans>}>
                 <ContractSummary
                   isSetup={isSetup}
+                  changesAtRenewal={keepsKeys}
                   feeOptions={feeOptions}
                   contractStartsAt={contract?.startsAt}
                   invoiceDay={

@@ -39,6 +39,7 @@ import {
   toPricingAmount,
   nextBillingDate,
   lineKeyFor,
+  serviceDatesByKey,
   type ContractFee,
 } from './contract';
 import type {
@@ -857,9 +858,9 @@ describe('service keys', () => {
     ...changes,
   });
 
-  it('are kept by a fee that changes price, and not by a different kind of fee', () => {
+  it('are kept by a fee that changes price or interval, and not by a different kind of fee', () => {
     expect(lineKeyFor(fee({ amount: 1200 }), fee())).toBe('contract-acme-1-fee-1');
-    expect(lineKeyFor(fee({ interval: 'quarterly' }), fee())).toBeUndefined();
+    expect(lineKeyFor(fee({ interval: 'annual' }), fee())).toBe('contract-acme-1-fee-1');
     expect(lineKeyFor(fee({ chargeType: 'OneTime' }), fee())).toBeUndefined();
     expect(lineKeyFor(fee(), undefined)).toBeUndefined();
   });
@@ -874,6 +875,37 @@ describe('service keys', () => {
       usageRefs: [],
     });
     expect(servicePricingRefs.map((ref) => ref.key)).toEqual(['rack-v1', undefined]);
+  });
+
+  it('go with the dates each service has, except an end that a number of periods replaces', () => {
+    const startsAt = '2026-09-10T00:00:00Z';
+    const endsAt = '2027-09-10T00:00:00Z';
+    const dates = serviceDatesByKey(
+      offer([
+        { ...fixed('rack-v1', 'Recurring', '1000'), key: 'rack', startsAt, endsAt },
+        fixed('power-v1', 'Recurring', '200'),
+        fixed('setup', 'OneTime', '500'),
+      ])
+    );
+    expect(Object.fromEntries(dates)).toEqual({ rack: { startsAt, endsAt }, 'power-v1': {} });
+    const { servicePricingRefs } = contractOfferPlan({
+      namespace: 'milo-system',
+      fees: [
+        { name: 'rack-v2', key: 'rack', chargeType: 'Recurring', dates: dates.get('rack') },
+        {
+          name: 'rack-v3',
+          key: 'rack-2',
+          chargeType: 'Recurring',
+          periods: 6,
+          dates: dates.get('rack'),
+        },
+      ],
+      usageRefs: [],
+    });
+    expect(servicePricingRefs).toEqual([
+      { name: 'rack-v2', namespace: 'milo-system', key: 'rack', startsAt, endsAt },
+      { name: 'rack-v3', namespace: 'milo-system', key: 'rack-2', periods: 6, startsAt },
+    ]);
   });
 
   it('are read back from a draft', () => {
