@@ -1,4 +1,8 @@
 import {
+  billsServices,
+  canSend,
+  putBackReason,
+  servicesWithNothingLeft,
   canEditLines,
   currentPreview,
   defaultLinePeriod,
@@ -125,6 +129,55 @@ describe('isSettling', () => {
   it('never shows tax worked out for lines that have changed since', () => {
     expect(currentPreview(draft('a', manual, { preview }, 2))).toBe(preview);
     expect(currentPreview(draft('a', manual, { preview }, 3))).toBeUndefined();
+  });
+});
+
+describe('a separate invoice for services', () => {
+  const rack = line('Colocation Rack', { source: 'Service', serviceKey: 'rack' });
+  const forRack = (lines: InvoiceDraftLine[], built = 2, rest = {}) =>
+    draft(
+      'own',
+      { send: 'Manual', services: [{ key: 'rack' }], lines },
+      { phase: 'Draft', observedGeneration: built, ...rest },
+      2
+    );
+
+  it('can be sent once billing has written a line for each service', () => {
+    expect(canSend(forRack([], 1))).toBe(false);
+    expect(canSend(forRack([rack], 1))).toBe(false);
+    expect(canSend(forRack([rack]))).toBe(true);
+    expect(canSend(draft('staff', { send: 'Manual', lines: [line('Remote hands')] }))).toBe(true);
+    expect(canSend(draft('empty', { send: 'Manual' }))).toBe(false);
+  });
+
+  it('names services with nothing left to invoice, once that is known', () => {
+    const extra = line('Remote hands');
+    expect(servicesWithNothingLeft(forRack([extra], 1))).toEqual([]);
+    expect(servicesWithNothingLeft(forRack([extra]))).toEqual(['rack']);
+    expect(canSend(forRack([extra]))).toBe(false);
+  });
+
+  it('still counts billing’s lines after the last service comes off', () => {
+    expect(billsServices(draft('own', { send: 'Manual', lines: [rack] }))).toBe(true);
+    expect(billsServices(draft('own', { send: 'Manual', lines: [line('Remote hands')] }))).toBe(
+      false
+    );
+    expect(billsServices(draft('next', { lines: [rack] }))).toBe(false);
+  });
+
+  it('says why one came back until it is sent again', () => {
+    const conditions = [
+      {
+        type: 'Sent',
+        status: 'False' as const,
+        reason: 'PutBack',
+        message: 'It wasn’t sent: look again',
+        lastTransitionTime: '2026-12-15T10:00:00Z',
+      },
+    ];
+    expect(putBackReason(forRack([rack], 2, { conditions }))).toBe('It wasn’t sent: look again');
+    expect(putBackReason(draft('own', { send: 'Now' }, { conditions }))).toBeUndefined();
+    expect(putBackReason(forRack([rack]))).toBeUndefined();
   });
 });
 

@@ -51,11 +51,7 @@ import {
 } from '../apis/billing.api';
 import type { ContactMergePatch } from '@/features/billing/lib/contact-details';
 import { creditPhase, type CreditGrant } from '@/features/billing/lib/credits';
-import {
-  isSettling,
-  type InvoiceDraft,
-  type InvoiceDraftLine,
-} from '@/features/billing/lib/invoice-drafts';
+import { isSettling, type InvoiceDraft } from '@/features/billing/lib/invoice-drafts';
 import type {
   ArrangementMergePatch,
   BillingArrangementSpec,
@@ -633,8 +629,11 @@ const useInvoiceDraftMutation = <Input, Result>(
 };
 
 export const useCreateSeparateInvoiceMutation = (orgName: string, accountName: string) =>
-  useInvoiceDraftMutation(orgName, accountName, (line: InvoiceDraftLine) =>
-    createSeparateInvoice(orgName, accountName, line)
+  useInvoiceDraftMutation(
+    orgName,
+    accountName,
+    (first: Parameters<typeof createSeparateInvoice>[2]) =>
+      createSeparateInvoice(orgName, accountName, first)
   );
 
 export const useChangeInvoiceDraftMutation = (orgName: string, accountName: string) =>

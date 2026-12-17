@@ -1,5 +1,11 @@
 import { useAccountPaymentMethods } from '../../hooks';
-import { currentPreview, InvoiceChangedError, type InvoiceDraft } from '../../lib/invoice-drafts';
+import {
+  billsServices,
+  canSend,
+  currentPreview,
+  InvoiceChangedError,
+  type InvoiceDraft,
+} from '../../lib/invoice-drafts';
 import {
   dueDayIn,
   formatUtcDay,
@@ -60,7 +66,7 @@ export function SendInvoiceDialog({
   const badDays = chosenDays === null;
   const dueDays = chosenDays ?? netDays;
   // While tax is being worked out, what's shown isn't what would be sent.
-  const ready = currentPreview(draft) !== undefined;
+  const ready = currentPreview(draft) !== undefined && canSend(draft);
   const total = parseHundredths(draft.status?.total) ?? 0n;
 
   const send = async () => {
@@ -74,7 +80,12 @@ export function SendInvoiceDialog({
           if (latest.metadata?.generation !== draft.metadata?.generation) {
             throw new InvoiceChangedError();
           }
-          return { send: 'Now', ...(onTerms ? { daysUntilDue: chosenDays ?? null } : {}) };
+          return {
+            send: 'Now',
+            // Billing keeps a service's lines up to date, so it checks this is the one shown.
+            ...(billsServices(draft) ? { sendGeneration: draft.metadata?.generation } : {}),
+            ...(onTerms ? { daysUntilDue: chosenDays ?? null } : {}),
+          };
         },
       });
       toast.success(t`Sending the invoice. It shows under invoices once Stripe has it.`);
