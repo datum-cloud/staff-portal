@@ -210,3 +210,34 @@ const canonical = (value: unknown): unknown => {
 /** Whether two layouts are the same, to tell whether the draft has unsaved edits. */
 export const sameSpec = (a: PriceListSpec | undefined, b: PriceListSpec | undefined): boolean =>
   JSON.stringify(canonical(a ?? {})) === JSON.stringify(canonical(b ?? {}));
+
+/** How the draft on the server stands against the one the editor works from. */
+export type DraftSync =
+  /** Nothing changed, or only our own newer save hasn't been read back yet. */
+  | { kind: 'same' }
+  /** Only billing's status moved (same layout): take the fresh copy. */
+  | { kind: 'refreshed'; draft: PriceList }
+  /** Someone else saved a different layout. */
+  | { kind: 'changed' }
+  /** Someone else discarded the draft (or discarded and started another). */
+  | { kind: 'discarded' };
+
+/**
+ * Compares the draft the editor saves against (`base`) with the latest read
+ * (`live`). The generation moves only when the layout does; billing's status
+ * writes change the resourceVersion alone. So a newer resourceVersion at the
+ * same generation is safe to take, and a higher generation means another save.
+ */
+export function draftSync(base: PriceList, live: PriceList | null | undefined): DraftSync {
+  if (!live || live.metadata?.uid !== base.metadata?.uid) return { kind: 'discarded' };
+  const liveGeneration = live.metadata?.generation ?? 0;
+  const baseGeneration = base.metadata?.generation ?? 0;
+  if (liveGeneration > baseGeneration) return { kind: 'changed' };
+  if (
+    liveGeneration === baseGeneration &&
+    live.metadata?.resourceVersion !== base.metadata?.resourceVersion
+  ) {
+    return { kind: 'refreshed', draft: live };
+  }
+  return { kind: 'same' };
+}

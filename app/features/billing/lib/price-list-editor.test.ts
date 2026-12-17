@@ -9,6 +9,7 @@ import {
   removeAt,
   replaceAt,
   sameSpec,
+  draftSync,
   setHidden,
   type PriceListItem,
 } from './price-list-editor';
@@ -266,5 +267,36 @@ describe('sameSpec', () => {
       ],
     };
     expect(sameSpec(two, { sections: [...(two.sections ?? [])].reverse() })).toBe(false);
+  });
+});
+
+describe('draftSync', () => {
+  const draft = (uid: string, generation: number, resourceVersion: string): PriceList =>
+    ({
+      metadata: { name: 'public-draft', uid, generation, resourceVersion },
+      spec: {},
+    }) as PriceList;
+  const base = draft('u1', 3, '100');
+
+  it('is the same when nothing moved', () => {
+    expect(draftSync(base, draft('u1', 3, '100'))).toEqual({ kind: 'same' });
+  });
+
+  it("takes billing's status update: same layout, newer resourceVersion", () => {
+    const live = draft('u1', 3, '105');
+    expect(draftSync(base, live)).toEqual({ kind: 'refreshed', draft: live });
+  });
+
+  it('waits when our own save is newer than the last read', () => {
+    expect(draftSync(draft('u1', 4, '110'), draft('u1', 3, '105'))).toEqual({ kind: 'same' });
+  });
+
+  it('flags a save from someone else: a higher generation', () => {
+    expect(draftSync(base, draft('u1', 4, '120'))).toEqual({ kind: 'changed' });
+  });
+
+  it('flags a discard, or a discard and a new draft', () => {
+    expect(draftSync(base, null)).toEqual({ kind: 'discarded' });
+    expect(draftSync(base, draft('u2', 1, '130'))).toEqual({ kind: 'discarded' });
   });
 });

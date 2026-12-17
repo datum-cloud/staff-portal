@@ -10,7 +10,12 @@ import {
   PriceListViewSkeleton,
 } from '@/features/billing/components';
 import { priceListHealth } from '@/features/billing/lib/price-list';
-import { priceOptions, sameSpec, type PriceOption } from '@/features/billing/lib/price-list-editor';
+import {
+  draftSync,
+  priceOptions,
+  sameSpec,
+  type PriceOption,
+} from '@/features/billing/lib/price-list-editor';
 import { getOfferDisplayName } from '@/features/billing/utils';
 import { SectionCard } from '@/features/milo';
 import { HEADER_STACK_H } from '@/features/milo/lib/dimensions';
@@ -26,6 +31,7 @@ import {
 } from '@/resources/request/client';
 import { priceListRoutes } from '@/utils/config/routes.config';
 import { metaObject } from '@/utils/helpers';
+import { Alert, AlertDescription, AlertTitle } from '@datum-cloud/datum-ui/alert';
 import { Button } from '@datum-cloud/datum-ui/button';
 import { Skeleton } from '@datum-cloud/datum-ui/skeleton';
 import { toast } from '@datum-cloud/datum-ui/toast';
@@ -54,23 +60,37 @@ const allPriceOptions = (draft: PriceList, publicList: PriceList | null): PriceO
 const EDITOR_GRID = 'grid grid-cols-1 items-start gap-3 @5xl/main:grid-cols-[minmax(0,1fr)_480px]';
 
 function DraftEditor({
-  draft,
+  initial,
+  live,
   publicList,
-  onLeave,
+  onReload,
 }: {
-  draft: PriceList;
+  /** The draft as the editor opened it. */
+  initial: PriceList;
+  /** The latest read of the draft, which may have moved on without us. */
+  live: PriceList | null;
   publicList: PriceList | null;
-  /** Called before a publish, which deletes the draft and leaves the page. */
-  onLeave: () => void;
+  /** Starts over from the latest draft, dropping unsaved edits. */
+  onReload: () => Promise<void>;
 }) {
   const { t } = useLingui();
   const navigate = useNavigate();
-  // The working copy. It starts from the saved draft; the parent remounts
-  // this for a different draft, never after one of our own saves.
-  const [working, setWorking] = useState<PriceListSpec>(draft.spec ?? {});
+  // The draft as we last saved it: what we opened, then each of our own saves.
+  const [saved, setSaved] = useState<PriceList>(initial);
+  // The working copy of the layout, edited on screen.
+  const [working, setWorking] = useState<PriceListSpec>(initial.spec ?? {});
   const [publishOpen, setPublishOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const save = useSavePriceListDraftMutation();
   const publish = usePublishPriceListDraftMutation();
+
+  // The draft we save against and preview. Only billing's status updates
+  // are taken from the live read; a save from someone else never replaces it,
+  // so ours can't silently write over theirs (the save gets a 409 instead).
+  const sync = draftSync(saved, live);
+  const draft = sync.kind === 'refreshed' ? sync.draft : saved;
+  // Publishing deletes the draft on purpose; that isn't someone else's doing.
+  const conflict = !leaving && (sync.kind === 'changed' || sync.kind === 'discarded');
 
   const dirty = !sameSpec(working, draft.spec);
   const options = useMemo(() => allPriceOptions(draft, publicList), [draft, publicList]);
@@ -95,12 +115,13 @@ function DraftEditor({
   }, [dirty]);
 
   const saveDraft = async (): Promise<PriceList | undefined> => {
-    const saved = await save.mutateAsync({
+    const result = await save.mutateAsync({
       spec: working,
       resourceVersion: draft.metadata?.resourceVersion,
     });
+    if (result) setSaved(result);
     toast.success(t`Draft saved`);
-    return saved;
+    return result;
   };
 
   const publishDraft = async () => {
@@ -108,9 +129,10 @@ function DraftEditor({
     const current = dirty ? await saveDraft() : draft;
     const version = current?.metadata?.resourceVersion;
     if (!version) return;
-    onLeave();
+    setLeaving(true);
     leavingOnPurpose.current = true;
     await publish.mutateAsync(version).catch((error: unknown) => {
+      setLeaving(false);
       leavingOnPurpose.current = false;
       throw error;
     });
@@ -143,17 +165,42 @@ function DraftEditor({
             <Button
               type="secondary"
               theme="outline"
-              disabled={busy || !dirty}
+              disabled={busy || conflict || !dirty}
               loading={save.isPending && !publish.isPending}
               onClick={() => void saveDraft().catch(() => undefined)}>
               <Trans>Save as draft</Trans>
             </Button>
-            <Button type="primary" disabled={busy} onClick={() => setPublishOpen(true)}>
+            <Button type="primary" disabled={busy || conflict} onClick={() => setPublishOpen(true)}>
               <Trans>Publish</Trans>
             </Button>
           </div>
         }
       />
+
+      {conflict ? (
+        <Alert variant="warning">
+          <AlertTitle>
+            {sync.kind === 'discarded' ? (
+              <Trans>Someone discarded this draft after you opened it</Trans>
+            ) : (
+              <Trans>Someone saved this draft after you opened it</Trans>
+            )}
+          </AlertTitle>
+          <AlertDescription>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <span>
+                <Trans>
+                  Saving here would overwrite their work, so it&apos;s off. Reload to see the
+                  latest. Your unsaved changes on this page are lost.
+                </Trans>
+              </span>
+              <Button type="secondary" theme="outline" size="small" onClick={() => void onReload()}>
+                <Trans>Reload</Trans>
+              </Button>
+            </div>
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       {/* Same layout as the contract editor: the editor is the main column and the
           preview a sticky aside, side by side once the content area (not the
@@ -226,10 +273,13 @@ export default function Page() {
   const publicQuery = usePriceListQuery(PUBLIC_PRICE_LIST_NAME);
   const draftQuery = usePriceListQuery(PRICE_LIST_DRAFT_NAME);
   const save = useSavePriceListDraftMutation();
-  // While a publish leaves the page, keep showing the draft it had,
-  // not the "no draft" state the deleted draft would otherwise flash.
-  const [leavingWith, setLeavingWith] = useState<PriceList | null>(null);
-  const draft = draftQuery.data ?? leavingWith;
+  const live = draftQuery.data ?? null;
+  // The draft the editor opened with. It stays once the editor is open, so a
+  // discard elsewhere, or our own publish, doesn't swap the editor away.
+  const [opened, setOpened] = useState<PriceList | null>(null);
+  const [reloads, setReloads] = useState(0);
+  if (!opened && live) setOpened(live);
+  const draft = opened ?? live;
   const publicList = publicQuery.data ?? null;
 
   if (draftQuery.isLoading || publicQuery.isLoading) {
@@ -277,10 +327,16 @@ export default function Page() {
 
   return (
     <DraftEditor
-      key={draft.metadata?.uid}
-      draft={draft}
+      key={reloads}
+      initial={draft}
+      live={live}
       publicList={publicList}
-      onLeave={() => setLeavingWith(draft)}
+      onReload={async () => {
+        // Read the draft fresh: the last read may predate someone's new draft.
+        const { data } = await draftQuery.refetch();
+        setOpened(data ?? null);
+        setReloads((count) => count + 1);
+      }}
     />
   );
 }
