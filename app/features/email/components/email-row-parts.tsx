@@ -8,7 +8,8 @@ import { Trans } from '@lingui/react/macro';
  * The provider-hosted template chip, e.g. `Resend: welcome`; nothing for an inline template.
  * The muted outline badge's own colour (`--color-badge-muted`) is too pale to read on a
  * card, so it takes the theme's muted-foreground text and border tokens instead, in both
- * modes: quieter than the status badge, and at least WCAG AA contrast (4.8:1 light, 5.9:1 dark).
+ * modes, at WCAG AA contrast (4.8:1 light, 5.9:1 dark). It's a quiet tag after the
+ * recipient: normal weight, smaller than the row's text, and the status badge's height.
  */
 export function EmailProviderTemplateChip({ label }: { label?: string }) {
   if (!label) return null;
@@ -16,7 +17,7 @@ export function EmailProviderTemplateChip({ label }: { label?: string }) {
     <Badge
       type="muted"
       theme="outline"
-      className="border-border text-muted-foreground dark:border-border dark:text-muted-foreground shrink-0">
+      className="border-border text-muted-foreground dark:border-border dark:text-muted-foreground text-3xs h-4 shrink-0 px-1.5 py-0 leading-4 font-normal">
       {label}
     </Badge>
   );
