@@ -26,6 +26,7 @@ import {
   listFeeKeys,
   listFeeOptions,
   listFeeRowsFromOffer,
+  withFeeCopies,
   rowServicePeriod,
   servicePeriodFields,
 } from '../../lib/contract-list-fees';
@@ -278,12 +279,17 @@ function ContractEditorForm({
   // page opened, and matched to these options by position. The pricing list
   // refetches in the background, so the options are kept as they were too:
   // a pricing added or removed meanwhile would otherwise shift the rows.
-  const [{ usageOptions, feeOptions }] = useState(() => ({
-    usageOptions: listUsageMeterOptions(pricings),
-    feeOptions: feeOptionsByLocation(
+  //
+  // A fee the contract charges more than once has an option for each, and
+  // staff can add more, at the end. Only billing's own invoices give each its
+  // own dates, so elsewhere another is just a bigger quantity.
+  const [usageOptions] = useState(() => listUsageMeterOptions(pricings));
+  const [feeOptions, setFeeOptions] = useState(() => {
+    const options = feeOptionsByLocation(
       listFeeOptions(pricings).filter((option) => allowOneTime || option.chargeType === 'Recurring')
-    ),
-  }));
+    );
+    return takesDates ? withFeeCopies(options, draft ?? (isSetup ? null : currentOffer)) : options;
+  });
   const services = useMemo<ServiceOption[]>(
     () =>
       (servicesQuery.data?.items ?? [])
@@ -513,6 +519,11 @@ function ContractEditorForm({
                     <PriceListTable
                       usageOptions={usageOptions}
                       feeOptions={feeOptions}
+                      onAddOption={
+                        takesDates
+                          ? (option) => setFeeOptions((current) => [...current, option])
+                          : undefined
+                      }
                       contractStartsAt={contract?.startsAt}
                     />
                   </div>

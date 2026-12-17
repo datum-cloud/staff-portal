@@ -18,7 +18,8 @@ import {
   type FeeInterval,
 } from '../../lib/contract';
 import {
-  feeOptionKey,
+  feeOptionLabel,
+  feeRowKey,
   listFeeRowAmount,
   rowServicePeriod,
   type ListFeeOption,
@@ -105,8 +106,8 @@ export const summaryFees = (
     if (!row.selected || !option) return [];
     return [
       {
-        key: `list-${feeOptionKey(option)}`,
-        label: feeLabel(option.label, option.location),
+        key: `list-${feeRowKey(option)}`,
+        label: feeOptionLabel(option),
         chargeType: option.chargeType,
         amount: listFeeRowAmount(fromListFeeRowValues(row), option),
         quantity: Number.parseInt(row.quantity, 10) || 1,

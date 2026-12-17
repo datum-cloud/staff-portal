@@ -1,5 +1,9 @@
 import { contractOfferPlan, getContractFees } from './contract';
 import {
+  anotherFeeOption,
+  feeOptionLabel,
+  feeRowKey,
+  withFeeCopies,
   buildListFeePlan,
   feeOptionsByLocation,
   isPricedPerContract,
@@ -492,5 +496,94 @@ describe('a fee sold by location', () => {
       key: 'contract-acme-1-fee-1-west',
     });
     expect(plan[1].existingPricing).toBeUndefined();
+  });
+});
+
+describe('another of the same list fee', () => {
+  const option = options.find(({ name }) => name === 'cross-connect-v1')!;
+  const another = anotherFeeOption(options, option);
+  const all = [...options, another];
+  const own = (name: string, amount = crossConnect.amount) => ({
+    name,
+    spec: { ...crossConnect, amount, basedOn: 'cross-connect-v1' },
+  });
+
+  it('is numbered after the ones there are', () => {
+    expect([another.copy, anotherFeeOption(all, option).copy]).toEqual([1, 2]);
+    expect(feeOptionLabel(option)).not.toContain('#');
+    expect(feeOptionLabel(another)).toMatch(/ #2$/);
+    expect(feeRowKey(another)).not.toBe(feeRowKey(option));
+  });
+
+  it('is a customer fee at the list price, so each has its own pricing', () => {
+    const [first, second] = buildListFeePlan(
+      [
+        row('cross-connect-v1', { quantity: '2', currentKey: 'cross-connect-v1' }),
+        row('cross-connect-v1', { copy: 1, startDate: '2026-12-10' }),
+      ],
+      all
+    );
+    expect(first).toMatchObject({ existingPricing: 'cross-connect-v1', key: 'cross-connect-v1' });
+    expect(second).toMatchObject({
+      basedOn: 'cross-connect-v1',
+      quantity: 1,
+      dates: { startsAt: '2026-12-10T00:00:00Z' },
+    });
+    expect(Number(second.amount)).toBe(Number(option.amount));
+    expect(second.existingPricing).toBeUndefined();
+    expect(second.key).toBeUndefined();
+  });
+
+  // On the list fee's own pricing, billing would take it for the one dropped.
+  it("doesn't take the place of one that's dropped", () => {
+    const plan = buildListFeePlan(
+      [row('cross-connect-v1', { selected: false }), row('cross-connect-v1', { copy: 1 })],
+      all
+    );
+    expect(plan).toHaveLength(1);
+    expect(plan[0].existingPricing).toBeUndefined();
+  });
+
+  it('has a row for each one the contract has, which saving keeps as they are', () => {
+    const current = offer(
+      [{ name: 'cross-connect-v1', quantity: 2 }, { name: 'acme-fee-1' }, { name: 'acme-fee-2' }],
+      [
+        { name: 'cross-connect-v1', spec: crossConnect, quantity: 2 },
+        own('acme-fee-1'),
+        own('acme-fee-2', '250.00'),
+      ]
+    );
+    const copies = withFeeCopies(options, current);
+    expect(copies).toHaveLength(options.length + 2);
+    const rows = listFeeRowsFromOffer(copies, current).filter((r) => r.selected);
+    // The second is at the list price, so there's no customer price to show.
+    expect(rows.map((r) => [r.copy, r.quantity, r.custom, r.currentKey])).toEqual([
+      [undefined, '2', false, 'cross-connect-v1'],
+      [1, '1', false, 'acme-fee-1'],
+      [2, '1', true, 'acme-fee-2'],
+    ]);
+    const kept = buildListFeePlan(rows, copies, current);
+    expect(kept.map((fee) => [fee.existingPricing, fee.key])).toEqual([
+      ['cross-connect-v1', 'cross-connect-v1'],
+      ['acme-fee-1', 'acme-fee-1'],
+      ['acme-fee-2', 'acme-fee-2'],
+    ]);
+  });
+
+  it('never charges the list fee itself twice, whichever goes to the list price', () => {
+    // The customer's own fee is first on the contract, and the list one second.
+    const current = offer(
+      [{ name: 'acme-fee-1' }, { name: 'cross-connect-v1' }],
+      [own('acme-fee-1', '250.00'), { name: 'cross-connect-v1', spec: crossConnect }]
+    );
+    const copies = withFeeCopies(options, current);
+    const rows = listFeeRowsFromOffer(copies, current)
+      .filter((r) => r.selected)
+      .map((r) => ({ ...r, custom: false }));
+    const plan = buildListFeePlan(rows, copies, current);
+    expect(plan.map((fee) => [fee.existingPricing, fee.key])).toEqual([
+      [undefined, 'acme-fee-1'],
+      ['cross-connect-v1', 'cross-connect-v1'],
+    ]);
   });
 });

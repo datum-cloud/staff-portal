@@ -146,6 +146,20 @@ const pick = (from: string, to: string) => {
   cy.contains('[role="combobox"]', to).should('have.focus');
 };
 
+/** A fee row's dates, to open or close. */
+const dates = (index: number) => cy.get('button:contains("Dates")').eq(index);
+
+/** Picks a day of the month the calendar opens on, or the next one. */
+const pickDay = (label: string, day: string) => {
+  cy.contains('label', label)
+    .invoke('attr', 'for')
+    .then((id) => cy.get(`[id="${id}"]`).click());
+  cy.get('[role="gridcell"]:not([data-outside]) button')
+    .contains(new RegExp(`^${day}$`))
+    .click();
+  cy.get('[role="grid"]').should('not.exist');
+};
+
 const changeFees = (invoicedByBilling: boolean) => {
   openEditor(invoicedByBilling, lines, [pricing('xc-v1', monthly('Cross connect', '300.00'))]);
 
@@ -221,24 +235,12 @@ describe('Changing a contract’s fees', () => {
 
   describe('setting a fee’s dates', () => {
     const cabinet = () => line(`${OFFER}-fee-1`, monthly('Cabinet', '1000.00'));
-    const options = (index: number) => cy.get('button:contains("Dates")').eq(index);
-    /** Picks a day of the month the calendar opens on, or the next one. */
-    const pickDay = (label: string, day: string) => {
-      cy.contains('label', label)
-        .invoke('attr', 'for')
-        .then((id) => cy.get(`[id="${id}"]`).click());
-      cy.get('[role="gridcell"]:not([data-outside]) button')
-        .contains(new RegExp(`^${day}$`))
-        .click();
-      cy.get('[role="grid"]').should('not.exist');
-    };
-
     it('starts a new fee when the customer got it, renewing with the invoice', () => {
       openEditor(true, [cabinet()], []);
       cy.contains('button', 'Add fee').click();
       cy.get('input[name="fees.1.label"]').type('Second cabinet');
       cy.get('input[name="fees.1.amount"]').type('900');
-      options(1).click();
+      dates(1).click();
       pickDay('Starts', '1');
       cy.contains('Everything since it started goes on').should('be.visible');
       pick('The day it starts', 'The invoice day');
@@ -252,7 +254,7 @@ describe('Changing a contract’s fees', () => {
 
     it('gives a fee on the contract a last day, but not another start', () => {
       openEditor(true, [cabinet()], []);
-      options(0).click();
+      dates(0).click();
       cy.contains("can't be changed").should('be.visible');
       cy.contains('label', 'Starts').should('not.exist');
       pickDay('Last day', '31');
@@ -266,9 +268,9 @@ describe('Changing a contract’s fees', () => {
 
     it('opens the dates on a problem with them', () => {
       openEditor(true, [cabinet()], []);
-      options(0).click();
+      dates(0).click();
       pickDay('Last day', '31');
-      options(0).click();
+      dates(0).click();
       cy.contains('last day Dec 31, 2026').should('be.visible');
       cy.get('input[name="fees.0.periods"]').type('12');
       cy.contains('button', 'Publish').click();
@@ -284,7 +286,7 @@ describe('Changing a contract’s fees', () => {
     it('is offered on a fee from the price list', () => {
       openEditor(true, [], [pricing('xc-v1', monthly('Cross connect', '300.00'))]);
       cy.contains('label', 'Cross connect').click();
-      options(0).click();
+      dates(0).click();
       pickDay('Starts', '10');
       publish().should((refs) => {
         expect((refs as Record<string, unknown>[])[0]).to.include({
@@ -292,6 +294,71 @@ describe('Changing a contract’s fees', () => {
           startsAt: '2026-12-10T00:00:00Z',
         });
       });
+    });
+  });
+
+  describe('charging the same list fee more than once', () => {
+    const rack = monthly('Rack', '900.00');
+    const racks = () => {
+      const two = line('rack-v1', rack);
+      return { ref: { ...two.ref, quantity: 2 }, snapshot: { ...two.snapshot, quantity: 2 } };
+    };
+    const again = () => cy.get('button[aria-label="Add another Rack"]');
+
+    it('gives a third rack its own quantity and start, and leaves the first two', () => {
+      openEditor(true, [racks()], [pricing('rack-v1', rack)]);
+      again().click();
+      cy.contains('label', 'Rack #2').should('be.visible');
+      dates(1).click();
+      pickDay('Starts', '10');
+      publish().should((refs) => {
+        const [first, second] = refs as Record<string, unknown>[];
+        expect(refs).to.have.length(2);
+        expect(first).to.include({ name: 'rack-v1', quantity: 2 });
+        expect(first).not.to.have.any.keys('startsAt');
+        // A pricing of its own, or billing couldn't tell the two apart.
+        expect(second.name).not.to.equal('rack-v1');
+        // Billed in advance like the first two, not in arrears as a new fee is.
+        expect(second).to.include({
+          startsAt: '2026-12-10T00:00:00Z',
+          billingTiming: 'InAdvance',
+        });
+        expect(second).not.to.have.any.keys('key', 'quantity');
+      });
+      cy.get('@price')
+        .its('request.body.spec')
+        .should('include', { basedOn: 'rack-v1', amount: '900.00', displayName: 'Rack' });
+    });
+
+    it('takes one added by mistake away again', () => {
+      openEditor(true, [racks()], [pricing('rack-v1', rack)]);
+      again().click();
+      cy.contains('label', 'Rack #2').click();
+      cy.contains('label', 'Rack #2').should('not.exist');
+      cy.contains('1 of 1 ticked').should('be.visible');
+    });
+
+    it('shows each one the contract has', () => {
+      const own = { ...rack, basedOn: 'rack-v1' };
+      openEditor(
+        true,
+        [racks(), line(`${OFFER}-fee-2`, own)],
+        [pricing('rack-v1', rack), pricing(`${OFFER}-fee-2`, own)]
+      );
+      cy.contains('label', 'Rack #2').should('be.visible');
+      cy.contains('No offer fees.').should('be.visible');
+      cy.get('[name="listFees.1.quantity"]').clear().type('3');
+      publish().should((refs) => {
+        const [first, second] = refs as Record<string, unknown>[];
+        expect(first).to.include({ name: 'rack-v1', quantity: 2 });
+        expect(second).to.include({ name: `${OFFER}-fee-2`, quantity: 3 });
+      });
+    });
+
+    it('isn’t offered on an account OpenMeter invoices', () => {
+      openEditor(false, [racks()], [pricing('rack-v1', rack)]);
+      cy.contains('label', 'Rack').should('be.visible');
+      again().should('not.exist');
     });
   });
 
