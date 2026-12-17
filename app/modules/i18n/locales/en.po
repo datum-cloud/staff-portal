@@ -44,6 +44,10 @@ msgstr ", list {listRate}"
 msgid "\"{0}\" comes off the invoice and isn't billed."
 msgstr "\"{0}\" comes off the invoice and isn't billed."
 
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:111
+msgid "\"Contact us\" above"
+msgstr "\"Contact us\" above"
+
 #. placeholder {0}: votes.linked
 #: app/features/feedback/components/post-detail.tsx:271
 msgid "({0} did both and count once)"
@@ -70,6 +74,11 @@ msgstr "(default)"
 msgid "(no subject)"
 msgstr "(no subject)"
 
+#. placeholder {0}: count('unlisted')
+#: app/features/billing/components/price-list/price-list-status.tsx:69
+msgid "{0, plural, one {# billed price not on the page} other {# billed prices not on the page}}"
+msgstr "{0, plural, one {# billed price not on the page} other {# billed prices not on the page}}"
+
 #. placeholder {0}: passing.length
 #: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:390
 msgid "{0, plural, one {# check passed} other {# checks passed}}"
@@ -81,6 +90,11 @@ msgstr "{0, plural, one {# check passed} other {# checks passed}}"
 #: app/features/organization/components/org-projects-card.tsx:73
 msgid "{0, plural, one {# issue} other {# issues}}"
 msgstr "{0, plural, one {# issue} other {# issues}}"
+
+#. placeholder {0}: count('noPrice')
+#: app/features/billing/components/price-list/price-list-status.tsx:76
+msgid "{0, plural, one {# item without a price} other {# items without a price}}"
+msgstr "{0, plural, one {# item without a price} other {# items without a price}}"
 
 #. placeholder {0}: projects.length
 #: app/features/billing/components/billing-account-dashboard/billing-account-projects-card.tsx:184
@@ -192,6 +206,11 @@ msgstr "{0} in the last 30 days"
 #: app/features/feedback/components/post-detail.tsx:264
 msgid "{0} in total: {1} on Datum, {2} on GitHub"
 msgstr "{0} in total: {1} on Datum, {2} on GitHub"
+
+#. placeholder {0}: section.title
+#: app/features/billing/components/price-list/price-list-editor.tsx:202
+msgid "{0} items"
+msgstr "{0} items"
 
 #. placeholder {0}: creditMoney(left)
 #: app/features/billing/components/credits/credits-card.tsx:79
@@ -519,6 +538,10 @@ msgstr "{invoices} · {overdue} overdue"
 msgid "{invoices} · oldest {overdue} overdue"
 msgstr "{invoices} · oldest {overdue} overdue"
 
+#: app/features/billing/components/price-list/price-list-status.tsx:211
+msgid "{issueCount, plural, one {# thing needs attention} other {# things need attention}}"
+msgstr "{issueCount, plural, one {# thing needs attention} other {# things need attention}}"
+
 #: app/features/billing/components/billing-account-dashboard/billing-account-health-cards.tsx:307
 msgid "{issued} · plus usage"
 msgstr "{issued} · plus usage"
@@ -817,6 +840,18 @@ msgstr "{what}: {amount}"
 msgid "{what}: {amount} (list {listPrice})"
 msgstr "{what}: {amount} (list {listPrice})"
 
+#: app/features/billing/components/price-list/price-list-status.tsx:56
+msgid "{why} It is left off the page until it has one."
+msgstr "{why} It is left off the page until it has one."
+
+#: app/features/billing/components/price-list/price-list-status.tsx:36
+msgid "{why} The pricing page keeps these prices until billing can read the default Offer again."
+msgstr "{why} The pricing page keeps these prices until billing can read the default Offer again."
+
+#: app/features/billing/components/price-list/price-list-status.tsx:35
+msgid "{why} The pricing page keeps these prices until billing can read the default Offer again. The latest edit waits until then too."
+msgstr "{why} The pricing page keeps these prices until billing can read the default Offer again. The latest edit waits until then too."
+
 #: app/features/organization/components/org-projects-card.tsx:47
 msgid "{workloads, plural, one {# workload} other {# workloads}}"
 msgstr "{workloads, plural, one {# workload} other {# workloads}}"
@@ -878,6 +913,10 @@ msgstr "👍 on GitHub"
 #: app/features/billing/components/contract-editor/price-list-table.tsx:726
 msgid "${0} per {unit}"
 msgstr "${0} per {unit}"
+
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:123
+msgid "$0.10 per GB"
+msgstr "$0.10 per GB"
 
 #: app/features/billing/components/contract-editor/schema.ts:282
 #: app/features/billing/components/contract-editor/schema.ts:297
@@ -1154,6 +1193,8 @@ msgstr "active since <0/>"
 msgid "Activity"
 msgstr "Activity"
 
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:73
+#: app/features/billing/components/price-list/price-list-section-dialog.tsx:37
 #: app/features/contact/components/add-to-group-dialog.tsx:93
 #: app/features/contact/components/contact-groups-table.tsx:149
 #: app/features/contact/components/contact-groups-table.tsx:171
@@ -1203,6 +1244,11 @@ msgstr "Add filter"
 msgid "Add Group"
 msgstr "Add Group"
 
+#: app/features/billing/components/price-list/price-list-editor.tsx:248
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:72
+msgid "Add item"
+msgstr "Add item"
+
 #: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:323
 msgid "Add its first line. It's kept as a draft until you send it to {name}."
 msgstr "Add its first line. It's kept as a draft until you send it to {name}."
@@ -1231,6 +1277,11 @@ msgstr "Add Note"
 #: app/routes/customer/fraud/providers/index.tsx:146
 msgid "Add Provider"
 msgstr "Add Provider"
+
+#: app/features/billing/components/price-list/price-list-editor.tsx:158
+#: app/features/billing/components/price-list/price-list-section-dialog.tsx:36
+msgid "Add section"
+msgstr "Add section"
 
 #: app/features/fraud/policy/policy-form.tsx:245
 msgid "Add Stage"
@@ -1367,6 +1418,7 @@ msgid "All applications"
 msgstr "All applications"
 
 #: app/components/attention-banner/index.tsx:69
+#: app/features/billing/components/price-list/price-list-status.tsx:217
 msgid "All clear"
 msgstr "All clear"
 
@@ -1447,6 +1499,10 @@ msgstr "Also move accounts currently on \"{currentDefault}\" to this Offer"
 msgid "Also move accounts currently on the previous default to this Offer"
 msgstr "Also move accounts currently on the previous default to this Offer"
 
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:132
+msgid "Always free"
+msgstr "Always free"
+
 #: app/features/fraud/policy/policy-detail.tsx:240
 msgid "Always runs, even when an earlier stage short-circuits the pipeline."
 msgstr "Always runs, even when an earlier stage short-circuits the pipeline."
@@ -1512,6 +1568,15 @@ msgstr "An offer can start at most {MAX_CONTRACT_LEAD_DAYS} days ahead."
 #: app/features/milo/components/page/rule-filter.tsx:238
 msgid "and"
 msgstr "and"
+
+#. placeholder {0}: item.announcedPrice
+#: app/features/billing/components/price-list/price-list-editor.tsx:71
+msgid "Announced · {0}"
+msgstr "Announced · {0}"
+
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:84
+msgid "Announced (not billed yet)"
+msgstr "Announced (not billed yet)"
 
 #: app/features/billing/components/contract-editor/price-list-table.tsx:523
 msgid "annual"
@@ -1593,6 +1658,14 @@ msgstr "Applications"
 #: app/features/billing/components/offer-pricing-table.tsx:380
 msgid "Applies to every service without its own discount"
 msgstr "Applies to every service without its own discount"
+
+#: app/features/billing/components/price-list/price-list-status.tsx:116
+msgid "applying the latest change"
+msgstr "applying the latest change"
+
+#: app/features/billing/components/price-list/price-list-status.tsx:238
+msgid "Applying the latest change"
+msgstr "Applying the latest change"
 
 #: app/routes/admin/service-catalog/detail/consumers.tsx:152
 msgid "Approval"
@@ -1819,6 +1892,10 @@ msgstr "Backends"
 msgid "Backlog"
 msgstr "Backlog"
 
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:145
+msgid "Badge"
+msgstr "Badge"
+
 #: app/features/edge/components/detail/edge-load-balancing-card.tsx:47
 msgid "Base Ejection"
 msgstr "Base Ejection"
@@ -1879,6 +1956,10 @@ msgstr "Billed on day {billedOnDay} of each month, so the first period runs from
 msgid "Billed once"
 msgstr "Billed once"
 
+#: app/features/billing/components/price-list/price-list-status.tsx:43
+msgid "Billed, but no item shows it and it is not hidden. Add an item for it, or hide it."
+msgstr "Billed, but no item shows it and it is not hidden. Add an item for it, or hide it."
+
 #: app/features/project/components/project-billing-card.tsx:38
 #: app/routes/customer/organization/detail/billing.tsx:10
 #: app/routes/customer/organization/detail/billing.tsx:25
@@ -1938,6 +2019,10 @@ msgstr "Billing contact updated. Upcoming invoices use the new details."
 msgid "Billing could not be read"
 msgstr "Billing could not be read"
 
+#: app/features/billing/components/price-list/price-list-view.tsx:217
+msgid "Billing has not resolved this price list against an Offer yet."
+msgstr "Billing has not resolved this price list against an Offer yet."
+
 #: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:223
 msgid "Billing hasn't started the next invoice yet."
 msgstr "Billing hasn't started the next invoice yet."
@@ -1950,7 +2035,7 @@ msgstr "Billing makes the change on that day, so the preview below doesn't inclu
 msgid "Billing makes the change on that day, so the preview below doesn't include it yet. This estimate, from the offer's schedule, does."
 msgstr "Billing makes the change on that day, so the preview below doesn't include it yet. This estimate, from the offer's schedule, does."
 
-#: app/routes/admin/breadcrumb-switchers.tsx:8
+#: app/routes/admin/breadcrumb-switchers.tsx:13
 #: app/routes/admin/offer/index.tsx:24
 #: app/routes/admin/offer/layout.tsx:8
 msgid "Billing offers"
@@ -2096,6 +2181,10 @@ msgstr "Can't go below {floor} here"
 #: app/features/billing/components/invoice-lines/send-invoice-dialog.tsx:172
 #: app/features/billing/components/payment-terms.tsx:229
 #: app/features/billing/components/payment-terms.tsx:498
+#: app/features/billing/components/price-list/price-list-draft-alert.tsx:88
+#: app/features/billing/components/price-list/price-list-draft-alert.tsx:97
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:74
+#: app/features/billing/components/price-list/price-list-section-dialog.tsx:38
 #: app/features/contact-group/components/contact-group-form.tsx:97
 #: app/features/contact/components/add-to-group-dialog.tsx:94
 #: app/features/contact/components/contact-form.tsx:250
@@ -2127,6 +2216,8 @@ msgstr "Can't go below {floor} here"
 #: app/routes/admin/offer/create.tsx:190
 #: app/routes/admin/offer/detail.tsx:436
 #: app/routes/admin/offer/detail.tsx:449
+#: app/routes/admin/price-list/edit.tsx:141
+#: app/routes/admin/price-list/edit.tsx:199
 #: app/routes/admin/service-catalog/detail/consumers.tsx:266
 #: app/routes/admin/service-catalog/detail/consumers.tsx:305
 #: app/routes/customer/fraud/index.tsx:195
@@ -2289,6 +2380,10 @@ msgstr "Changes"
 #: app/features/billing/components/payment-terms.tsx:211
 msgid "Changes apply to the terms currently on the account."
 msgstr "Changes apply to the terms currently on the account."
+
+#: app/routes/admin/price-list/edit.tsx:127
+msgid "Changes go to a draft. Publish makes them live on the pricing page. Prices come from the default Offer and cannot be changed here."
+msgstr "Changes go to a draft. Publish makes them live on the pricing page. Prices come from the default Offer and cannot be changed here."
 
 #: app/features/billing/components/offer-included-pricing-list.tsx:143
 #: app/features/billing/components/offer-pricing-table.tsx:421
@@ -2634,6 +2729,10 @@ msgstr "Contact name"
 #: app/features/contact/components/contact-form.tsx:79
 msgid "Contact updated successfully"
 msgstr "Contact updated successfully"
+
+#: app/features/billing/components/price-list/price-list-view.tsx:63
+msgid "Contact us"
+msgstr "Contact us"
 
 #: app/components/app-search/search-results.tsx:338
 #: app/routes/marketing/breadcrumb-switchers.tsx:6
@@ -3303,6 +3402,10 @@ msgstr "Default Hostname"
 msgid "Default offer"
 msgstr "Default offer"
 
+#: app/features/billing/components/price-list/price-list-status.tsx:224
+msgid "Default Offer"
+msgstr "Default Offer"
+
 #: app/features/billing/components/default-offer-card.tsx:84
 msgid "Default Offer updated"
 msgstr "Default Offer updated"
@@ -3523,6 +3626,8 @@ msgid "Describe the line, as the invoice will show it."
 msgstr "Describe the line, as the invoice will show it."
 
 #: app/features/billing/components/invoice-lines/line-dialog.tsx:206
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:138
+#: app/features/billing/components/price-list/price-list-section-dialog.tsx:47
 #: app/features/contact-group/components/contact-group-form.tsx:80
 #: app/features/dns/components/dns-zone-list.tsx:139
 #: app/features/group/group-dialogs.tsx:28
@@ -3569,10 +3674,13 @@ msgstr "Disable flag"
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-draft-card.tsx:236
 #: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:287
 #: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:443
+#: app/features/billing/components/price-list/price-list-draft-alert.tsx:78
+#: app/features/billing/components/price-list/price-list-draft-alert.tsx:96
 msgid "Discard"
 msgstr "Discard"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-draft-card.tsx:234
+#: app/features/billing/components/price-list/price-list-draft-alert.tsx:94
 msgid "Discard the draft?"
 msgstr "Discard the draft?"
 
@@ -3721,6 +3829,11 @@ msgstr "Domain verification is in progress. This may take a few minutes."
 msgid "Domains"
 msgstr "Domains"
 
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:73
+#: app/features/billing/components/price-list/price-list-section-dialog.tsx:37
+msgid "Done"
+msgstr "Done"
+
 #: app/features/feedback/components/submission-attachments.tsx:74
 msgid "Download"
 msgstr "Download"
@@ -3742,6 +3855,7 @@ msgid "Draft configuration"
 msgstr "Draft configuration"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-draft-card.tsx:96
+#: app/features/billing/components/price-list/price-list-draft-alert.tsx:38
 msgid "Draft discarded"
 msgstr "Draft discarded"
 
@@ -3773,6 +3887,10 @@ msgstr "Draft offer, not published"
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:486
 msgid "Draft offer's first invoice"
 msgstr "Draft offer's first invoice"
+
+#: app/routes/admin/price-list/edit.tsx:102
+msgid "Draft saved"
+msgstr "Draft saved"
 
 #: app/features/billing/components/contract-editor/contract-editor.tsx:437
 msgid "Draft saved. Nothing is billed until it's published."
@@ -3817,17 +3935,26 @@ msgstr "Each routing rule has its own pool, weighted within the rule."
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-draft-card.tsx:112
 #: app/features/billing/components/billing-account-dashboard/billing-account-details-cards.tsx:46
+#: app/features/billing/components/price-list/price-list-draft-alert.tsx:64
 #: app/features/contact/components/contact-list.tsx:62
 #: app/features/contact/components/contact-notes-table.tsx:78
 #: app/features/contact/components/edit-contact-dialog.tsx:39
 #: app/features/fraud/policy/policy-detail.tsx:318
 #: app/routes/admin/group/detail/index.tsx:79
 #: app/routes/admin/offer/detail.tsx:255
+#: app/routes/admin/price-list/index.tsx:77
 #: app/routes/customer/billing-account/detail/contract/edit.tsx:13
 #: app/routes/customer/fraud/providers/index.tsx:42
 #: app/routes/marketing/contact-group/index.tsx:49
 msgid "Edit"
 msgstr "Edit"
+
+#. placeholder {0}: item.title
+#. placeholder {0}: section.title
+#: app/features/billing/components/price-list/price-list-editor.tsx:190
+#: app/features/billing/components/price-list/price-list-editor.tsx:227
+msgid "Edit {0}"
+msgstr "Edit {0}"
 
 #: app/features/billing/components/billing-contact/edit-contact-dialog.tsx:89
 msgid "Edit billing contact"
@@ -3840,6 +3967,10 @@ msgstr "Edit contact"
 #: app/routes/admin/offer/detail.tsx:444
 msgid "Edit display name"
 msgstr "Edit display name"
+
+#: app/routes/admin/price-list/edit.tsx:38
+msgid "Edit draft"
+msgstr "Edit draft"
 
 #: app/features/billing/components/contract-editor/contract-editor.tsx:135
 #: app/features/billing/hooks/use-billing-account-header-actions.tsx:69
@@ -3865,6 +3996,10 @@ msgstr "Edit Fraud Provider"
 msgid "Edit Group"
 msgstr "Edit Group"
 
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:72
+msgid "Edit item"
+msgstr "Edit item"
+
 #: app/features/contact/components/contact-notes-table.tsx:174
 msgid "Edit note"
 msgstr "Edit note"
@@ -3873,10 +4008,21 @@ msgstr "Edit note"
 msgid "Edit offer"
 msgstr "Edit offer"
 
+#: app/routes/admin/price-list/edit.tsx:40
+#: app/routes/admin/price-list/edit.tsx:124
+#: app/routes/admin/price-list/edit.tsx:238
+#: app/routes/admin/price-list/edit.tsx:254
+msgid "Edit price list"
+msgstr "Edit price list"
+
 #: app/features/quota/components/quota-bucket-list.tsx:174
 #: app/features/quota/components/quota-bucket-list.tsx:209
 msgid "Edit Quota"
 msgstr "Edit Quota"
+
+#: app/features/billing/components/price-list/price-list-section-dialog.tsx:36
+msgid "Edit section"
+msgstr "Edit section"
 
 #: app/features/contact/components/contact-overview-summary.tsx:80
 msgid "editor of {editorCount}"
@@ -3885,6 +4031,10 @@ msgstr "editor of {editorCount}"
 #: app/features/billing/components/application-labels.tsx:37
 msgid "Education or research"
 msgstr "Education or research"
+
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:79
+msgid "Egress"
+msgstr "Egress"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-details-cards.tsx:64
 #: app/features/contact/components/contact-about-card.tsx:30
@@ -4057,6 +4207,10 @@ msgstr "Enforcement Mode"
 msgid "Enter a different limit"
 msgstr "Enter a different limit"
 
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:51
+msgid "Enter a number"
+msgstr "Enter a number"
+
 #: app/features/billing/components/contract-editor/price-list-table.tsx:657
 msgid "Enter a price"
 msgstr "Enter a price"
@@ -4068,6 +4222,11 @@ msgstr "Enter a price per unit, such as 250.00."
 #: app/routes/customer/user/detail/account-risk.tsx:410
 msgid "Enter a reason (at least {REASON_MIN_LENGTH} characters)..."
 msgstr "Enter a reason (at least {REASON_MIN_LENGTH} characters)..."
+
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:40
+#: app/features/billing/components/price-list/price-list-section-dialog.tsx:27
+msgid "Enter a title"
+msgstr "Enter a title"
 
 #: app/features/billing/components/billing-contact/schema.ts:61
 #: app/features/billing/components/billing-contact/schema.ts:65
@@ -4239,6 +4398,10 @@ msgstr "Every invoice covers a whole month, the <0/> to the <1/>, or the month's
 #: app/features/billing/components/contract-editor/billing-day-field.tsx:66
 msgid "Every invoice covers a whole month, the <0/> to the <1/>."
 msgstr "Every invoice covers a whole month, the <0/> to the <1/>."
+
+#: app/features/billing/components/price-list/price-list-editor.tsx:268
+msgid "Every price the Offer bills is shown by an item."
+msgstr "Every price the Offer bills is shown by an item."
 
 #: app/features/billing/components/contract-fee-text.ts:51
 msgid "everything else"
@@ -4670,6 +4833,11 @@ msgstr "fraud reviews"
 msgid "Fraud score (highest owner)"
 msgstr "Fraud score (highest owner)"
 
+#: app/features/billing/components/price-list/price-list-editor.tsx:73
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:85
+msgid "Free"
+msgstr "Free"
+
 #: app/features/billing/components/item-options.tsx:127
 #: app/features/billing/components/offer-included-pricing-list.tsx:73
 #: app/features/feedback/components/submission-list.tsx:96
@@ -4684,6 +4852,10 @@ msgstr "From {from}"
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:272
 msgid "From {from}. Before: {was}"
 msgstr "From {from}. Before: {was}"
+
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:83
+msgid "From the Offer"
+msgstr "From the Offer"
 
 #: app/features/billing/components/contract-editor/schema.ts:354
 msgid "From this start date, the fee's last period ends on {date}, before the offer is set. Start the offer later, or clear its renewals."
@@ -4826,7 +4998,7 @@ msgstr "Group Information"
 msgid "Group updated"
 msgstr "Group updated"
 
-#: app/routes/admin/breadcrumb-switchers.tsx:6
+#: app/routes/admin/breadcrumb-switchers.tsx:11
 #: app/routes/admin/group/index.tsx:20
 #: app/routes/admin/group/layout.tsx:8
 msgid "Groups"
@@ -4869,6 +5041,11 @@ msgstr "Here's what's happening across the platform."
 #: app/features/feedback/components/post-list.tsx:163
 msgid "Hidden"
 msgstr "Hidden"
+
+#: app/features/billing/components/price-list/price-list-editor.tsx:259
+#: app/features/billing/components/price-list/price-list-view.tsx:235
+msgid "Hidden from the page"
+msgstr "Hidden from the page"
 
 #: app/features/feedback/components/post-labels.tsx:39
 msgid "Hidden posts"
@@ -5034,6 +5211,10 @@ msgstr "In term"
 msgid "in the last"
 msgstr "in the last"
 
+#: app/features/billing/components/price-list/price-list-editor.tsx:148
+msgid "In the order the pricing page shows them. Drag a handle to reorder."
+msgstr "In the order the pricing page shows them. Drag a handle to reorder."
+
 #: app/routes/admin/service-catalog/detail/consumers.tsx:335
 msgid "Inactive"
 msgstr "Inactive"
@@ -5051,6 +5232,14 @@ msgstr "Included charges"
 #: app/features/service-catalog/components/service-pricings-card.tsx:151
 msgid "Including fees set up for individual accounts' offers."
 msgstr "Including fees set up for individual accounts' offers."
+
+#: app/features/billing/components/price-list/price-list-status.tsx:74
+msgid "incomplete"
+msgstr "incomplete"
+
+#: app/features/billing/components/price-list/price-list-status.tsx:47
+msgid "Incomplete"
+msgstr "Incomplete"
 
 #: app/routes/customer/organization/index.tsx:171
 msgid "Individual"
@@ -5314,6 +5503,10 @@ msgstr "Item"
 msgid "Item options"
 msgstr "Item options"
 
+#: app/features/billing/components/price-list/price-list-draft-alert.tsx:95
+msgid "Its changes are lost. The public price list stays as it is."
+msgstr "Its changes are lost. The public price list stays as it is."
+
 #: app/features/contact/components/contact-groups-table.tsx:111
 #: app/routes/customer/user/detail/organization.tsx:53
 msgid "Joined"
@@ -5376,6 +5569,10 @@ msgstr "Keep the unit to {MAX_CHARGE_PRICING_UNIT} characters."
 #: app/features/feedback/components/submission-review.tsx:338
 msgid "Kind"
 msgstr "Kind"
+
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:130
+msgid "Label"
+msgstr "Label"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:230
 msgid "large card balance"
@@ -5440,6 +5637,10 @@ msgstr "Last name is required"
 msgid "Last renewal"
 msgstr "Last renewal"
 
+#: app/features/billing/components/price-list/price-list-draft-alert.tsx:52
+msgid "last saved"
+msgstr "last saved"
+
 #: app/features/organization/components/org-warning-events.tsx:151
 msgid "Last seen"
 msgstr "Last seen"
@@ -5469,6 +5670,10 @@ msgstr "Latest fraud evaluation for this user"
 msgid "Launch stage"
 msgstr "Launch stage"
 
+#: app/routes/admin/price-list/edit.tsx:211
+msgid "Leave"
+msgstr "Leave"
+
 #: app/features/billing/components/payment-terms.tsx:535
 msgid "Leave empty for terms with no fixed end."
 msgstr "Leave empty for terms with no fixed end."
@@ -5484,6 +5689,10 @@ msgstr "Leave it empty for a credit that doesn't expire."
 #: app/features/billing/components/invoice-lines/send-invoice-dialog.tsx:148
 msgid "Leave it empty for the account's payment terms."
 msgstr "Leave it empty for the account's payment terms."
+
+#: app/routes/admin/price-list/edit.tsx:209
+msgid "Leave without saving?"
+msgstr "Leave without saving?"
 
 #: app/features/billing/components/credits/credits-card.tsx:148
 msgid "Left"
@@ -6045,6 +6254,10 @@ msgstr "Net days"
 msgid "Network"
 msgstr "Network"
 
+#: app/features/billing/components/price-list/price-list-section-dialog.tsx:43
+msgid "Networking"
+msgstr "Networking"
+
 #: app/features/billing/components/credits/credits-card.tsx:174
 #: app/features/billing/components/credits/give-credit-dialog.tsx:99
 msgid "Never"
@@ -6305,6 +6518,10 @@ msgstr "No DNS zones found."
 msgid "No domains found."
 msgstr "No domains found."
 
+#: app/routes/admin/price-list/edit.tsx:258
+msgid "No draft yet"
+msgstr "No draft yet"
+
 #: app/features/contact/components/contact-emails-card.tsx:73
 msgid "No email activity"
 msgstr "No email activity"
@@ -6552,6 +6769,10 @@ msgstr "No posts are hidden"
 msgid "No posts here yet"
 msgstr "No posts here yet"
 
+#: app/features/billing/components/price-list/price-list-status.tsx:54
+msgid "No price"
+msgstr "No price"
+
 #. placeholder {0}: search.trim()
 #: app/features/billing/components/billing-account-dashboard/account-price-list.tsx:130
 msgid "No price matches “{0}”."
@@ -6585,6 +6806,10 @@ msgstr "No projects."
 #: app/features/fraud/detail/evaluation-sections.tsx:347
 msgid "No provider results."
 msgstr "No provider results."
+
+#: app/routes/admin/price-list/index.tsx:95
+msgid "No public price list yet"
+msgstr "No public price list yet"
 
 #: app/features/service-catalog/components/active-configuration-summary.tsx:46
 msgid "No Published configuration. Drafts are not fanned out to billing or quota."
@@ -6638,6 +6863,10 @@ msgstr "No runs"
 #: app/routes/customer/project/detail/secret.tsx:53
 msgid "No secrets found."
 msgstr "No secrets found."
+
+#: app/features/billing/components/price-list/price-list-editor.tsx:162
+msgid "No sections yet"
+msgstr "No sections yet"
 
 #: app/features/service-catalog/components/active-configuration-summary.tsx:44
 msgid "No service configurations have been registered yet."
@@ -6794,6 +7023,7 @@ msgid "Not billable: terms have ended"
 msgstr "Not billable: terms have ended"
 
 #: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:500
+#: app/features/billing/components/price-list/price-list-view.tsx:141
 msgid "Not billed yet"
 msgstr "Not billed yet"
 
@@ -6824,6 +7054,10 @@ msgstr "Not known before the services changed on {0}"
 #: app/features/contact/components/contact-organizations-card.tsx:35
 msgid "Not linked to a user"
 msgstr "Not linked to a user"
+
+#: app/features/billing/components/price-list/price-list-status.tsx:41
+msgid "Not on page"
+msgstr "Not on page"
 
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:270
 msgid "Not on the offer from {from}"
@@ -7001,6 +7235,10 @@ msgstr "Nothing owed"
 msgid "Nothing past due"
 msgstr "Nothing past due"
 
+#: app/features/billing/components/price-list/price-list-view.tsx:215
+msgid "Nothing to show yet"
+msgstr "Nothing to show yet"
+
 #: app/features/dashboard/components/home/home-columns.tsx:149
 msgid "Nothing waiting on review"
 msgstr "Nothing waiting on review"
@@ -7067,6 +7305,10 @@ msgstr "Offer fees changed"
 #: app/routes/admin/offer/detail.tsx:216
 msgid "Offer not found or you do not have permission to view it."
 msgstr "Offer not found or you do not have permission to view it."
+
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:92
+msgid "Offer price"
+msgstr "Offer price"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-draft-card.tsx:93
 #: app/routes/admin/offer/detail.tsx:185
@@ -7275,9 +7517,25 @@ msgstr "Optional product code finance tracks the fee by. Internal only: it's nev
 msgid "Optional reviewer note..."
 msgstr "Optional reviewer note..."
 
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:106
+msgid "Optional, e.g. \"From $0.03 per GB\". The exact price is still given."
+msgstr "Optional, e.g. \"From $0.03 per GB\". The exact price is still given."
+
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:145
+msgid "Optional, e.g. \"Soon\"."
+msgstr "Optional, e.g. \"Soon\"."
+
 #: app/features/billing/components/contract-editor/contract-fee-list.tsx:272
 msgid "Optional: Stripe's tax code for what the fee sells, such as txcd_20030000. Leave it empty for the account's default."
 msgstr "Optional: Stripe's tax code for what the fee sells, such as txcd_20030000. Leave it empty for the account's default."
+
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:131
+msgid "Optional. Defaults to \"Free\"."
+msgstr "Optional. Defaults to \"Free\"."
+
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:112
+msgid "Optional. Usage above this, in the price's unit, says \"Contact us\" on the page. It's still billed at the Offer's rate."
+msgstr "Optional. Usage above this, in the price's unit, says \"Contact us\" on the page. It's still billed at the Offer's rate."
 
 #: app/features/milo/components/page/rule-filter.tsx:220
 #: app/features/milo/components/page/rule-filter.tsx:239
@@ -7670,6 +7928,10 @@ msgstr "Pick a date"
 msgid "Pick a day"
 msgstr "Pick a day"
 
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:57
+msgid "Pick a price"
+msgstr "Pick a price"
+
 #: app/features/quota/components/create-grant-dialog.tsx:69
 msgid "Pick a resource"
 msgstr "Pick a resource"
@@ -7701,6 +7963,10 @@ msgstr "Pick an end date."
 #: app/routes/customer/user/index.tsx:253
 msgid "Pick date and time Test"
 msgstr "Pick date and time Test"
+
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:95
+msgid "Pick one of the default Offer's prices..."
+msgstr "Pick one of the default Offer's prices..."
 
 #: app/features/billing/components/contract-editor/schema.ts:310
 msgid "Pick the day of the month it bills on."
@@ -7915,6 +8181,10 @@ msgstr "Preview first invoice"
 msgid "Preview next invoice"
 msgstr "Preview next invoice"
 
+#: app/routes/admin/price-list/edit.tsx:173
+msgid "Preview of the saved draft"
+msgstr "Preview of the saved draft"
+
 #: app/features/milo/components/page/list-pagination.tsx:85
 msgid "Previous page"
 msgstr "Previous page"
@@ -7928,12 +8198,25 @@ msgid "Previous terms and applications"
 msgstr "Previous terms and applications"
 
 #: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:395
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:81
 msgid "Price"
 msgstr "Price"
 
 #: app/features/billing/components/contract-editor/contract-editor.tsx:480
+#: app/routes/admin/breadcrumb-switchers.tsx:14
+#: app/routes/admin/price-list/index.tsx:30
+#: app/routes/admin/price-list/index.tsx:53
+#: app/routes/admin/price-list/layout.tsx:8
 msgid "Price list"
 msgstr "Price list"
+
+#: app/features/billing/components/price-list/price-list-status.tsx:147
+msgid "Price list status"
+msgstr "Price list status"
+
+#: app/features/billing/components/price-list/price-list-editor.tsx:77
+msgid "Price not in the Offer"
+msgstr "Price not in the Offer"
 
 #: app/features/billing/components/contract-editor/price-list-table.tsx:548
 msgid "Priced per offer"
@@ -7954,6 +8237,14 @@ msgstr "Priced per offer: enter the customer's amount from the order form."
 #: app/features/billing/components/billing-account-dashboard/org-billing-overview.tsx:129
 msgid "Prices"
 msgstr "Prices"
+
+#: app/features/billing/components/price-list/price-list-status.tsx:105
+msgid "Prices from Offer"
+msgstr "Prices from Offer"
+
+#: app/features/billing/components/price-list/price-list-editor.tsx:261
+msgid "Prices no item shows. Tick one to leave it off the pricing page on purpose. It is still billed and shown by datumctl, Patch and estimates."
+msgstr "Prices no item shows. Tick one to leave it off the pricing page on purpose. It is still billed and shown by datumctl, Patch and estimates."
 
 #: app/features/service-catalog/components/service-pricings-card.tsx:122
 msgid "Pricing"
@@ -8119,8 +8410,12 @@ msgstr "Public title"
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-draft-card.tsx:183
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-draft-card.tsx:228
 #: app/features/billing/components/contract-editor/contract-editor.tsx:554
+#: app/features/billing/components/price-list/price-list-draft-alert.tsx:70
+#: app/features/billing/components/price-list/price-list-draft-alert.tsx:87
 #: app/routes/admin/offer/detail.tsx:363
 #: app/routes/admin/offer/detail.tsx:435
+#: app/routes/admin/price-list/edit.tsx:152
+#: app/routes/admin/price-list/edit.tsx:198
 msgid "Publish"
 msgstr "Publish"
 
@@ -8135,6 +8430,11 @@ msgstr "Publish the new fees?"
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-draft-card.tsx:220
 msgid "Publish the offer?"
 msgstr "Publish the offer?"
+
+#: app/features/billing/components/price-list/price-list-draft-alert.tsx:85
+#: app/routes/admin/price-list/edit.tsx:192
+msgid "Publish the price list?"
+msgstr "Publish the price list?"
 
 #: app/routes/admin/offer/detail.tsx:377
 msgid "Publish to GA before this Offer can be set as the platform default for new billing accounts."
@@ -8158,6 +8458,11 @@ msgstr "Published, they apply from the account's next billing date."
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-draft-card.tsx:140
 msgid "Published, they apply when the offer starts."
 msgstr "Published, they apply when the offer starts."
+
+#: app/features/billing/components/price-list/price-list-draft-alert.tsx:35
+#: app/routes/admin/price-list/edit.tsx:117
+msgid "Published. The pricing page shows it within a few minutes."
+msgstr "Published. The pricing page shows it within a few minutes."
 
 #: app/routes/admin/offer/detail.tsx:434
 msgid "Publishing snapshots rates into this Offer. After GA the rates are immutable; create a new Offer version to change pricing."
@@ -8394,8 +8699,12 @@ msgstr "Released"
 msgid "Remove"
 msgstr "Remove"
 
+#. placeholder {0}: item.title
 #. placeholder {0}: line.description
+#. placeholder {0}: section.title
 #: app/features/billing/components/invoice-lines/draft-lines.tsx:141
+#: app/features/billing/components/price-list/price-list-editor.tsx:195
+#: app/features/billing/components/price-list/price-list-editor.tsx:232
 msgid "Remove {0}"
 msgstr "Remove {0}"
 
@@ -8670,6 +8979,7 @@ msgid "Save"
 msgstr "Save"
 
 #: app/features/billing/components/contract-editor/contract-editor.tsx:546
+#: app/routes/admin/price-list/edit.tsx:149
 msgid "Save as draft"
 msgstr "Save as draft"
 
@@ -8680,6 +8990,10 @@ msgstr "Save draft"
 #: app/features/billing/components/invoice-lines/line-dialog.tsx:238
 msgid "Save line"
 msgstr "Save line"
+
+#: app/routes/admin/price-list/edit.tsx:177
+msgid "Save to update the preview."
+msgstr "Save to update the preview."
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:110
 msgid "Saved {saved}."
@@ -8991,6 +9305,12 @@ msgstr "Secret Namespace"
 msgid "Secrets"
 msgstr "Secrets"
 
+#: app/features/billing/components/price-list/price-list-editor.tsx:146
+#: app/features/billing/components/price-list/price-list-editor.tsx:165
+#: app/features/billing/components/price-list/price-list-editor.tsx:320
+msgid "Sections"
+msgstr "Sections"
+
 #: app/components/app-search/search-results.tsx:331
 msgid "See all Application Load Balancers"
 msgstr "See all Application Load Balancers"
@@ -9124,7 +9444,7 @@ msgstr "Service"
 msgid "Service activation requested"
 msgstr "Service activation requested"
 
-#: app/routes/admin/breadcrumb-switchers.tsx:7
+#: app/routes/admin/breadcrumb-switchers.tsx:12
 #: app/routes/admin/service-catalog/index.tsx:26
 #: app/routes/admin/service-catalog/layout.tsx:8
 msgid "Service Catalog"
@@ -9313,14 +9633,34 @@ msgstr "Showing changes the user made in the last {0} days, including failed att
 msgid "Showing the first {previewKb} KB. Download the file for the rest."
 msgstr "Showing the first {previewKb} KB. Download the file for the rest."
 
+#: app/features/billing/components/price-list/price-list-status.tsx:67
+msgid "showing the last known prices"
+msgstr "showing the last known prices"
+
+#: app/features/billing/components/price-list/price-list-status.tsx:33
+msgid "Showing the last known prices"
+msgstr "Showing the last known prices"
+
 #. placeholder {0}: sent.length
 #: app/features/user/components/user-recovery-links-dialog.tsx:68
 msgid "Showing the most recent {0}; older links exist."
 msgstr "Showing the most recent {0}; older links exist."
 
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:121
+msgid "Shown as is, marked as not billed yet. Estimates don't price it."
+msgstr "Shown as is, marked as not billed yet. Estimates don't price it."
+
 #: app/features/billing/components/invoice-lines/line-dialog.tsx:207
 msgid "Shown on the customer's invoice. Don't include SKUs."
 msgstr "Shown on the customer's invoice. Don't include SKUs."
+
+#: app/features/billing/components/price-list/price-list-section-dialog.tsx:48
+msgid "Shown under the heading. Links can be written as [text](https://…)."
+msgstr "Shown under the heading. Links can be written as [text](https://…)."
+
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:139
+msgid "Shown under the title. Links can be written as [text](https://…)."
+msgstr "Shown under the title. Links can be written as [text](https://…)."
 
 #: app/features/fraud/detail/evaluation-sections.tsx:243
 msgid "Signals"
@@ -9494,14 +9834,26 @@ msgstr "Stage Results"
 msgid "Stages run top to bottom; an earlier stage can short-circuit the rest."
 msgstr "Stages run top to bottom; an earlier stage can short-circuit the rest."
 
+#: app/features/billing/components/price-list/price-list-status.tsx:32
+msgid "Stale"
+msgstr "Stale"
+
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:180
 msgid "Standard offer"
 msgstr "Standard offer"
+
+#: app/routes/admin/price-list/edit.tsx:269
+msgid "Start a draft"
+msgstr "Start a draft"
 
 #: app/features/billing/components/contract-editor/contract-editor.tsx:506
 #: app/features/billing/components/payment-terms.tsx:527
 msgid "Start date"
 msgstr "Start date"
+
+#: app/routes/admin/price-list/edit.tsx:260
+msgid "Start one from the public price list. Nothing changes until you publish."
+msgstr "Start one from the public price list. Nothing changes until you publish."
 
 #: app/components/date/date-range-picker.tsx:280
 msgid "Start Time"
@@ -9613,10 +9965,18 @@ msgstr "State or region is too long (128 characters max)"
 msgid "Status"
 msgstr "Status"
 
+#: app/routes/admin/price-list/edit.tsx:212
+msgid "Stay"
+msgstr "Stay"
+
 #. placeholder {0}: index + 1
 #: app/features/organization/components/org-onboarding-card.tsx:241
 msgid "Step {0}"
 msgstr "Step {0}"
+
+#: app/features/billing/components/price-list/price-list-view.tsx:236
+msgid "Still billed, and shown by datumctl, Patch and estimates."
+msgstr "Still billed, and shown by datumctl, Patch and estimates."
 
 #: app/features/organization/components/org-needs-attention.tsx:527
 msgid "Still checking…"
@@ -10072,6 +10432,19 @@ msgstr "The preview as billing has it now, without the change:"
 msgid "the price list"
 msgstr "the price list"
 
+#: app/routes/admin/price-list/index.tsx:98
+msgid "The price list could not be loaded."
+msgstr "The price list could not be loaded."
+
+#: app/features/billing/components/price-list/price-list-status.tsx:48
+msgid "The price list is incomplete"
+msgstr "The price list is incomplete"
+
+#: app/features/billing/components/price-list/price-list-draft-alert.tsx:86
+#: app/routes/admin/price-list/edit.tsx:196
+msgid "The pricing page, the cloud portal, datumctl and Patch show the new layout within a few minutes. Prices don't change."
+msgstr "The pricing page, the cloud portal, datumctl and Patch show the new layout within a few minutes. Prices don't change."
+
 #: app/features/billing/components/contract-editor/price-list-table.tsx:508
 msgid "The pricing's tax"
 msgstr "The pricing's tax"
@@ -10148,6 +10521,10 @@ msgstr "There are more votes than the page loads, so some of this organization's
 #: app/features/feedback/components/insights-organization.tsx:175
 msgid "There is more feedback than the page loads, so some of this organization's may be missing."
 msgstr "There is more feedback than the page loads, so some of this organization's may be missing."
+
+#: app/routes/admin/price-list/index.tsx:100
+msgid "There is no price list named <0>public</0> in billing yet."
+msgstr "There is no price list named <0>public</0> in billing yet."
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:885
 msgid "There's nothing to invoice yet."
@@ -10337,6 +10714,11 @@ msgstr "Timezone"
 msgid "Timezone updated successfully"
 msgstr "Timezone updated successfully"
 
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:78
+#: app/features/billing/components/price-list/price-list-section-dialog.tsx:42
+msgid "Title"
+msgstr "Title"
+
 #: app/features/edge/components/detail/edge-hostnames-card.tsx:86
 msgid "TLS certificate is issued and ready for this hostname"
 msgstr "TLS certificate is issued and ready for this hostname"
@@ -10377,6 +10759,10 @@ msgstr "Toggle"
 #: app/features/milo/components/navbar/milo-theme-toggle.tsx:18
 msgid "Toggle theme"
 msgstr "Toggle theme"
+
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:142
+msgid "Tooltip"
+msgstr "Tooltip"
 
 #: app/features/feedback/feedback-views.ts:14
 msgid "Top requests"
@@ -10524,6 +10910,10 @@ msgstr "Unknown IP"
 msgid "Unnamed fee"
 msgstr "Unnamed fee"
 
+#: app/features/billing/components/price-list/price-list-draft-alert.tsx:47
+msgid "Unpublished draft"
+msgstr "Unpublished draft"
+
 #: app/features/billing/components/contract-editor/price-list-table.tsx:365
 #: app/features/billing/components/offer-pricing-table.tsx:413
 msgid "Untick all"
@@ -10602,6 +10992,11 @@ msgstr "Update"
 msgid "Update your DNS provider with the provided record, or use the HTTP token method."
 msgstr "Update your DNS provider with the provided record, or use the HTTP token method."
 
+#: app/features/billing/components/price-list/price-list-status.tsx:110
+msgid "updated"
+msgstr "updated"
+
+#: app/features/billing/components/price-list/price-list-status.tsx:232
 #: app/features/dns/components/dns-zone-status.tsx:88
 #: app/features/service-catalog/components/conditions-card.tsx:51
 msgid "Updated"
@@ -10935,9 +11330,18 @@ msgstr "What it's for"
 msgid "What the account is billed for, by service. Open a service for its rates."
 msgstr "What the account is billed for, by service. Open a service for its rates."
 
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:93
+msgid "What the item shows follows this price when it changes."
+msgstr "What the item shows follows this price when it changes."
+
 #: app/features/billing/components/contract-editor/contract-editor.tsx:481
 msgid "What the offer bills from the platform's prices. Leave the customer price empty to bill the list price."
 msgstr "What the offer bills from the platform's prices. Leave the customer price empty to bill the list price."
+
+#: app/routes/admin/price-list/index.tsx:60
+#: app/routes/admin/price-list/index.tsx:64
+msgid "What the pricing page on datum.net shows"
+msgstr "What the pricing page on datum.net shows"
 
 #: app/features/billing/components/item-options.tsx:104
 msgid "What the supply date is"
@@ -11050,6 +11454,18 @@ msgstr "Workloads"
 msgid "Write it to them, and say what they can do instead if there is something. Up to {MAX_REJECT_REASON_LENGTH} characters."
 msgstr "Write it to them, and say what they can do instead if there is something. Up to {MAX_REJECT_REASON_LENGTH} characters."
 
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:105
+msgid "Write the price as"
+msgstr "Write the price as"
+
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:63
+msgid "Write the price, e.g. $0.10 per GB"
+msgstr "Write the price, e.g. $0.10 per GB"
+
+#: app/features/billing/components/price-list/price-list-item-dialog.tsx:120
+msgid "Written price"
+msgstr "Written price"
+
 #: app/features/edge/components/detail/edge-yaml-card.tsx:18
 msgid "YAML"
 msgstr "YAML"
@@ -11081,6 +11497,14 @@ msgstr "You do not have permission to view service configurations."
 #: app/features/milo/components/context-bar/milo-context-bar.tsx:15
 msgid "You're here:"
 msgstr "You're here:"
+
+#: app/routes/admin/price-list/edit.tsx:210
+msgid "Your changes since the last save are lost. The saved draft stays."
+msgstr "Your changes since the last save are lost. The saved draft stays."
+
+#: app/routes/admin/price-list/edit.tsx:195
+msgid "Your unsaved changes are saved first. The pricing page, the cloud portal, datumctl and Patch show the new layout within a few minutes. Prices don't change."
+msgstr "Your unsaved changes are saved first. The pricing page, the cloud portal, datumctl and Patch show the new layout within a few minutes. Prices don't change."
 
 #: app/features/dns/components/dns-zone-list.tsx:76
 msgid "Zone Name"

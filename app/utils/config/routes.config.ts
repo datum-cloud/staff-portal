@@ -265,6 +265,12 @@ export const offerRoutes = {
   detail: (name: string) => `/admin/offers/${name}`,
 } as const;
 
+// Admin → Price list: the public price list the pricing page shows (milo-os/billing#336)
+export const priceListRoutes = {
+  root: () => '/admin/price-list',
+  edit: () => '/admin/price-list/edit',
+} as const;
+
 // ───────────────────────────────── Account (/profile) ─────────────────────────────────
 
 export const profileRoutes = {
@@ -328,6 +334,7 @@ export const routes = {
   groups: groupRoutes,
   serviceCatalog: serviceCatalogRoutes,
   offers: offerRoutes,
+  priceList: priceListRoutes,
 
   // Account
   profile: profileRoutes,

@@ -283,6 +283,10 @@ export default [
         route('create', 'routes/admin/offer/create.tsx'),
         route(':offerName', 'routes/admin/offer/detail.tsx', { id: 'offer-detail' }),
       ]),
+      route('price-list', 'routes/admin/price-list/layout.tsx', [
+        index('routes/admin/price-list/index.tsx'),
+        route('edit', 'routes/admin/price-list/edit.tsx'),
+      ]),
     ]),
 
     // Profile
