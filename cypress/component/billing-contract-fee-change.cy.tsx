@@ -138,6 +138,14 @@ const publish = () => {
   return cy.get('@offer').its('request.body.spec.servicePricingRefs');
 };
 
+/** Picks another interval, and waits for the menu to close and give focus back. */
+const pick = (from: string, to: string) => {
+  cy.contains('[role="combobox"]', from).click();
+  cy.get('[role="option"]').contains(to).click();
+  cy.get('[role="listbox"]').should('not.exist');
+  cy.contains('[role="combobox"]', to).should('have.focus');
+};
+
 const changeFees = (invoicedByBilling: boolean) => {
   openEditor(invoicedByBilling, lines, [pricing('xc-v1', monthly('Cross connect', '300.00'))]);
 
@@ -173,8 +181,7 @@ describe('Changing a contract’s fees', () => {
     const cabinet = line(`${OFFER}-fee-1`, monthly('Cabinet', '1000.00'));
     openEditor(true, [{ ...cabinet, snapshot: { ...cabinet.snapshot, endsAt } as never }], []);
     cy.contains('changes from its next renewal').should('be.visible');
-    cy.contains('button', 'Month').click();
-    cy.get('[role="option"]').contains('Year').click();
+    pick('Month', 'Year');
     cy.get('input[name="fees.0.amount"]').clear().type('11000');
     cy.contains('once each fee renews').should('be.visible');
     // The estimate would date it a year from the contract's start.
@@ -190,10 +197,6 @@ describe('Changing a contract’s fees', () => {
 
   // Left alone, 12 months would become 12 years.
   it('keeps how long a fee runs when it’s charged at another interval', () => {
-    const pick = (from: string, to: string) => {
-      cy.contains('button', from).click();
-      cy.get('[role="option"]').contains(to).click();
-    };
     const renewals = () => cy.get('input[name="fees.0.periods"]');
     openEditor(true, [line(`${OFFER}-fee-1`, monthly('Cabinet', '1000.00'))], []);
     renewals().type('12');
