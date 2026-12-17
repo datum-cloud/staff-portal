@@ -1,4 +1,4 @@
-import { NAV_SECTIONS, type NavSection, type NavSubItem } from './nav-config';
+import { NAV_SECTIONS, type NavSection, type NavSubItem, type NavSubNav } from './nav-config';
 import { usePluginNavItems } from './use-plugin-nav-items';
 import { type FeatureCheck, useFeatureCheck } from '@/hooks/use-features';
 import { useMemo } from 'react';
@@ -136,4 +136,17 @@ export function resolveActiveNav(sections: NavSection[], pathname: string): Acti
   const items = activeSection.subNav.groups.flatMap((g) => g.items);
   const subItem = bestMatch(pathname, items);
   return { section: activeSection, subItem };
+}
+
+/**
+ * The left rail for the active section: its `subNav`, narrowed to the active
+ * item alone when that item `ownsRail` (a plugin area such as Infrastructure,
+ * whose pages shouldn't list Activity or Email Activity beside it). Undefined
+ * when the section has no rail, or places its nav in the list toolbar.
+ */
+export function sectionRail({ section, subItem }: ActiveNav): NavSubNav | undefined {
+  const subNav = section?.subNav;
+  if (!subNav || subNav.placement === 'toolbar') return undefined;
+  if (!subItem?.ownsRail) return subNav;
+  return { ...subNav, groups: [{ items: [subItem] }] };
 }
