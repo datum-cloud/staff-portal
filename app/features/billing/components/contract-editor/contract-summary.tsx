@@ -125,6 +125,7 @@ export const summaryFees = (
  */
 export function ContractSummary({
   isSetup,
+  changesAtRenewal,
   feeOptions,
   contractStartsAt,
   invoiceDay,
@@ -132,6 +133,8 @@ export function ContractSummary({
   children,
 }: {
   isSetup: boolean;
+  /** Each changed fee waits for its own renewal, rather than the account's next billing date. */
+  changesAtRenewal: boolean;
   feeOptions: ListFeeOption[];
   /** The contract's start, for a change to one; a new contract's is picked. */
   contractStartsAt?: Date;
@@ -357,6 +360,8 @@ export function ContractSummary({
                 <Trans>Then {recurring}.</Trans>
               ) : isSetup ? (
                 <Trans>{recurring}.</Trans>
+              ) : changesAtRenewal ? (
+                <Trans>{recurring} once each fee renews.</Trans>
               ) : (
                 <Trans>{recurring} from the next billing date.</Trans>
               )}

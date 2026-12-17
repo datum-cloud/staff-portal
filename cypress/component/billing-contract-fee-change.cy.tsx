@@ -166,6 +166,26 @@ describe('Changing a contract’s fees', () => {
     });
   });
 
+  // Without its key, billing would end the monthly fee and start an annual
+  // one the same day, over the month it has already billed.
+  it('keeps a fee the same service when it’s charged at another interval', () => {
+    const endsAt = '2028-09-01T00:00:00Z';
+    const cabinet = line(`${OFFER}-fee-1`, monthly('Cabinet', '1000.00'));
+    openEditor(true, [{ ...cabinet, snapshot: { ...cabinet.snapshot, endsAt } as never }], []);
+    cy.contains('changes from its next renewal').should('be.visible');
+    cy.contains('button', 'Month').click();
+    cy.get('[role="option"]').contains('Year').click();
+    cy.get('input[name="fees.0.amount"]').clear().type('11000');
+    cy.contains('once each fee renews').should('be.visible');
+    publish().should((refs) => {
+      const [fee] = refs as Record<string, unknown>[];
+      expect(refs).to.have.length(1);
+      expect(fee).to.include({ key: `${OFFER}-fee-1`, endsAt });
+      expect(fee.name).not.to.equal(`${OFFER}-fee-1`);
+    });
+    cy.get('@price').its('request.body.spec').should('include', { interval: 'annual' });
+  });
+
   it('sends no keys for an account OpenMeter invoices, which billing would refuse', () => {
     changeFees(false).should((refs) => {
       expect(refs).to.have.length(3);

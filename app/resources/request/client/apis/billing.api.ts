@@ -17,6 +17,7 @@ import {
   type DraftPublishProblem,
   type FeeBillingTiming,
   type FeeInterval,
+  type ServiceDates,
 } from '@/features/billing/lib/contract';
 import type { UsagePlan } from '@/features/billing/lib/contract-usage';
 import type { CreditGrant } from '@/features/billing/lib/credits';
@@ -561,6 +562,8 @@ export type ContractFeeInput = {
    * reference; unset for the day it's charged.
    */
   servicePeriod?: { start: string; end: string };
+  /** A recurring fee's dates, carried over from the offer it's on now. */
+  dates?: ServiceDates;
 };
 
 export type CreateContractOfferInput = {
