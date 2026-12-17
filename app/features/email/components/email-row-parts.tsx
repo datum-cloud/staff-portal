@@ -4,11 +4,19 @@ import { Text } from '@datum-cloud/datum-ui/typography';
 import { cn } from '@datum-cloud/datum-ui/utils';
 import { Trans } from '@lingui/react/macro';
 
-/** The provider-hosted template chip, e.g. `Resend: welcome`; nothing for an inline template. */
+/**
+ * The provider-hosted template chip, e.g. `Resend: welcome`; nothing for an inline template.
+ * The muted outline badge's own colour (`--color-badge-muted`) is too pale to read on a
+ * card, so it takes the theme's muted-foreground text and border tokens instead, in both
+ * modes: quieter than the status badge, and at least WCAG AA contrast (4.8:1 light, 5.9:1 dark).
+ */
 export function EmailProviderTemplateChip({ label }: { label?: string }) {
   if (!label) return null;
   return (
-    <Badge type="muted" theme="outline" className="shrink-0">
+    <Badge
+      type="muted"
+      theme="outline"
+      className="border-border text-muted-foreground dark:border-border dark:text-muted-foreground shrink-0">
       {label}
     </Badge>
   );

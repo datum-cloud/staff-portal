@@ -803,7 +803,7 @@ msgstr "{spend} spent so far this cycle against a {limit} per-cycle credit limit
 msgid "{stageCount} {0}"
 msgstr "{stageCount} {0}"
 
-#: app/features/email/components/email-row-parts.tsx:34
+#: app/features/email/components/email-row-parts.tsx:42
 msgid "{template} · to {to}"
 msgstr "{template} · to {to}"
 
@@ -11171,7 +11171,7 @@ msgstr "TLS Ready"
 msgid "To"
 msgstr "To"
 
-#: app/features/email/components/email-row-parts.tsx:38
+#: app/features/email/components/email-row-parts.tsx:46
 msgid "to {to}"
 msgstr "to {to}"
 
