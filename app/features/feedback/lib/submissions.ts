@@ -105,14 +105,16 @@ export function sortReviewQueue(rows: SubmissionRow[]): SubmissionRow[] {
 
 /**
  * The repositories staff can choose for an approved submission's issue, as
- * "<org>/<repo>". Each source keeps its own list of the public repositories
- * that can take one.
+ * "<org>/<repo>", which is how a review names one. Each source lists the
+ * public repositories of its own org that can take an issue, by name alone.
  */
 export function getWriteBackRepositories(sources: FeedbackSource[]): string[] {
   const repositories = new Set<string>();
   for (const source of sources) {
+    const org = source.spec?.github?.org;
+    if (!org) continue;
     for (const repository of source.status?.writeBackRepositories ?? []) {
-      repositories.add(repository);
+      repositories.add(`${org}/${repository}`);
     }
   }
   return [...repositories].sort((a, b) => a.localeCompare(b));
