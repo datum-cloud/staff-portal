@@ -24,6 +24,7 @@ import {
   deleteInvoiceDraft,
   giveCredit,
   discardContractDraft,
+  discardPriceListDraft,
   heldInvoiceDraftListQuery,
   invoiceDraftListForAccountQuery,
   invoiceListForOrgQuery,
@@ -34,9 +35,13 @@ import {
   patchBillingAccountContact,
   patchBillingArrangement,
   previewNextInvoice,
+  PRICE_LIST_DRAFT_NAME,
+  priceListDetailQuery,
   publishContractDraft,
   publishOffer,
+  publishPriceListDraft,
   saveContractDraft,
+  savePriceListDraft,
   servicePricingListQuery,
   setUpContract,
   moveInvoiceDay,
@@ -46,6 +51,8 @@ import {
   type ChangeContractFeesInput,
   type CreateOfferInput,
   type InvoiceDraftChange,
+  type PriceList,
+  type PriceListSpec,
   type SaveContractDraftInput,
   type SetUpContractInput,
 } from '../apis/billing.api';
@@ -61,6 +68,7 @@ import {
   type BillingArrangementApplication,
   type BillingArrangementDeclineSpec,
 } from '@/features/billing/lib/payment-terms-applications';
+import { isPriceListApplying } from '@/features/billing/lib/price-list';
 import { ListQueryParams } from '@/resources/schemas';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
@@ -81,6 +89,10 @@ export const billingQueryKeys = {
   heldInvoiceDrafts: ['billing-accounts', 'held-invoice-drafts'] as const,
   credits: (orgName: string, accountName: string) =>
     ['billing-accounts', 'credits', orgName, accountName] as const,
+  priceLists: {
+    all: ['price-lists'] as const,
+    detail: (name: string) => ['price-lists', 'detail', name] as const,
+  },
   offers: {
     all: ['offers'] as const,
     list: (params?: ListQueryParams) => ['offers', 'list', params] as const,
@@ -232,6 +244,60 @@ export const useOfferDetailQuery = (name: string) =>
     enabled: !!name,
     staleTime: 5 * 60 * 1000,
   });
+
+/** Billing resolves an edit within seconds; poll until it has. */
+const PRICE_LIST_APPLYING_POLL_MS = 2000;
+
+export const usePriceListQuery = (name: string) =>
+  useQuery({
+    queryKey: billingQueryKeys.priceLists.detail(name),
+    queryFn: () => priceListDetailQuery(name),
+    enabled: !!name,
+    staleTime: 30 * 1000,
+    refetchInterval: (query) =>
+      isPriceListApplying(query.state.data) ? PRICE_LIST_APPLYING_POLL_MS : false,
+  });
+
+export const useSavePriceListDraftMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ spec, resourceVersion }: { spec: PriceListSpec; resourceVersion?: string }) =>
+      savePriceListDraft(spec, resourceVersion),
+    onSuccess: async (saved) => {
+      // The saved draft at once, so the editor sees its edits are saved.
+      queryClient.setQueryData(billingQueryKeys.priceLists.detail(PRICE_LIST_DRAFT_NAME), saved);
+      await queryClient.invalidateQueries({ queryKey: billingQueryKeys.priceLists.all });
+    },
+  });
+};
+
+export const usePublishPriceListDraftMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (draftResourceVersion: string) => publishPriceListDraft(draftResourceVersion),
+    // The draft is gone once published: say so now, so no page shows it from
+    // the cache while the refetch is on its way.
+    onSuccess: () => {
+      queryClient.setQueryData(billingQueryKeys.priceLists.detail(PRICE_LIST_DRAFT_NAME), null);
+    },
+    onSettled: async () => {
+      // Refresh either way: a publish can fail after the public list saved.
+      await queryClient.invalidateQueries({ queryKey: billingQueryKeys.priceLists.all });
+    },
+  });
+};
+
+export const useDiscardPriceListDraftMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => discardPriceListDraft(),
+    onSuccess: async () => {
+      // Gone now, before the refetch, so no page shows it from the cache.
+      queryClient.setQueryData(billingQueryKeys.priceLists.detail(PRICE_LIST_DRAFT_NAME), null);
+      await queryClient.invalidateQueries({ queryKey: billingQueryKeys.priceLists.all });
+    },
+  });
+};
 
 export const useServicePricingListQuery = (namespace?: string) =>
   useQuery({
