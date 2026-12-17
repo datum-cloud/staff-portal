@@ -32,6 +32,14 @@ export const DEFAULT_FEE_BILLING_TIMING: FeeBillingTiming = 'InArrears';
 /** The most periods a fee can run for, as billing allows. */
 export const MAX_FEE_PERIODS = 1200;
 
+/**
+ * How many periods at another interval cover the same months: 12 monthly is
+ * 1 annual. One that doesn't fit is rounded up, as billing charges whole
+ * periods.
+ */
+export const periodsForMonths = (months: number, interval: FeeInterval) =>
+  Math.ceil(months / intervalMonths(interval));
+
 /** Renewals as typed ("36"), as a number of periods, or undefined for no end. */
 export const parsePeriods = (value: string | undefined): number | undefined => {
   const n = Number.parseInt((value ?? '').trim(), 10);

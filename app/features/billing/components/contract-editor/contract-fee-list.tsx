@@ -1,9 +1,14 @@
 import {
   CONTRACT_CURRENCY,
   DEFAULT_FEE_BILLING_TIMING,
+  intervalMonths,
   MAX_CONTRACT_FEES,
+  parsePeriods,
+  periodsForMonths,
+  type FeeInterval,
 } from '../../lib/contract';
-import { periodUnitText } from '../contract-fee-text';
+import { periodsText, periodUnitText } from '../contract-fee-text';
+import { FeeIntervalSelect } from './fee-interval-select';
 import { FeeItemOptions } from './fee-supply-date';
 import { NO_SERVICE, type ContractFeeRow, type ContractFormValues } from './schema';
 import { WholeNumberInput } from './whole-number-input';
@@ -16,7 +21,20 @@ import { Text } from '@datum-cloud/datum-ui/typography';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { Plus } from 'lucide-react';
+import { useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
+
+/** The months a fee was set to run before its interval changed, and the renewals it has now. */
+interface KeptLength {
+  months: number;
+  periods: string;
+}
+
+/** Whether a fee's renewals still are what its old length was rounded up to. */
+const wasRounded = (kept: KeptLength | undefined, fee: ContractFeeRow | undefined) =>
+  kept !== undefined &&
+  kept.periods === fee?.periods &&
+  Number(kept.periods) * intervalMonths(fee.interval) !== kept.months;
 
 export type ServiceOption = { serviceName: string; label: string };
 
@@ -40,6 +58,24 @@ export function ContractFeeList({
   contractStartsAt?: Date;
 }) {
   const fees = (Form.useWatch('fees') as ContractFeeRow[] | undefined) ?? [];
+  const form = Form.useFormContext().form.raw as UseFormReturn<ContractFormValues>;
+  // The length of each fee whose interval was changed here, by row.
+  const [kept, setKept] = useState<Record<string, KeptLength>>({});
+
+  // A fee keeps its end when it's charged at another interval: left alone,
+  // 12 months would turn into 12 years.
+  const changeInterval = (index: number, key: string, from: FeeInterval, to: FeeInterval) => {
+    const name = `fees.${index}.periods` as const;
+    const typed = form.getValues(name);
+    const count = parsePeriods(typed);
+    if (!count) return;
+    const before = kept[key];
+    const months = before?.periods === typed ? before.months : count * intervalMonths(from);
+    const periods = String(periodsForMonths(months, to));
+    form.setValue(name, periods, { shouldDirty: true, shouldValidate: form.formState.isSubmitted });
+    setKept({ ...kept, [key]: { months, periods } });
+  };
+
   return (
     <Form.FieldArray name="fees">
       {({ fields, append, remove }) => {
@@ -140,17 +176,9 @@ export function ContractFeeList({
                   {fees[index]?.chargeType === 'Recurring' ? (
                     <>
                       <Form.Field name={`fees.${index}.interval`} label={t`Every`} required>
-                        <Form.Select>
-                          <Form.SelectItem value="monthly">
-                            <Trans>Month</Trans>
-                          </Form.SelectItem>
-                          <Form.SelectItem value="quarterly">
-                            <Trans>Quarter</Trans>
-                          </Form.SelectItem>
-                          <Form.SelectItem value="annual">
-                            <Trans>Year</Trans>
-                          </Form.SelectItem>
-                        </Form.Select>
+                        <FeeIntervalSelect
+                          onChange={(from, to) => changeInterval(index, field.key, from, to)}
+                        />
                       </Form.Field>
                       <Form.Field
                         name={`fees.${index}.billingTiming`}
@@ -180,6 +208,14 @@ export function ContractFeeList({
                     </>
                   ) : null}
                 </div>
+                {wasRounded(kept[field.key], fees[index]) ? (
+                  <Text as="p" size="xs" textColor="muted">
+                    <Trans>
+                      It was set to run {periodsText(kept[field.key].months, 'monthly')}, so its
+                      renewals were rounded up. Check it ends when it should.
+                    </Trans>
+                  </Text>
+                ) : null}
                 <div className="grid grid-cols-2 items-start gap-2 sm:grid-cols-[8rem_8rem_10rem_minmax(0,1fr)]">
                   <Form.Field name={`fees.${index}.pricingUnit`} label={t`Per`}>
                     <Form.Input placeholder={t`port, kW`} />

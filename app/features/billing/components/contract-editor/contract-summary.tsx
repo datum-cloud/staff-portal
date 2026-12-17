@@ -205,19 +205,26 @@ export function ContractSummary({
   const showFirstInvoice = (isSetup || hasOneTime) && fullFirst > 0;
 
   // When the contract's charges will be invoiced: a new contract's from its
-  // first invoice, a change's from today, as if it applied now.
+  // first invoice, a change's from today, as if it applied now. The estimate
+  // counts every fee from the contract's start, so it isn't shown when a
+  // changed fee counts from its own renewal and an added one from today.
   const scheduleStart = isSetup ? startsAt : contractStartsAt;
-  const schedule = scheduleStart
-    ? contractInvoiceSchedule({
-        startsAt: scheduleStart,
-        fees: priced.map((fee) => ({ ...fee, name: fee.key, label: fee.label || t`Unnamed fee` })),
-        billsUsage: meters.length > 0,
-        netDays,
-        invoiceDay: billedOnDay,
-        // A new contract saved after it starts is invoiced when it's saved.
-        movedAt: isSetup ? now : undefined,
-      })
-    : [];
+  const schedule =
+    scheduleStart && !changesAtRenewal
+      ? contractInvoiceSchedule({
+          startsAt: scheduleStart,
+          fees: priced.map((fee) => ({
+            ...fee,
+            name: fee.key,
+            label: fee.label || t`Unnamed fee`,
+          })),
+          billsUsage: meters.length > 0,
+          netDays,
+          invoiceDay: billedOnDay,
+          // A new contract saved after it starts is invoiced when it's saved.
+          movedAt: isSetup ? now : undefined,
+        })
+      : [];
   const upcoming = isSetup ? schedule : upcomingInvoices(schedule, now);
 
   return (
