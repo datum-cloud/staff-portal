@@ -78,7 +78,7 @@ export function LedgerTable({
         <TableBody className={EMBEDDED_TABLE_BODY_CLASS}>
           {groupByMonth(rows).map((group) => (
             <Fragment key={group.month}>
-              <TableRow className={cn(LIST_TABLE_ROW_CLASS, 'bg-table-surface-subtle/50')}>
+              <TableRow className="bg-table-surface-subtle/50 hover:bg-table-surface-subtle/50 dark:bg-foreground/5 dark:hover:bg-foreground/5 border-0">
                 <TableCell
                   colSpan={COLUMN_COUNT}
                   className={cn(EMBEDDED_TABLE_CELL_CLASS, 'font-medium')}>

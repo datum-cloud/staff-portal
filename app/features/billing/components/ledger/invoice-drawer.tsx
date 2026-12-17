@@ -307,7 +307,11 @@ function Figure({
   alert?: boolean;
 }) {
   return (
-    <div className={cn('rounded-md px-3 py-2', alert ? 'bg-destructive/10' : 'bg-muted')}>
+    <div
+      className={cn(
+        'rounded-md border px-3 py-2',
+        alert ? 'border-destructive/30 bg-destructive/10' : 'bg-card'
+      )}>
       <dt className={cn('text-xs', alert ? 'text-destructive' : 'text-muted-foreground')}>
         {label}
       </dt>
