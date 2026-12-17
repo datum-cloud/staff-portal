@@ -10,6 +10,7 @@ import { rateSlots, usageRowsFromOffer, type UsageMeterOption } from '../../lib/
 import { formatMoney, getOfferDisplayName, indexServicesByRef } from '../../utils';
 import { periodUnitText, rateSlotText } from '../contract-fee-text';
 import { PricingInfo } from '../pricing-info';
+import { FeeServiceDates, useServiceDates } from './fee-service-dates';
 import { FeeSupplyDate, useFeeItemOptions } from './fee-supply-date';
 import type { ContractFormValues, ListFeeRowValues, UsageRowValues } from './schema';
 import { WholeNumberInput } from './whole-number-input';
@@ -564,10 +565,12 @@ function ListFeeRows({
   const row = Form.useWatch(`listFees.${index}`) as ListFeeRowValues | undefined;
   const selected = Boolean(row?.selected);
   const prefix = `listFees.${index}.`;
-  const options = useFeeItemOptions(prefix);
+  const options = useFeeItemOptions(prefix, option.chargeType);
+  const takesDates = useServiceDates() !== null;
   const perContract = isPricedPerContract(option);
-  // A ticked one-time fee has item options: its supply date.
-  const hasOptions = selected && option.chargeType === 'OneTime';
+  // A ticked fee's item options: a one-time fee's supply date, or a
+  // recurring fee's own dates where billing takes them.
+  const hasOptions = selected && (option.chargeType === 'OneTime' || takesDates);
   // Unticked rows show no inputs. They stay mounted, hidden, so what was
   // typed in them is kept if the row is ticked again.
   const whenTicked = cn(!selected && 'hidden');
@@ -630,7 +633,11 @@ function ListFeeRows({
                 aria-expanded={options.open}
                 onClick={options.toggle}>
                 <Icon icon={options.open ? ChevronDown : ChevronRight} size={12} />
-                <Trans>Item options</Trans>
+                {option.chargeType === 'Recurring' ? (
+                  <Trans>Dates</Trans>
+                ) : (
+                  <Trans>Item options</Trans>
+                )}
                 {!options.open && options.summary ? (
                   <Text as="span" size="xs" textColor="muted" className="font-normal">
                     · {options.summary}
@@ -664,9 +671,15 @@ function ListFeeRows({
       {hasOptions && options.open ? (
         <TableRow className={cn('hover:bg-transparent', hidden && 'hidden')}>
           <TableCell colSpan={COLUMNS} className="pt-0 pb-3 pl-9">
-            <div className="max-w-md">
-              <FeeSupplyDate prefix={prefix} contractStartsAt={contractStartsAt} />
-            </div>
+            {option.chargeType === 'OneTime' ? (
+              <div className="max-w-md">
+                <FeeSupplyDate prefix={prefix} contractStartsAt={contractStartsAt} />
+              </div>
+            ) : (
+              <div className="max-w-2xl">
+                <FeeServiceDates prefix={prefix} />
+              </div>
+            )}
           </TableCell>
         </TableRow>
       ) : null}

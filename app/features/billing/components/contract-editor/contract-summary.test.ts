@@ -1,3 +1,4 @@
+import { unsetServiceDates } from '../../lib/service-dates';
 import { supplyDateText } from '../contract-fee-text';
 import { billsNoUsage, summaryFees } from './contract-summary';
 import type { ContractFeeRow, ListFeeRowValues } from './schema';
@@ -10,7 +11,7 @@ vi.mock('@lingui/core/macro', () => ({
 }));
 
 const days = { setPeriod: true, periodStart: '2027-03-03', periodEnd: '2027-03-05' };
-const unset = { setPeriod: false, periodStart: '', periodEnd: '' };
+const unset = { setPeriod: false, periodStart: '', periodEnd: '', ...unsetServiceDates };
 
 const own = (changes: Partial<ContractFeeRow>): ContractFeeRow => ({
   label: 'Cage install',

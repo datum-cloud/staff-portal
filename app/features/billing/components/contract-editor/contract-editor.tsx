@@ -11,7 +11,6 @@ import {
   localDateForUtcDay,
   lineKeyFor,
   parsePeriods,
-  serviceDatesByKey,
   MAX_CONTRACT_BACKDATE_DAYS,
   MAX_CONTRACT_LEAD_DAYS,
   parseAmount,
@@ -39,6 +38,7 @@ import {
   type UsagePlan,
 } from '../../lib/contract-usage';
 import { isInvoicedByBilling } from '../../lib/invoice-drafts';
+import { rowServiceDates, serviceDateFields } from '../../lib/service-dates';
 import {
   DEFAULT_SERVICE_PRICING_NAMESPACE,
   getBillingAccountDisplayName,
@@ -47,6 +47,7 @@ import {
 import { BillingDayField } from './billing-day-field';
 import { ContractFeeList, type ServiceOption } from './contract-fee-list';
 import { ContractSummary } from './contract-summary';
+import { ServiceDatesContext } from './fee-service-dates';
 import { PriceListTable } from './price-list-table';
 import {
   buildContractSchema,
@@ -143,7 +144,7 @@ export function ContractEditor({
     ? t`Bill ${getBillingAccountDisplayName(account)} negotiated fees from a start date, with or without usage. Save a draft to finish later; nothing is billed until it's published, which moves the account onto it.`
     : contract.started
       ? isInvoicedByBilling(entitlement)
-        ? t`Each fee changes from its next renewal, so a period that has started is billed as agreed. A fee you add starts today. One-time fees aren't charged again.`
+        ? t`Each fee changes from its next renewal, so a period that has started is billed as agreed. A fee you add starts today, unless you give it a date. One-time fees aren't charged again.`
         : heldForLongFee
           ? t`The offer has a quarterly or annual fee billed in advance, so changes apply when that fee's current period ends, which can be up to a year away. One-time fees aren't charged again.`
           : t`New fees apply from the account's next billing date, so this month is billed as agreed. One-time fees aren't charged again.`
@@ -253,7 +254,22 @@ function ContractEditorForm({
 
   const isSetup = !contract;
   // A change to a contract billing invoices: each fee stays the same service.
-  const keepsKeys = !isSetup && isInvoicedByBilling(entitlement);
+  const takesDates = isInvoicedByBilling(entitlement);
+  const keepsKeys = !isSetup && takesDates;
+  const invoicedOn = entitlement?.spec?.invoiceDay;
+  const serviceDates = useMemo(
+    () => (takesDates ? { invoiceDay: invoicedOn, isSetup } : null),
+    [takesDates, invoicedOn, isSetup]
+  );
+  // The fees the contract has now, whose starts billing won't change, with
+  // the last day each has.
+  const publishedFees = new Map(
+    (isSetup ? [] : getContractFees(currentOffer)).flatMap((fee) =>
+      fee.key && fee.chargeType === 'Recurring'
+        ? [[fee.key, { lastDay: serviceDateFields(fee.dates).lastDay }] as const]
+        : []
+    )
+  );
   // A one-time fee is charged whenever the account moves onto an Offer that
   // has one, so a contract that has started is amended without them.
   const allowOneTime = isSetup || !contract.started;
@@ -314,6 +330,8 @@ function ContractEditorForm({
         billingTiming: fee.billingTiming ?? 'InAdvance',
         periods: fee.periods ? String(fee.periods) : '',
         ...servicePeriodFields(fee.servicePeriod),
+        ...serviceDateFields(fee.dates),
+        published: fee.key ? publishedFees.get(fee.key) : undefined,
         amount: toPricingAmount(fee.amount),
         quantity: String(fee.quantity),
         pricingUnit: fee.pricingUnit ?? '',
@@ -354,7 +372,10 @@ function ContractEditorForm({
   const defaultValues: ContractFormValues = {
     fees: defaultFees,
     usage: usageRows.map(toUsageRowValues),
-    listFees: listFeeRows.map(toListFeeRowValues),
+    listFees: listFeeRows.map((row) => ({
+      ...toListFeeRowValues(row),
+      published: row.currentKey ? publishedFees.get(row.currentKey) : undefined,
+    })),
     startsAt: draftStartsAt ? localDateForUtcDay(draftStartsAt) : undefined,
     billingDay: draftBillingDay.billingDay,
     billingDayOfMonth: draftBillingDay.billingDayOfMonth
@@ -372,7 +393,6 @@ function ContractEditorForm({
         rateSlots(list?.spec).map((slot) => slot.listAmount)
       );
     });
-    const currentDates = serviceDatesByKey(currentOffer);
     const offer = {
       orgName,
       accountName,
@@ -400,17 +420,18 @@ function ContractEditorForm({
                   interval: fee.interval,
                   billingTiming: fee.billingTiming,
                   periods: parsePeriods(fee.periods),
+                  dates: rowServiceDates(fee),
                 }
-              : { servicePeriod: rowServicePeriod(fee) }),
+              : { servicePeriod: rowServicePeriod(fee), dates: undefined }),
           };
         }),
         ...buildListFeePlan(values.listFees.map(fromListFeeRowValues), feeOptions, base),
         // Only billing's own invoices read keys and dates; it refuses them otherwise.
-      ].map((fee) =>
-        keepsKeys
-          ? { ...fee, dates: fee.key ? currentDates.get(fee.key) : undefined }
-          : { ...fee, key: undefined }
-      ),
+      ].map((fee) => ({
+        ...fee,
+        key: keepsKeys ? fee.key : undefined,
+        dates: takesDates ? fee.dates : undefined,
+      })),
       usage: withKeptRefs(
         buildUsagePlan(usage, usageOptions, DEFAULT_SERVICE_PRICING_NAMESPACE, base),
         keptUsageRefs
@@ -458,114 +479,118 @@ function ContractEditorForm({
   };
 
   return (
-    <Form.Root schema={schema} defaultValues={defaultValues} onSubmit={handleSubmit}>
-      {({ isSubmitting, isDirty }) => {
-        // A change to the fees needs a change, or a draft, to publish.
-        const nothingToPublish = !isSetup && !isDirty && !draft;
-        return (
-          <div className="grid grid-cols-1 items-start gap-4 @5xl/main:grid-cols-[minmax(0,1fr)_360px]">
-            <ShowSubmitErrors />
-            <div className="flex min-w-0 flex-col gap-4">
-              <SectionCard
-                title={<Trans>Offer fees</Trans>}
-                description={t`Anything that isn't on the price list, such as a manual product, one-off work or a negotiated price. Each fee is its own invoice line.`}>
-                <ContractFeeList
-                  services={services}
-                  allowOneTime={allowOneTime}
-                  contractStartsAt={contract?.startsAt}
-                />
-              </SectionCard>
-
-              <SectionCard
-                title={<Trans>Price list</Trans>}
-                description={t`What the offer bills from the platform's prices. Leave the customer price empty to bill the list price.`}>
-                <div className="flex flex-col gap-3">
-                  {keptUsageNames.length > 0 ? (
-                    <Text size="sm" textColor="muted">
-                      <Trans>
-                        Also kept as it is, because it isn&apos;t on the price list:{' '}
-                        {keptUsageNames.join(', ')}.
-                      </Trans>
-                    </Text>
-                  ) : null}
-                  <PriceListTable
-                    usageOptions={usageOptions}
-                    feeOptions={feeOptions}
+    <ServiceDatesContext value={serviceDates}>
+      <Form.Root schema={schema} defaultValues={defaultValues} onSubmit={handleSubmit}>
+        {({ isSubmitting, isDirty }) => {
+          // A change to the fees needs a change, or a draft, to publish.
+          const nothingToPublish = !isSetup && !isDirty && !draft;
+          return (
+            <div className="grid grid-cols-1 items-start gap-4 @5xl/main:grid-cols-[minmax(0,1fr)_360px]">
+              <ShowSubmitErrors />
+              <div className="flex min-w-0 flex-col gap-4">
+                <SectionCard
+                  title={<Trans>Offer fees</Trans>}
+                  description={t`Anything that isn't on the price list, such as a manual product, one-off work or a negotiated price. Each fee is its own invoice line.`}>
+                  <ContractFeeList
+                    services={services}
+                    allowOneTime={allowOneTime}
                     contractStartsAt={contract?.startsAt}
                   />
-                </div>
-              </SectionCard>
-            </div>
-
-            {/* Sticks below the navbar and breadcrumb bar, which would cover
-              it otherwise, and scrolls on its own when taller than the window. */}
-            <aside
-              className="flex flex-col gap-4 @5xl/main:sticky @5xl/main:top-(--contract-aside-top) @5xl/main:max-h-[calc(100vh-var(--contract-aside-top)-1rem)] @5xl/main:overflow-y-auto"
-              style={{ '--contract-aside-top': `${HEADER_STACK_H + 16}px` } as CSSProperties}>
-              {isSetup ? (
-                <SectionCard title={<Trans>Start date</Trans>}>
-                  <div className="flex flex-col gap-4">
-                    <Form.Field
-                      name="startsAt"
-                      description={t`Charges start on this day, in UTC: up to ${MAX_CONTRACT_BACKDATE_DAYS} days back, or up to a year ahead. A start that has passed is charged from that day on the first invoice.`}
-                      required>
-                      <ContractStartPicker now={now} />
-                    </Form.Field>
-                    <BillingDayField invoiceDay={invoiceDay} />
-                  </div>
                 </SectionCard>
-              ) : null}
-              <SectionCard title={<Trans>Summary</Trans>}>
-                <ContractSummary
-                  isSetup={isSetup}
-                  changesAtRenewal={keepsKeys}
-                  feeOptions={feeOptions}
-                  contractStartsAt={contract?.startsAt}
-                  invoiceDay={
-                    isSetup ? invoiceDay : contractInvoiceDay(contract, account.spec?.paymentTerms)
-                  }
-                  netDays={getEffectiveNetDays(account)}>
-                  <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
-                    <Button
-                      type="quaternary"
-                      theme="borderless"
-                      htmlType="button"
-                      disabled={isSubmitting}
-                      onClick={() => navigate(detailUrl)}>
-                      <Trans>Cancel</Trans>
-                    </Button>
-                    <Button
-                      type="secondary"
-                      theme="outline"
-                      htmlType="submit"
-                      onClick={() => submitAs('draft')}
-                      loading={isSubmitting && intent === 'draft'}
-                      // Nothing to save until the form differs from what it
-                      // started from, unless that was a new contract's blank.
-                      disabled={isSubmitting || (!isDirty && Boolean(base))}>
-                      <Trans>Save as draft</Trans>
-                    </Button>
-                    <Button
-                      htmlType="submit"
-                      onClick={() => submitAs('publish')}
-                      loading={isSubmitting && intent === 'publish'}
-                      // A draft can be published as it is.
-                      disabled={isSubmitting || nothingToPublish}>
-                      <Trans>Publish</Trans>
-                    </Button>
-                    {nothingToPublish ? (
-                      <Text size="xs" textColor="muted" className="w-full text-right">
-                        <Trans>No changes to publish yet.</Trans>
+
+                <SectionCard
+                  title={<Trans>Price list</Trans>}
+                  description={t`What the offer bills from the platform's prices. Leave the customer price empty to bill the list price.`}>
+                  <div className="flex flex-col gap-3">
+                    {keptUsageNames.length > 0 ? (
+                      <Text size="sm" textColor="muted">
+                        <Trans>
+                          Also kept as it is, because it isn&apos;t on the price list:{' '}
+                          {keptUsageNames.join(', ')}.
+                        </Trans>
                       </Text>
                     ) : null}
+                    <PriceListTable
+                      usageOptions={usageOptions}
+                      feeOptions={feeOptions}
+                      contractStartsAt={contract?.startsAt}
+                    />
                   </div>
-                </ContractSummary>
-              </SectionCard>
-            </aside>
-          </div>
-        );
-      }}
-    </Form.Root>
+                </SectionCard>
+              </div>
+
+              {/* Sticks below the navbar and breadcrumb bar, which would cover
+              it otherwise, and scrolls on its own when taller than the window. */}
+              <aside
+                className="flex flex-col gap-4 @5xl/main:sticky @5xl/main:top-(--contract-aside-top) @5xl/main:max-h-[calc(100vh-var(--contract-aside-top)-1rem)] @5xl/main:overflow-y-auto"
+                style={{ '--contract-aside-top': `${HEADER_STACK_H + 16}px` } as CSSProperties}>
+                {isSetup ? (
+                  <SectionCard title={<Trans>Start date</Trans>}>
+                    <div className="flex flex-col gap-4">
+                      <Form.Field
+                        name="startsAt"
+                        description={t`Charges start on this day, in UTC: up to ${MAX_CONTRACT_BACKDATE_DAYS} days back, or up to a year ahead. A start that has passed is charged from that day on the first invoice.`}
+                        required>
+                        <ContractStartPicker now={now} />
+                      </Form.Field>
+                      <BillingDayField invoiceDay={invoiceDay} />
+                    </div>
+                  </SectionCard>
+                ) : null}
+                <SectionCard title={<Trans>Summary</Trans>}>
+                  <ContractSummary
+                    isSetup={isSetup}
+                    changesAtRenewal={keepsKeys}
+                    feeOptions={feeOptions}
+                    contractStartsAt={contract?.startsAt}
+                    invoiceDay={
+                      isSetup
+                        ? invoiceDay
+                        : contractInvoiceDay(contract, account.spec?.paymentTerms)
+                    }
+                    netDays={getEffectiveNetDays(account)}>
+                    <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
+                      <Button
+                        type="quaternary"
+                        theme="borderless"
+                        htmlType="button"
+                        disabled={isSubmitting}
+                        onClick={() => navigate(detailUrl)}>
+                        <Trans>Cancel</Trans>
+                      </Button>
+                      <Button
+                        type="secondary"
+                        theme="outline"
+                        htmlType="submit"
+                        onClick={() => submitAs('draft')}
+                        loading={isSubmitting && intent === 'draft'}
+                        // Nothing to save until the form differs from what it
+                        // started from, unless that was a new contract's blank.
+                        disabled={isSubmitting || (!isDirty && Boolean(base))}>
+                        <Trans>Save as draft</Trans>
+                      </Button>
+                      <Button
+                        htmlType="submit"
+                        onClick={() => submitAs('publish')}
+                        loading={isSubmitting && intent === 'publish'}
+                        // A draft can be published as it is.
+                        disabled={isSubmitting || nothingToPublish}>
+                        <Trans>Publish</Trans>
+                      </Button>
+                      {nothingToPublish ? (
+                        <Text size="xs" textColor="muted" className="w-full text-right">
+                          <Trans>No changes to publish yet.</Trans>
+                        </Text>
+                      ) : null}
+                    </div>
+                  </ContractSummary>
+                </SectionCard>
+              </aside>
+            </div>
+          );
+        }}
+      </Form.Root>
+    </ServiceDatesContext>
   );
 }
 

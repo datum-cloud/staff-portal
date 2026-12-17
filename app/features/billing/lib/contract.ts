@@ -205,6 +205,7 @@ export const withDraftSnapshot = (
         ...(ref.discount ? { discount: ref.discount } : {}),
         ...(ref.billingTiming ? { billingTiming: ref.billingTiming } : {}),
         ...(ref.periods ? { periods: ref.periods } : {}),
+        ...serviceDates(ref),
         ...(ref.servicePeriod ? { servicePeriod: ref.servicePeriod } : {}),
       },
     ];
@@ -394,6 +395,8 @@ export interface ContractFee {
    * invoice line's period; unset when it's the day the fee is charged.
    */
   servicePeriod?: ServicePeriod;
+  /** A recurring fee's own dates, when it has any. */
+  dates?: ServiceDates;
   /** What the fee is for, from its pricing, if it says. */
   description?: string;
 }
@@ -442,7 +445,7 @@ export const lineKeyFor = (
 ): string | undefined =>
   current && current.chargeType === fee.chargeType ? current.key : undefined;
 
-/** The dates an Offer's line gives its service, which the editor doesn't show. */
+/** The dates an Offer's line gives its service (see service-dates.ts). */
 export type ServiceDates = Pick<
   ServicePricingRef,
   'startsAt' | 'billingStartsAt' | 'endsAt' | 'alignToInvoiceDate'
@@ -454,20 +457,6 @@ const serviceDates = (line: ServiceDates): ServiceDates => ({
   ...(line.endsAt ? { endsAt: line.endsAt } : {}),
   ...(line.alignToInvoiceDate ? { alignToInvoiceDate: true } : {}),
 });
-
-/**
- * The dates of each recurring fee on an offer, by service key, for a changed
- * offer to carry over: billing goes by the latest offer's, so a fee set to
- * end would otherwise run on.
- */
-export const serviceDatesByKey = (
-  offer: ComMiloapisBillingV1Alpha1Offer | null | undefined
-): Map<string, ServiceDates> =>
-  new Map(
-    (offer?.spec?.servicePricings ?? [])
-      .filter((snapshot) => snapshot.spec?.chargeType === 'Recurring')
-      .map((snapshot) => [snapshotServiceKey(snapshot), serviceDates(snapshot)])
-  );
 
 /** An offer's fixed fees, setup fee first, from its pricing snapshots. */
 export const getContractFees = (
@@ -505,6 +494,9 @@ export const getContractFees = (
                 interval: spec.interval ?? 'monthly',
                 billingTiming: snapshotBillingTiming(snapshot),
                 periods: snapshot.periods || undefined,
+                ...(Object.keys(serviceDates(snapshot)).length > 0
+                  ? { dates: serviceDates(snapshot) }
+                  : {}),
               }
             : {}),
         },
@@ -586,7 +578,7 @@ export const contractOfferPlan = ({
     periods?: number;
     /** A one-time fee's supply date, when it isn't the day it's charged. */
     servicePeriod?: ServicePeriod;
-    /** A recurring fee's dates, carried over from the offer before. */
+    /** A recurring fee's own dates. */
     dates?: ServiceDates;
   }[];
   usageRefs: ServicePricingRef[];
@@ -609,10 +601,7 @@ export const contractOfferPlan = ({
           ? { billingTiming: fee.billingTiming }
           : {}),
         ...(fee.chargeType === 'Recurring' && fee.periods ? { periods: fee.periods } : {}),
-        // Billing takes an end date or a number of periods, not both.
-        ...(fee.chargeType === 'Recurring' && fee.dates
-          ? serviceDates({ ...fee.dates, ...(fee.periods ? { endsAt: undefined } : {}) })
-          : {}),
+        ...(fee.chargeType === 'Recurring' && fee.dates ? serviceDates(fee.dates) : {}),
         ...(fee.chargeType === 'OneTime' && fee.servicePeriod
           ? { servicePeriod: { start: fee.servicePeriod.start, end: fee.servicePeriod.end } }
           : {}),

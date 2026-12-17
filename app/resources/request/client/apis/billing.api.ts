@@ -562,7 +562,7 @@ export type ContractFeeInput = {
    * reference; unset for the day it's charged.
    */
   servicePeriod?: { start: string; end: string };
-  /** A recurring fee's dates, carried over from the offer it's on now. */
+  /** A recurring fee's own dates, on the Offer's reference. */
   dates?: ServiceDates;
 };
 

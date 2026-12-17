@@ -219,6 +219,82 @@ describe('Changing a contract’s fees', () => {
     });
   });
 
+  describe('setting a fee’s dates', () => {
+    const cabinet = () => line(`${OFFER}-fee-1`, monthly('Cabinet', '1000.00'));
+    const options = (index: number) => cy.get('button:contains("Dates")').eq(index);
+    /** Picks a day of the month the calendar opens on, or the next one. */
+    const pickDay = (label: string, day: string) => {
+      cy.contains('label', label)
+        .invoke('attr', 'for')
+        .then((id) => cy.get(`[id="${id}"]`).click());
+      cy.get('[role="gridcell"]:not([data-outside]) button')
+        .contains(new RegExp(`^${day}$`))
+        .click();
+      cy.get('[role="grid"]').should('not.exist');
+    };
+
+    it('starts a new fee when the customer got it, renewing with the invoice', () => {
+      openEditor(true, [cabinet()], []);
+      cy.contains('button', 'Add fee').click();
+      cy.get('input[name="fees.1.label"]').type('Second cabinet');
+      cy.get('input[name="fees.1.amount"]').type('900');
+      options(1).click();
+      pickDay('Starts', '1');
+      cy.contains('Everything since it started goes on').should('be.visible');
+      pick('The day it starts', 'The invoice day');
+      cy.contains('charged at the daily rate').should('be.visible');
+      publish().should((refs) => {
+        const added = (refs as Record<string, unknown>[])[1];
+        expect(added).to.include({ startsAt: '2026-12-01T00:00:00Z', alignToInvoiceDate: true });
+        expect(added).not.to.have.any.keys('billingStartsAt', 'endsAt', 'key');
+      });
+    });
+
+    it('gives a fee on the contract a last day, but not another start', () => {
+      openEditor(true, [cabinet()], []);
+      options(0).click();
+      cy.contains("can't be changed").should('be.visible');
+      cy.contains('label', 'Starts').should('not.exist');
+      pickDay('Last day', '31');
+      cy.contains('billed to the end of the period').should('be.visible');
+      publish().should((refs) => {
+        const [fee] = refs as Record<string, unknown>[];
+        expect(fee).to.include({ endsAt: '2027-01-01T00:00:00Z' });
+        expect(fee).not.to.have.any.keys('startsAt', 'alignToInvoiceDate');
+      });
+    });
+
+    it('opens the dates on a problem with them', () => {
+      openEditor(true, [cabinet()], []);
+      options(0).click();
+      pickDay('Last day', '31');
+      options(0).click();
+      cy.contains('last day Dec 31, 2026').should('be.visible');
+      cy.get('input[name="fees.0.periods"]').type('12');
+      cy.contains('button', 'Publish').click();
+      cy.contains('Set a last day or renewals, not both.').should('be.visible');
+    });
+
+    it('isn’t offered on an account OpenMeter invoices', () => {
+      openEditor(false, [cabinet()], []);
+      cy.contains('Cabinet').should('be.visible');
+      cy.contains('button', 'Dates').should('not.exist');
+    });
+
+    it('is offered on a fee from the price list', () => {
+      openEditor(true, [], [pricing('xc-v1', monthly('Cross connect', '300.00'))]);
+      cy.contains('label', 'Cross connect').click();
+      options(0).click();
+      pickDay('Starts', '10');
+      publish().should((refs) => {
+        expect((refs as Record<string, unknown>[])[0]).to.include({
+          name: 'xc-v1',
+          startsAt: '2026-12-10T00:00:00Z',
+        });
+      });
+    });
+  });
+
   it('sends no keys for an account OpenMeter invoices, which billing would refuse', () => {
     changeFees(false).should((refs) => {
       expect(refs).to.have.length(3);

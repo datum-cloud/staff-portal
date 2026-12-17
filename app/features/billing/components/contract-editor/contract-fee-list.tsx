@@ -7,8 +7,10 @@ import {
   periodsForMonths,
   type FeeInterval,
 } from '../../lib/contract';
+import { unsetServiceDates } from '../../lib/service-dates';
 import { periodsText, periodUnitText } from '../contract-fee-text';
 import { FeeIntervalSelect } from './fee-interval-select';
+import { useServiceDates } from './fee-service-dates';
 import { FeeItemOptions } from './fee-supply-date';
 import { NO_SERVICE, type ContractFeeRow, type ContractFormValues } from './schema';
 import { WholeNumberInput } from './whole-number-input';
@@ -59,6 +61,7 @@ export function ContractFeeList({
 }) {
   const fees = (Form.useWatch('fees') as ContractFeeRow[] | undefined) ?? [];
   const form = Form.useFormContext().form.raw as UseFormReturn<ContractFormValues>;
+  const takesDates = useServiceDates() !== null;
   // The length of each fee whose interval was changed here, by row.
   const [kept, setKept] = useState<Record<string, KeptLength>>({});
 
@@ -97,6 +100,7 @@ export function ContractFeeList({
                 setPeriod: false,
                 periodStart: '',
                 periodEnd: '',
+                ...unsetServiceDates,
                 amount: '',
                 quantity: '1',
                 pricingUnit: '',
@@ -240,8 +244,12 @@ export function ContractFeeList({
                     </Form.Select>
                   </Form.Field>
                 </div>
-                {fees[index]?.chargeType === 'OneTime' ? (
-                  <FeeItemOptions prefix={`fees.${index}.`} contractStartsAt={contractStartsAt} />
+                {fees[index]?.chargeType === 'OneTime' || takesDates ? (
+                  <FeeItemOptions
+                    prefix={`fees.${index}.`}
+                    chargeType={fees[index]?.chargeType ?? 'Recurring'}
+                    contractStartsAt={contractStartsAt}
+                  />
                 ) : null}
               </div>
             ))}

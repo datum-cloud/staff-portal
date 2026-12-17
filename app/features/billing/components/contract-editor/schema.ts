@@ -23,7 +23,15 @@ import {
   servicePeriodShapeProblems,
   type ServicePeriodProblem,
 } from '../../lib/invoice-line-values';
-import { t } from '@lingui/core/macro';
+import {
+  MAX_RENEWAL_DAY,
+  MAX_SERVICE_BACKDATE_YEARS,
+  MAX_SERVICE_LEAD_YEARS,
+  serviceDatesProblems,
+  type ServiceDatesProblem,
+  type ServiceDatesRow,
+} from '../../lib/service-dates';
+import { plural, t } from '@lingui/core/macro';
 import { z } from 'zod';
 
 /** What staff are told about a one-time fee's supply date billing would refuse. */
@@ -39,6 +47,36 @@ const servicePeriodProblemText = (problem: ServicePeriodProblem): string => {
       return t`A supply date can start up to ${CHARGE_PERIOD_MAX_YEARS_BACK} years ago.`;
     case 'too-far-ahead':
       return t`A supply date can end up to ${CHARGE_PERIOD_MAX_YEARS_AHEAD} years from now.`;
+  }
+};
+
+/** What staff are told about a recurring fee's dates that billing would refuse, or charge wrongly. */
+const serviceDatesProblemText = ({ problem }: ServiceDatesProblem): string => {
+  switch (problem) {
+    case 'start-too-far-back':
+      return plural(MAX_SERVICE_BACKDATE_YEARS, {
+        one: 'It can start up to a year ago.',
+        other: 'It can start up to # years ago.',
+      });
+    case 'start-too-far-ahead':
+      return plural(MAX_SERVICE_LEAD_YEARS, {
+        one: 'It can start up to a year ahead.',
+        other: 'It can start up to # years ahead.',
+      });
+    case 'start-missing':
+      return t`Pick when the customer gets it.`;
+    case 'first-missing':
+      return t`Pick a date.`;
+    case 'first-before-start':
+      return t`It can't be before it starts.`;
+    case 'first-after-28th':
+      return t`Pick the 1st to the ${MAX_RENEWAL_DAY}th, so every month has it.`;
+    case 'last-before-start':
+      return t`It can't be before its first full period.`;
+    case 'last-before-today':
+      return t`Pick today or later. To give money back, give a credit.`;
+    case 'last-with-renewals':
+      return t`Set a last day or renewals, not both.`;
   }
 };
 
@@ -109,6 +147,19 @@ const supplyDateFields = {
   periodEnd: z.string(),
 };
 
+/**
+ * A recurring fee's own dates (see service-dates.ts). Kept on any other
+ * row, and ignored.
+ */
+const serviceDatesFields = {
+  startDate: z.string(),
+  renewsOn: z.enum(['start', 'invoice', 'date']),
+  firstPeriodDate: z.string(),
+  lastDay: z.string(),
+  // Set on a fee the contract already has, with the last day it has now.
+  published: z.object({ lastDay: z.string() }).optional(),
+};
+
 /** A list fee's row in the form; an empty amount means the list amount. */
 const listFeeRowSchema = z.object({
   name: z.string(),
@@ -121,6 +172,7 @@ const listFeeRowSchema = z.object({
   /** Renewals: how many periods a recurring fee runs for; empty for no end. */
   periods: z.string(),
   ...supplyDateFields,
+  ...serviceDatesFields,
   currentPricing: z.string().optional(),
   currentKey: z.string().optional(),
 });
@@ -167,6 +219,7 @@ export const buildContractSchema = (
           // Renewals: how many periods it runs for; empty for no end.
           periods: z.string(),
           ...supplyDateFields,
+          ...serviceDatesFields,
           amount: z.string().refine((value) => parseAmount(value) > 0, {
             message: t`Enter an amount, such as 1000 or 1000.00.`,
           }),
@@ -253,11 +306,22 @@ export const buildContractSchema = (
           );
         }
       };
+      const checkServiceDates = (
+        path: ['fees' | 'listFees', number],
+        row: ServiceDatesRow & { periods: string; published?: { lastDay: string } }
+      ) => {
+        for (const problem of serviceDatesProblems(row, now)) {
+          issue([...path, problem.field], serviceDatesProblemText(problem));
+        }
+      };
       values.fees.forEach((fee, index) => {
         if (fee.chargeType === 'OneTime') checkSupplyDate(['fees', index], fee);
+        else checkServiceDates(['fees', index], fee);
       });
       values.listFees.forEach((row, index) => {
-        if (row.selected) checkSupplyDate(['listFees', index], row);
+        if (!row.selected) return;
+        checkSupplyDate(['listFees', index], row);
+        checkServiceDates(['listFees', index], row);
       });
       const listFees = values.listFees.filter((row) => row.selected);
       const feeCount = values.fees.length + listFees.length;
@@ -398,6 +462,10 @@ export const toListFeeRowValues = (row: ListFeeRow): ListFeeRowValues => ({
   setPeriod: row.setPeriod,
   periodStart: row.periodStart,
   periodEnd: row.periodEnd,
+  startDate: row.startDate,
+  renewsOn: row.renewsOn,
+  firstPeriodDate: row.firstPeriodDate,
+  lastDay: row.lastDay,
   currentPricing: row.currentPricing,
   currentKey: row.currentKey,
 });
