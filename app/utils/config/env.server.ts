@@ -50,6 +50,11 @@ const envSchema = z.object({
   WIKI_API_URL: z.url().optional(),
   WIKI_API_TOKEN: z.string().optional(),
 
+  // Show the Feedback pages and give the assistant its feedback tools. Set it
+  // only where the feedback service is deployed; elsewhere the pages have
+  // nothing to load.
+  FEEDBACK_ENABLED: z.string().optional(),
+
   // feedback-uploads, which serves feedback attachments. Defaults to the
   // API host with `api.` replaced by `feedback-uploads.`.
   FEEDBACK_UPLOADS_URL: z.url().optional(),
@@ -121,6 +126,7 @@ export const env = {
   isSentryEnabled: !!parsedEnv.SENTRY_DSN,
   sentryUiUrl: getOrigin(parsedEnv.SENTRY_DSN),
   chatbotEnabled: toBoolean(parsedEnv.CHATBOT_ENABLED),
+  feedbackEnabled: toBoolean(parsedEnv.FEEDBACK_ENABLED),
   aiGatewayUrl: parsedEnv.AI_GATEWAY_URL,
   aiGatewayToken: parsedEnv.AI_GATEWAY_TOKEN,
   aiGatewayTokenFile: parsedEnv.AI_GATEWAY_TOKEN_FILE,

@@ -66,6 +66,7 @@ export async function loader({ request }: Route.LoaderArgs) {
         ANTHROPIC_MODEL: env.anthropicModel,
         MCP_ENABLED: !!(env.mcpUrl && env.mcpApiKey),
         MAXMIND_ACCOUNT_ID: env.MAXMIND_ACCOUNT_ID,
+        FEEDBACK_ENABLED: env.feedbackEnabled,
       } satisfies PublicEnv,
     },
     { headers: { 'Set-Cookie': cookie } }

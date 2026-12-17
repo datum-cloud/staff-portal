@@ -1,4 +1,5 @@
 import { BILLING_SERVICE_CONFIGURATION_NAME } from '@/features/billing/utils';
+import { type PortalFeature } from '@/hooks/use-features';
 import { ENTITY_ICONS, SECTION_ICONS } from '@/utils/config/icons.config';
 import {
   activityRoutes,
@@ -47,6 +48,8 @@ export interface NavSubItem {
   badge?: ReactNode;
   /** When true, the item renders as a non-navigable, muted row (e.g. a not-yet-shipped tab marked "Soon"). */
   disabled?: boolean;
+  /** Left out of the nav where this feature is off (see `withEnabledFeatures`). */
+  feature?: PortalFeature;
   /**
    * Nested entries (D1): entity rails, and plugin entries with `items` in the
    * Operations rail (`toPluginNavItems`). Renders as a collapsible group,
@@ -152,7 +155,12 @@ export const NAV_SECTIONS: NavSection[] = [
               icon: ENTITY_ICONS.billingAccount,
             },
             { label: 'Fraud & Abuse', href: fraudRoutes.root(), icon: ENTITY_ICONS.fraud },
-            { label: 'Feedback', href: feedbackRoutes.root(), icon: ENTITY_ICONS.feedback },
+            {
+              label: 'Feedback',
+              href: feedbackRoutes.root(),
+              icon: ENTITY_ICONS.feedback,
+              feature: 'feedback',
+            },
           ],
         },
       ],

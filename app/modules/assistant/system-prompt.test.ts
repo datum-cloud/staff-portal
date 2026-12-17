@@ -1,7 +1,9 @@
 import { buildSystemPrompt } from './system-prompt';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { env } = vi.hoisted(() => ({ env: {} as Record<string, string | undefined> }));
+const { env } = vi.hoisted(() => ({
+  env: {} as Record<string, string | boolean | undefined>,
+}));
 
 vi.mock('@/utils/config/env.server', () => ({ env }));
 
@@ -41,5 +43,34 @@ describe('buildSystemPrompt', () => {
     expect(messages[1].content).toContain('`getGcpSpend`');
     expect(messages[1].content).toContain('Never use `queryClusterMetrics`');
     expect(messages[1].content).toMatch(/`stale` or `freshnessUnknown`.*may be out of date/);
+  });
+
+  it('says nothing about feedback where the feedback service is not deployed', () => {
+    expect(prompt()).not.toMatch(/feedback/i);
+  });
+
+  it('adds the feedback section and links after the static prompt where it is', () => {
+    const without = buildSystemPrompt();
+    env.feedbackEnabled = true;
+    const messages = buildSystemPrompt();
+
+    expect(messages).toHaveLength(3);
+    expect(messages[0]).toEqual(without[0]);
+    expect(messages[1].content).toContain('## Feedback tools');
+    expect(messages[1].content).toContain('`listFeedbackQueue`');
+    expect(messages[1].content).toContain('You cannot approve, merge, reject or move a submission');
+    expect(messages[1].content).toContain('`textWithheld`');
+    expect(messages[2].content).toContain('- Feedback: /customers/feedback');
+    expect(messages[2].content).toContain('- Feedback posts: /customers/feedback/posts');
+  });
+
+  it('keeps the feedback section ahead of the spend section when both are on', () => {
+    Object.assign(env, spendEnv, { feedbackEnabled: true });
+
+    const messages = buildSystemPrompt();
+
+    expect(messages).toHaveLength(4);
+    expect(messages[1].content).toContain('## Feedback tools');
+    expect(messages[2].content).toContain('## Infrastructure spend tools');
   });
 });
