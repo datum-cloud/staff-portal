@@ -12,6 +12,7 @@ import {
   getContractTerm,
   invoiceForBillingDate,
   termProgress,
+  withBillingServices,
   type ContractFeeRow,
   type ContractFeesVersion,
   type ContractTerm,
@@ -19,6 +20,7 @@ import {
   type FeeBilling,
 } from './contract-view';
 import type {
+  ComMiloapisBillingV1Alpha1BillingEntitlement,
   ComMiloapisBillingV1Alpha1Offer,
   ComMiloapisBillingV1Alpha1ServicePricing,
 } from '@openapi/billing.miloapis.com/v1alpha1';
@@ -621,6 +623,91 @@ describe('buildContractView for a contract whose fees were changed', () => {
     expect(billing(byName(unknown.rows).cabinets.lastBilled)).toBe(
       '2026-11-12 for 2026-11-12..2026-12-12'
     );
+  });
+});
+
+describe('withBillingServices', () => {
+  // A contract from 1 September, seen on 4 December and changed on the 2nd,
+  // on an account billing took over from OpenMeter on 1 November.
+  const now = new Date('2026-12-04T10:00:00Z');
+  const fees = ['cabinet', 'power', 'support', 'storage', 'extra'].map((name) =>
+    fee({ name, key: name })
+  );
+  const view = buildContractView({
+    startsAt: utc('2026-09-01'),
+    started: true,
+    fees: [...fees, oneTime('install', 2500)],
+    billsUsage: false,
+    term: term(),
+    version: { feesFrom: utc('2027-01-01'), amended: true, pending: true, known: true },
+    now,
+  });
+  type Services = NonNullable<
+    NonNullable<ComMiloapisBillingV1Alpha1BillingEntitlement['status']>['services']
+  >;
+  const entitlement = (services: Services, annotations: Record<string, string> = {}) =>
+    ({
+      metadata: {
+        name: 'acme',
+        annotations: {
+          'billing.miloapis.com/invoice-run-switch-date': '2026-11-01',
+          ...annotations,
+        },
+      },
+      status: { services },
+    }) as unknown as ComMiloapisBillingV1Alpha1BillingEntitlement;
+  const at = (date: string) => `${date}T00:00:00Z`;
+  const services: Services = [
+    {
+      key: 'cabinet',
+      startsAt: at('2026-09-01'),
+      lastBilledPeriod: { start: at('2026-12-01'), end: at('2027-01-01') },
+      nextRenewalAt: at('2027-01-01'),
+    },
+    { key: 'power', startsAt: at('2026-10-12'), nextRenewalAt: at('2026-12-12') },
+    { key: 'support', startsAt: at('2027-01-10'), nextRenewalAt: at('2027-01-10') },
+    { key: 'storage', startsAt: at('2026-11-03'), endsAt: at('2026-12-03') },
+  ];
+
+  it("takes each fee's dates and state from billing", () => {
+    const shown = withBillingServices(view, entitlement(services), now);
+    const rows = byName(shown.rows);
+    expect(billing(rows.cabinet.lastBilled)).toBe('2026-12-01 for 2026-12-01..2027-01-01');
+    expect(billing(rows.cabinet.nextBill)).toBe('2027-01-01');
+    expect(rows.cabinet.status).toBe('active');
+    expect(billing(rows.power.nextBill)).toBe('2026-12-12');
+    expect([rows.support.status, day(rows.support.startsAt)]).toEqual(['scheduled', '2027-01-10']);
+    expect([rows.storage.status, day(rows.storage.endsAt)]).toEqual(['ended', '2026-12-03']);
+    expect(rows.storage.nextBill).toBeUndefined();
+    // Nothing waits for the account's next billing date, and nothing's a guess.
+    expect([shown.pending, shown.amended]).toEqual([false, false]);
+    // The ended one isn't in the total.
+    expect(shown.recurring.monthly).toBe(400);
+  });
+
+  it('says when a fee was billed before billing took over, rather than never', () => {
+    const unknown = (annotations?: Record<string, string>) => {
+      const rows = byName(withBillingServices(view, entitlement(services, annotations), now).rows);
+      return [rows.power, rows.storage, rows.support].map((row) => Boolean(row.lastBilledUnknown));
+    };
+    expect(unknown()).toEqual([true, false, false]);
+    expect(unknown({ 'billing.miloapis.com/invoiced-since': '2026-09-01' })).toEqual([
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it("keeps the schedule for a fee billing hasn't reported", () => {
+    const rows = byName(withBillingServices(view, entitlement(services), now).rows);
+    expect(billing(rows.extra.nextBill)).toBe(billing(byName(view.rows).extra.nextBill));
+  });
+
+  it('changes nothing until billing reports when services started', () => {
+    expect(withBillingServices(view, entitlement([]), now)).toBe(view);
+    expect(withBillingServices(view, null, now)).toBe(view);
+    const older = [{ key: 'cabinet', nextRenewalAt: at('2027-01-01') }];
+    expect(withBillingServices(view, entitlement(older), now)).toBe(view);
   });
 });
 
