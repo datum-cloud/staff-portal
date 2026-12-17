@@ -9,6 +9,7 @@ import {
   defaultLinePeriod,
   emptyLineFormValues,
   formFromLine,
+  hasNoOffer,
   heldInvoices,
   holdReasons,
   isInvoicedByBilling,
@@ -324,6 +325,22 @@ describe('an account billing invoices', () => {
     expect(isInvoicedByBilling(entitlement('True'))).toBe(true);
     expect(isInvoicedByBilling(entitlement('False'))).toBe(false);
     expect(isInvoicedByBilling(null)).toBe(false);
+  });
+
+  it('has no Offer only once its entitlement is known to name none', () => {
+    expect(hasNoOffer(undefined)).toBe(false);
+    expect(hasNoOffer(null)).toBe(true);
+    expect(hasNoOffer({ spec: {} } as Parameters<typeof hasNoOffer>[0])).toBe(true);
+    expect(
+      hasNoOffer({ spec: { offerRef: { name: 'payg' } } } as Parameters<typeof hasNoOffer>[0])
+    ).toBe(false);
+  });
+
+  it('counts a line’s default period from the account with no Offer', () => {
+    expect(defaultLinePeriod(account, null, now)).toEqual({
+      start: '2026-12-03',
+      end: '2027-01-02',
+    });
   });
 
   it('counts a line’s default period from its own invoice day', () => {
