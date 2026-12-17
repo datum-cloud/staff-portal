@@ -57,6 +57,12 @@ export interface NavSubItem {
    * link when `children` is present; `match` should span all children's prefixes.
    */
   children?: NavSubItem[];
+  /**
+   * While this item is active, the section rail shows it alone, so a plugin
+   * area (Infrastructure) owns the whole left nav instead of sharing it with
+   * the section's other entries. Set by `toPluginNavItems`; see `sectionRail`.
+   */
+  ownsRail?: boolean;
 }
 
 export interface NavSubGroup {

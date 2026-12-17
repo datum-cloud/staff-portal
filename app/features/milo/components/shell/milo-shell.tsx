@@ -1,4 +1,4 @@
-import { useActiveNav } from '../../lib/use-active-section';
+import { sectionRail, useActiveNav } from '../../lib/use-active-section';
 import { useEntityNav } from '../../lib/use-entity-nav';
 import { MiloContextBar } from '../context-bar/milo-context-bar';
 import { MiloNavbar } from '../navbar/milo-navbar';
@@ -17,17 +17,17 @@ import { Outlet, useRouteLoaderData } from 'react-router';
  * Navbar and context bar are always present. The rail shows the active
  * route's entity nav (`handle.entityNav`, #656/#775) when the current route
  * declares one, else the active section's `subNav` (unless it's placed in the
- * list toolbar instead — see `NavSubNav.placement`), else nothing —
+ * list toolbar instead — see `NavSubNav.placement`; narrowed to the active
+ * item when it `ownsRail`, see `sectionRail`), else nothing —
  * independent of datum-ui's SidebarProvider.
  *
  * `sidePanel` (the assistant dock) is a flex sibling of <main>, so opening it
  * narrows the page instead of covering it.
  */
 export function MiloShell({ sidePanel }: { sidePanel?: ReactNode }) {
-  const { section } = useActiveNav();
+  const activeNav = useActiveNav();
   const entityNav = useEntityNav();
-  const sectionNav = section?.subNav?.placement === 'toolbar' ? undefined : section?.subNav;
-  const nav = entityNav ?? sectionNav;
+  const nav = entityNav ?? sectionRail(activeNav);
   // Root route id is always 'root' (see app/root.tsx's loader/shouldRevalidate).
   const rootData = useRouteLoaderData('root') as { sidebarOpen?: boolean } | undefined;
 

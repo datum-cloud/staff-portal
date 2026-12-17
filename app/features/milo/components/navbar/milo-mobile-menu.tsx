@@ -1,5 +1,5 @@
-import { type NavSubGroup, type NavSubItem } from '../../lib/nav-config';
-import { useActiveNav, useNavSections } from '../../lib/use-active-section';
+import { type NavSection, type NavSubGroup, type NavSubItem } from '../../lib/nav-config';
+import { sectionRail, useActiveNav, useNavSections } from '../../lib/use-active-section';
 import { useActiveSubNavItem } from '../../lib/use-active-subnav-item';
 import { useEntityNav } from '../../lib/use-entity-nav';
 import { miloIconButtonClass } from './milo-icon-button';
@@ -97,20 +97,27 @@ function MobileNavItem({
  * desktop left rail), the sheet opens on the entity's own items instead of
  * the global sections, with a back affordance to reach them — mirroring
  * what the rail does above `md`. Off an entity route, it's just the section
- * list, as before.
+ * list, as before. The active section lists what the desktop rail does
+ * (`sectionRail`): on a plugin area that owns the rail (Infrastructure), only
+ * that entry, not Activity or Email Activity beside it.
  */
 export function MiloMobileMenu({ className }: { className?: string }) {
   const { t } = useLingui();
   const sections = useNavSections();
-  const { section: active } = useActiveNav();
+  const activeNav = useActiveNav();
+  const active = activeNav.section;
+  const activeRail = sectionRail(activeNav);
   const entityNav = useEntityNav();
+  // The active section's rows follow the desktop rail; the rest list in full.
+  const groupsOf = (section?: NavSection): NavSubGroup[] =>
+    (section?.id === active?.id ? activeRail?.groups : undefined) ??
+    section?.subNav?.groups ??
+    NO_GROUPS;
   // Resolve each view's active child from the tree this menu renders. A
   // second `useNavSections()` (inside `useActiveNav`) builds its own item
   // objects, so only the section id and hrefs are compared across the two.
   const renderedActiveSection = sections.find((s) => s.id === active?.id);
-  const { item: activeSectionItem } = useActiveSubNavItem(
-    renderedActiveSection?.subNav?.groups ?? NO_GROUPS
-  );
+  const { item: activeSectionItem } = useActiveSubNavItem(groupsOf(renderedActiveSection));
   const { item: activeEntityItem } = useActiveSubNavItem(entityNav?.groups ?? NO_GROUPS);
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<'entity' | 'sections'>(entityNav ? 'entity' : 'sections');
@@ -185,7 +192,7 @@ export function MiloMobileMenu({ className }: { className?: string }) {
               </button>
             )}
             {sections.map((section) => {
-              const items = section.subNav?.groups.flatMap((g) => g.items) ?? [];
+              const items = groupsOf(section).flatMap((g) => g.items);
               return (
                 <div key={section.id} className="flex flex-col gap-0.5">
                   {/* Section header — navigates to the section's default page. */}
