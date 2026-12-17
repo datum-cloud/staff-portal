@@ -59,12 +59,12 @@ const pricing = (name: string, spec: Record<string, unknown>) => ({
   spec,
 });
 
-const entitlement = (invoicedByBilling: boolean) => ({
+const entitlement = (invoicedByBilling: boolean, offerName = OFFER) => ({
   metadata: { name: 'halcyon-default', namespace: 'organization-halcyon' },
   spec: {
     billingAccountRef: { name: 'halcyon-billing' },
-    offerRef: { name: OFFER },
-    contract: { startsAt: '2026-09-01T00:00:00Z' },
+    offerRef: { name: offerName },
+    ...(offerName === OFFER ? { contract: { startsAt: '2026-09-01T00:00:00Z' } } : {}),
   },
   status: {
     conditions: [{ type: 'InvoiceRun', status: invoicedByBilling ? 'True' : 'False' }],
@@ -75,7 +75,8 @@ const entitlement = (invoicedByBilling: boolean) => ({
 const openEditor = (
   invoicedByBilling: boolean,
   current: ReturnType<typeof line>[],
-  pricings: ReturnType<typeof pricing>[]
+  pricings: ReturnType<typeof pricing>[],
+  offerName = OFFER
 ) => {
   const offer = {
     metadata: { name: OFFER },
@@ -89,7 +90,11 @@ const openEditor = (
   cy.viewport(1400, 1000);
   cy.clock(new Date('2026-12-04T10:00:00Z').getTime(), ['Date']);
   let saved: { metadata: { name: string }; spec: Record<string, unknown> } | undefined;
-  cy.intercept('GET', '**/billingentitlements*', ok({ items: [entitlement(invoicedByBilling)] }));
+  cy.intercept(
+    'GET',
+    '**/billingentitlements*',
+    ok({ items: [entitlement(invoicedByBilling, offerName)] })
+  );
   cy.intercept('GET', '**/servicepricings*', ok({ items: pricings }));
   cy.intercept('GET', '**/services*', ok({ items: [] }));
   cy.intercept('GET', /\/offers(\?|$)/, ok({ items: [] }));
@@ -295,6 +300,25 @@ describe('Changing a contract’s fees', () => {
         });
       });
     });
+  });
+
+  it('says a one-time fee is charged on its date', () => {
+    const install = { ...monthly('Rack install', '500.00'), chargeType: 'OneTime' };
+    // Not offered on a change yet, so from an account without its own offer.
+    openEditor(true, [], [pricing('install-v1', install)], 'payg-v7');
+    cy.contains('label', 'Rack install').click();
+    cy.contains('button', 'Item options').click();
+    cy.contains('so it goes on the next invoice').should('be.visible');
+    cy.get('button[aria-label="What the supply date is"]').trigger('pointermove', {
+      pointerType: 'mouse',
+    });
+    cy.contains('The fee goes on the first invoice on or after it.').should('exist');
+
+    // Its supply date is still staff's to pick: today, until they do.
+    cy.contains('label', 'Choose the dates').click();
+    cy.contains('Dec 4, 2026').should('be.visible');
+    cy.contains('so it goes on the next invoice').should('not.exist');
+    cy.screenshot('one-time-supply-date', { capture: 'viewport' });
   });
 
   describe('charging the same list fee more than once', () => {

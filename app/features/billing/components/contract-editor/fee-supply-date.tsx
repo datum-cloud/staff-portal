@@ -3,7 +3,7 @@ import { isoDay } from '../../lib/invoice-line-values';
 import type { RenewsOn } from '../../lib/service-dates';
 import { supplyDateText } from '../contract-fee-text';
 import { ItemOptions, SupplyDateField } from '../item-options';
-import { FeeServiceDates, serviceDatesText } from './fee-service-dates';
+import { FeeServiceDates, serviceDatesText, useServiceDates } from './fee-service-dates';
 import { Form } from '@datum-cloud/datum-ui/form';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -14,7 +14,9 @@ import { useFormState, type FieldValues, type UseFormReturn } from 'react-hook-f
  * A one-time contract fee's supply date, such as the day of an install,
  * which billing puts on the fee's invoice line as its period. It's a term
  * of the contract, on the Offer's reference. Unset, the period is the day
- * the fee is charged: when the contract starts.
+ * the fee is charged: when the contract starts. On an account billing
+ * invoices, it's also when the fee is charged: on the first invoice on or
+ * after its first day.
  */
 
 /** The day a one-time fee is charged, as its supply date starts out: the contract's start. */
@@ -37,12 +39,23 @@ export function FeeSupplyDate({
   contractStartsAt?: Date;
 }) {
   const picked = Form.useWatch('startsAt') as Date | undefined;
+  const invoicedByBilling = useServiceDates() !== null;
   return (
     <SupplyDateField
       prefix={prefix}
       defaultPeriod={() => defaultSupplyDate(picked, contractStartsAt)}
-      unsetHint={<Trans>The offer&apos;s start date.</Trans>}
-      tooltip={t`The dates shown on the invoice line. Unticked, it's the offer's start date, when the fee is charged. Tick to show when the work was done, such as an install date. This doesn't change when it's billed.`}
+      unsetHint={
+        invoicedByBilling ? (
+          <Trans>When the offer starts charging it, so it goes on the next invoice.</Trans>
+        ) : (
+          <Trans>The offer&apos;s start date.</Trans>
+        )
+      }
+      tooltip={
+        invoicedByBilling
+          ? t`The day the work is done, such as an install date, shown on the invoice line. The fee goes on the first invoice on or after it. Unticked, it's charged on the next invoice.`
+          : t`The dates shown on the invoice line. Unticked, it's the offer's start date, when the fee is charged. Tick to show when the work was done, such as an install date. This doesn't change when it's billed.`
+      }
     />
   );
 }
