@@ -2,14 +2,16 @@ import { startOfUtcDay } from '../../lib/contract';
 import {
   emptyLineFormValues,
   formFromLine,
+  isNeverTaxed,
+  isTaxedAtFacility,
   LineChangedError,
   lineFromForm,
   type InvoiceDraftLine,
   type LineFormValues,
 } from '../../lib/invoice-drafts';
 import {
-  catalogPricingName,
   chargeAmounts,
+  chargeItem,
   chargeItemOptions,
   formatChargeMoney,
   formatServicePeriod,
@@ -137,7 +139,10 @@ function LineForm({
   onClose: () => void;
 }) {
   const [now] = useState(() => new Date());
-  const schema = useMemo(() => buildLineSchema(now), [now]);
+  const schema = useMemo(
+    () => buildLineSchema(now, (item) => chargeItem(options, item)),
+    [now, options]
+  );
   const [initial] = useState(() => (line ? formFromLine(line) : emptyLineFormValues()));
   const [optionsOpen, setOptionsOpen] = useState(
     Boolean(line && (line.note || line.discountPercent || line.taxCode))
@@ -153,7 +158,7 @@ function LineForm({
     savingRef.current = true;
     setFormErrors([]);
     try {
-      await onSave(lineFromForm(values));
+      await onSave(lineFromForm(values, chargeItem(options, values.item)));
       onClose();
     } catch (err) {
       if (err instanceof LineChangedError) {
@@ -201,6 +206,7 @@ function LineForm({
               />
             </Form.Field>
             <PickedItemInfo options={options} />
+            <LineLocation options={options} />
             <Form.Field
               name="description"
               label={t`Description`}
@@ -214,6 +220,7 @@ function LineForm({
               onToggle={() => setOptionsOpen((open) => !open)}
               now={now}
               currentPeriod={currentPeriod}
+              options={options}
             />
             {formErrors.length > 0 ? (
               <Alert variant="destructive">
@@ -272,6 +279,55 @@ function FormBridge({
 }
 
 /**
+ * Where the line's item is supplied, for one sold by location. It decides
+ * the tax on an item taxed at its facility. Billing adds the city to the
+ * item's name on the invoice, so a changed location drops the old one's.
+ */
+function LineLocation({ options }: { options: ChargeItemOptions }) {
+  const form = Form.useFormContext().form.raw as UseFormReturn<LineFormValues>;
+  const fee = chargeItem(options, (Form.useWatch('item') as string | undefined) ?? '');
+  const location = (Form.useWatch('location') as string | undefined) ?? '';
+  const previous = useRef(location);
+  useEffect(() => {
+    if (previous.current === location) return;
+    previous.current = location;
+    if (fee && form.getValues('description').startsWith(`${fee.label} · `)) {
+      form.setValue('description', fee.label, { shouldDirty: true });
+    }
+  }, [fee, form, location]);
+  // A select can't take the focus a failed submit gives the first error, so
+  // it's scrolled to.
+  const fieldRef = useRef<HTMLDivElement>(null);
+  const { submitCount, errors } = useFormState({ control: form.control });
+  const missing = Boolean(errors.location);
+  useEffect(() => {
+    if (submitCount > 0 && missing) fieldRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [submitCount, missing]);
+  if (!fee || fee.locations.length === 0) return null;
+  return (
+    <div ref={fieldRef}>
+      <Form.Field
+        name="location"
+        label={t`Location`}
+        description={
+          isTaxedAtFacility(fee)
+            ? t`Where it's supplied. It's taxed there, not at the customer's address. The invoice shows its city.`
+            : t`Where it's supplied. The invoice shows its city.`
+        }
+        required>
+        <Form.Select placeholder={t`Pick a location`}>
+          {fee.locations.map((name) => (
+            <Form.SelectItem key={name} value={name}>
+              {name}
+            </Form.SelectItem>
+          ))}
+        </Form.Select>
+      </Form.Field>
+    </div>
+  );
+}
+
+/**
  * The line's sums, as on an invoice: quantity × unit price = amount. A
  * catalog item's unit price can be changed, with the list price and a reset
  * under it when it has been. What the price is per ("hr") is typed beside
@@ -284,10 +340,7 @@ function LineAmountFields({ options }: { options: ChargeItemOptions }) {
   const unitAmount = (Form.useWatch('unitAmount') as string | undefined) ?? '';
   const discountPercent = (Form.useWatch('discountPercent') as string | undefined) ?? '';
   const { errors } = useFormState({ control: form.control, name: 'pricingUnit' });
-  const pricingName = catalogPricingName(item);
-  const fee = pricingName
-    ? [...options.accountPrices, ...options.catalog].find((option) => option.name === pricingName)
-    : undefined;
+  const fee = chargeItem(options, item);
   const changed = fee !== undefined && !sameUnitPrice(unitAmount, fee.amount);
   const amounts = chargeAmounts(quantity, unitAmount, discountPercent);
   const discounted = amounts.ok && amounts.discount > 0n;
@@ -402,14 +455,20 @@ function LineOptions({
   onToggle,
   now,
   currentPeriod,
+  options,
 }: {
   open: boolean;
   onToggle: () => void;
   now: Date;
   currentPeriod: ServicePeriod;
+  options: ChargeItemOptions;
 }) {
   const form = Form.useFormContext().form.raw as UseFormReturn<LineFormValues>;
+  const fee = chargeItem(options, (Form.useWatch('item') as string | undefined) ?? '');
+  // Billing takes no other tax code for one taxed at its facility.
+  const taxFixed = isTaxedAtFacility(fee);
   const notTaxable = Boolean(Form.useWatch('notTaxable'));
+  const noteNeeded = notTaxable && !isNeverTaxed(fee);
   const taxCode = ((Form.useWatch('taxCode') as string | undefined) ?? '').trim();
   const discount = ((Form.useWatch('discountPercent') as string | undefined) ?? '').trim();
   const setPeriod = Boolean(Form.useWatch('setPeriod'));
@@ -447,12 +506,17 @@ function LineOptions({
         <Form.Field
           name="taxCode"
           label={t`Tax code`}
-          description={t`One of Stripe's tax codes, such as txcd_20030000. Leave it empty for the item's, or the account's default.`}>
-          <Form.Input placeholder="txcd_20030000" disabled={notTaxable} />
+          description={
+            taxFixed
+              ? t`The item's own, since it's taxed where it's supplied. For another, add a custom item.`
+              : t`One of Stripe's tax codes, such as txcd_20030000. Leave it empty for the item's, or the account's default.`
+          }>
+          <Form.Input placeholder="txcd_20030000" disabled={notTaxable || taxFixed} />
         </Form.Field>
         <label className="flex items-center gap-2 text-sm">
           <Checkbox
             checked={notTaxable}
+            disabled={taxFixed}
             onCheckedChange={(checked) => {
               set('notTaxable', checked === true);
               if (checked === true) set('taxCode', '');
@@ -491,11 +555,11 @@ function LineOptions({
         name="note"
         label={t`Note for staff`}
         description={
-          notTaxable
+          noteNeeded
             ? t`Required: say why it isn't taxable. Never shown to the customer.`
             : t`Never shown to the customer. Up to ${MAX_CHARGE_NOTE} characters.`
         }
-        required={notTaxable}>
+        required={noteNeeded}>
         <Form.Textarea rows={2} placeholder={t`Installed for the new cage; ticket OPS-1234`} />
       </Form.Field>
     </ItemOptions>

@@ -16,6 +16,7 @@ export interface LineServerError {
 
 const FIELD_BY_PATH: Record<string, keyof LineFormValues> = {
   servicePricing: 'item',
+  location: 'location',
   description: 'description',
   quantity: 'quantity',
   unitAmount: 'unitAmount',
