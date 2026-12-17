@@ -127,6 +127,8 @@ export const billingAccountRoutes = {
   // The account's sections with a page of their own, beside its overview.
   invoices: (orgName: string, accountName: string) =>
     `/customers/billing-accounts/${orgName}/${accountName}/invoices`,
+  ledger: (orgName: string, accountName: string) =>
+    `/customers/billing-accounts/${orgName}/${accountName}/ledger`,
   activity: (orgName: string, accountName: string) =>
     `/customers/billing-accounts/${orgName}/${accountName}/activity`,
   // Invoices billing held because they look wrong, across every account.

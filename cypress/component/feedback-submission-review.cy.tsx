@@ -61,7 +61,11 @@ const stubApi = (
   sub: unknown = submission(),
   rev: unknown = review(),
   sources: unknown[] = [
-    { status: { writeBackRepositories: ['datum-cloud/enhancements', 'datum-cloud/cloud-portal'] } },
+    // As the service lists them: the org once, and its repositories by name.
+    {
+      spec: { github: { org: 'datum-cloud' } },
+      status: { writeBackRepositories: ['enhancements', 'cloud-portal'] },
+    },
   ]
 ) => {
   cy.intercept('GET', `**/submissions/${NAME}*`, proxy(sub)).as('submission');

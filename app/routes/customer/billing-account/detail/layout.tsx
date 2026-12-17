@@ -5,7 +5,7 @@ import { billingAccountDetailRequest, orgDetailQuery } from '@/resources/request
 import { ENTITY_ICONS } from '@/utils/config/icons.config';
 import { billingAccountRoutes } from '@/utils/config/routes.config';
 import { revalidateOnParamChange } from '@/utils/helpers';
-import { Activity, FileText, Handshake, LayoutDashboard } from 'lucide-react';
+import { Activity, BookOpenText, FileText, Handshake, LayoutDashboard } from 'lucide-react';
 import { Outlet, useLoaderData, type LoaderFunctionArgs } from 'react-router';
 
 export const handle = {
@@ -36,6 +36,11 @@ export const handle = {
               label: 'Invoices',
               href: billingAccountRoutes.invoices(orgName, accountName),
               icon: FileText,
+            },
+            {
+              label: 'Ledger',
+              href: billingAccountRoutes.ledger(orgName, accountName),
+              icon: BookOpenText,
             },
             {
               label: 'Offer',

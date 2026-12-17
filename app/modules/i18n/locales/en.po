@@ -17,6 +17,10 @@ msgstr ""
 msgid " · {days}d late"
 msgstr " · {days}d late"
 
+#: app/features/billing/components/ledger/ledger-table.tsx:170
+msgid " · {daysLate}d late"
+msgstr " · {daysLate}d late"
+
 #: app/features/billing/components/contract-editor/price-list-table.tsx:855
 msgid " · newest"
 msgstr " · newest"
@@ -74,6 +78,11 @@ msgstr "(no subject)"
 #: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:401
 msgid "{0, plural, one {# check passed} other {# checks passed}}"
 msgstr "{0, plural, one {# check passed} other {# checks passed}}"
+
+#. placeholder {0}: rows.length
+#: app/features/billing/components/ledger/ledger-page.tsx:145
+msgid "{0, plural, one {# entry} other {# entries}}"
+msgstr "{0, plural, one {# entry} other {# entries}}"
 
 #. placeholder {0}: row.issueCount
 #. placeholder {0}: summary.issueCount
@@ -166,6 +175,12 @@ msgstr "{0} a year"
 msgid "{0} active suspensions — the project stays suspended until all are lifted. Instances and served traffic are paused; data is preserved."
 msgstr "{0} active suspensions — the project stays suspended until all are lifted. Instances and served traffic are paused; data is preserved."
 
+#. placeholder {0}: summary.first
+#. placeholder {1}: summary.more
+#: app/features/billing/components/ledger/labels.tsx:111
+msgid "{0} and {1} more"
+msgstr "{0} and {1} more"
+
 #. placeholder {0}: formatMoney(used, invoice.status?.currencyCode ?? 'USD')
 #: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:105
 msgid "{0} credit"
@@ -203,6 +218,11 @@ msgstr "{0} left. It comes off invoices after tax."
 msgid "{0} loses platform access until someone approves them again."
 msgstr "{0} loses platform access until someone approves them again."
 
+#. placeholder {0}: money(notDue)
+#: app/features/billing/components/ledger/ledger-tiles.tsx:60
+msgid "{0} not due yet"
+msgstr "{0} not due yet"
+
 #. placeholder {0}: onboarding.complete
 #. placeholder {1}: onboarding.total
 #: app/features/organization/components/org-account-card.tsx:113
@@ -227,10 +247,21 @@ msgstr "{0} of {1} services"
 msgid "{0} of {1} used ({percent}%)"
 msgstr "{0} of {1} used ({percent}%)"
 
+#. placeholder {0}: money(refunded)
+#: app/features/billing/components/ledger/ledger-tiles.tsx:87
+msgid "{0} of it refunded"
+msgstr "{0} of it refunded"
+
 #. placeholder {0}: getBillingAccountDisplayName(account)
 #: app/features/billing/components/contract-editor/contract-editor.tsx:411
 msgid "{0} offer"
 msgstr "{0} offer"
+
+#. placeholder {0}: money(over90)
+#. placeholder {1}: money(notDue)
+#: app/features/billing/components/ledger/ledger-tiles.tsx:56
+msgid "{0} over 90 days · {1} not due yet"
+msgstr "{0} over 90 days · {1} not due yet"
 
 #. placeholder {0}: totals.monthly
 #: app/features/billing/components/contract-fee-text.ts:136
@@ -426,6 +457,10 @@ msgstr "{day, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}"
 msgid "{days, plural, one {# day} other {# days}}"
 msgstr "{days, plural, one {# day} other {# days}}"
 
+#: app/features/billing/components/ledger/invoice-drawer.tsx:92
+msgid "{daysLate, plural, one {# day late} other {# days late}}"
+msgstr "{daysLate, plural, one {# day late} other {# days late}}"
+
 #: app/routes/admin/service-catalog/index.tsx:76
 msgid "{dependencyCount} dependencies"
 msgstr "{dependencyCount} dependencies"
@@ -498,6 +533,11 @@ msgstr "{heading}"
 #: app/features/billing/components/billing-account-dashboard/contract-usage-rates-card.tsx:354
 msgid "{hidden, plural, one {Show # more meter} other {Show # more meters}}"
 msgstr "{hidden, plural, one {Show # more meter} other {Show # more meters}}"
+
+#. placeholder {0}: payment.reference
+#: app/features/billing/components/ledger/labels.tsx:122
+msgid "{how}, reference {0}"
+msgstr "{how}, reference {0}"
 
 #: app/features/organization/components/org-projects-card.tsx:48
 msgid "{instances, plural, one {# instance} other {# instances}}"
@@ -591,6 +631,10 @@ msgstr "{name} is sent an invoice for {amount} plus tax, due in {days} days."
 msgid "{name} is sent an invoice for {amount} plus tax."
 msgstr "{name} is sent an invoice for {amount} plus tax."
 
+#: app/features/billing/components/ledger/ledger-page.tsx:94
+msgid "{name} ledger"
+msgstr "{name} ledger"
+
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:176
 msgid "{name} offer"
 msgstr "{name} offer"
@@ -606,6 +650,10 @@ msgstr "{name} was due <0/>."
 #: app/components/search-resource-table/projects-load-warning.tsx:20
 msgid "{named} and {more} more"
 msgstr "{named} and {more} more"
+
+#: app/features/billing/components/ledger/labels.tsx:136
+msgid "{number} voided"
+msgstr "{number} voided"
 
 #: app/features/organization/usage/components/discounted-spend.tsx:33
 msgid "{off} ({percent}% off)"
@@ -1076,8 +1124,13 @@ msgid "Account attention"
 msgstr "Account attention"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:722
+#: app/features/billing/components/ledger/invoice-drawer.tsx:249
 msgid "Account credit"
 msgstr "Account credit"
+
+#: app/features/billing/components/ledger/labels.tsx:132
+msgid "Account credit used"
+msgstr "Account credit used"
 
 #: app/routes/customer/fraud/providers/create.tsx:114
 #: app/routes/customer/fraud/providers/detail.tsx:154
@@ -1326,6 +1379,10 @@ msgstr "Address line 2 is too long (256 characters max)"
 msgid "Adds to this resource's limit. You can lower it later from Edit Quota on the Usage tab."
 msgstr "Adds to this resource's limit. You can lower it later from Edit Quota on the Usage tab."
 
+#: app/features/billing/components/ledger/labels.tsx:59
+msgid "Adjustment"
+msgstr "Adjustment"
+
 #: app/routes/admin/layout.tsx:7
 #: app/routes/customer/organization/detail/member.tsx:189
 msgid "Admin"
@@ -1339,6 +1396,10 @@ msgstr "after {0}% off"
 #: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:615
 msgid "after {months}"
 msgstr "after {months}"
+
+#: app/features/billing/components/ledger/ledger-tiles.tsx:46
+msgid "After credit and payments"
+msgstr "After credit and payments"
 
 #: app/routes/admin/offer/detail.tsx:445
 msgid "After publish, only the display name can change. Rate changes need a new Offer."
@@ -1390,6 +1451,10 @@ msgstr "All clear"
 #: app/features/dashboard/components/home/health-section.tsx:58
 msgid "All clusters healthy"
 msgstr "All clusters healthy"
+
+#: app/features/billing/components/ledger/labels.tsx:28
+msgid "All entries"
+msgstr "All entries"
 
 #: app/features/fraud/detail/evaluation-sections.tsx:487
 msgid "All Evaluations for this User"
@@ -1840,6 +1905,26 @@ msgstr "Backends"
 msgid "Backlog"
 msgstr "Backlog"
 
+#: app/features/billing/components/ledger/ledger-table.tsx:75
+msgid "Balance"
+msgstr "Balance"
+
+#: app/features/billing/components/ledger/ledger-table.tsx:104
+msgid "Balance brought forward from older entries"
+msgstr "Balance brought forward from older entries"
+
+#: app/features/billing/components/ledger/ledger-tiles.tsx:38
+msgid "Balance owed"
+msgstr "Balance owed"
+
+#: app/features/billing/components/ledger/labels.tsx:91
+msgid "Bank account"
+msgstr "Bank account"
+
+#: app/features/billing/components/ledger/labels.tsx:93
+msgid "Bank transfer"
+msgstr "Bank transfer"
+
 #: app/features/edge/components/detail/edge-load-balancing-card.tsx:47
 msgid "Base Ejection"
 msgstr "Base Ejection"
@@ -1927,6 +2012,7 @@ msgstr "Billing Account"
 #: app/routes/customer/billing-account/detail/contract/index.tsx:25
 #: app/routes/customer/billing-account/detail/index.tsx:25
 #: app/routes/customer/billing-account/detail/invoices.tsx:29
+#: app/routes/customer/billing-account/detail/ledger.tsx:29
 msgid "Billing account not found or you do not have permission to view it."
 msgstr "Billing account not found or you do not have permission to view it."
 
@@ -2190,6 +2276,7 @@ msgstr "Cancelled"
 
 #: app/features/billing/components/application-review.tsx:184
 #: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:174
+#: app/features/billing/components/ledger/labels.tsx:88
 #: app/features/billing/components/payment-terms.tsx:99
 msgid "Card"
 msgstr "Card"
@@ -2327,6 +2414,10 @@ msgstr "Charge types"
 msgid "Charge types: {0}"
 msgstr "Charge types: {0}"
 
+#: app/features/billing/components/ledger/labels.tsx:53
+msgid "Chargeback"
+msgstr "Chargeback"
+
 #: app/features/billing/components/contract-editor/contract-fee-list.tsx:168
 msgid "Charged"
 msgstr "Charged"
@@ -2334,6 +2425,10 @@ msgstr "Charged"
 #: app/features/billing/components/billing-account-dashboard/billing-account-payment-card.tsx:145
 msgid "charged automatically, about an hour after each invoice"
 msgstr "charged automatically, about an hour after each invoice"
+
+#: app/features/billing/components/ledger/ledger-table.tsx:73
+msgid "Charges and refunds"
+msgstr "Charges and refunds"
 
 #: app/features/billing/components/offer-pricing-table.tsx:115
 msgid "Check that you have permission to list ServicePricings, then try again. If IAM was just updated, wait a minute for PolicyBindings to reconcile."
@@ -2834,6 +2929,10 @@ msgstr "Couldn't load the draft's fees."
 msgid "Couldn't load the feedback behind this post."
 msgstr "Couldn't load the feedback behind this post."
 
+#: app/features/billing/components/ledger/ledger-page.tsx:161
+msgid "Couldn't load the ledger"
+msgstr "Couldn't load the ledger"
+
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:176
 #: app/features/billing/components/billing-account-dashboard/billing-account-health-cards.tsx:179
 msgid "Couldn't load the offer."
@@ -3084,6 +3183,7 @@ msgid "Credentials Reference"
 msgstr "Credentials Reference"
 
 #: app/features/billing/components/credits/credits-card.tsx:145
+#: app/features/billing/components/ledger/labels.tsx:42
 msgid "Credit"
 msgstr "Credit"
 
@@ -3101,13 +3201,33 @@ msgstr "Credit limit"
 msgid "credit limit {0}"
 msgstr "credit limit {0}"
 
+#: app/features/billing/components/ledger/labels.tsx:45
+msgid "Credit note"
+msgstr "Credit note"
+
+#: app/features/billing/components/ledger/labels.tsx:134
+msgid "Credit note issued"
+msgstr "Credit note issued"
+
+#: app/features/billing/components/ledger/labels.tsx:136
+msgid "Credit note voided"
+msgstr "Credit note voided"
+
 #: app/features/billing/components/invoice-lines/draft-lines.tsx:198
 msgid "Credit on the account"
 msgstr "Credit on the account"
 
+#: app/features/billing/components/ledger/ledger-tiles.tsx:74
+msgid "Credit, off the next invoice"
+msgstr "Credit, off the next invoice"
+
 #: app/features/billing/components/credits/credits-card.tsx:76
 msgid "Credits"
 msgstr "Credits"
+
+#: app/features/billing/components/ledger/labels.tsx:24
+msgid "Credits and adjustments"
+msgstr "Credits and adjustments"
 
 #: app/features/billing/components/invoice-lines/line-dialog.tsx:215
 msgid "Cross-connect install, cage 12"
@@ -3156,6 +3276,10 @@ msgstr "Custom offer"
 #: app/features/billing/components/contract-editor/price-list-table.tsx:751
 msgid "Customer amount"
 msgstr "Customer amount"
+
+#: app/features/billing/components/ledger/labels.tsx:156
+msgid "Customer balance changed in Stripe"
+msgstr "Customer balance changed in Stripe"
 
 #: app/features/billing/components/contract-editor/price-list-table.tsx:262
 msgid "Customer price"
@@ -3218,6 +3342,7 @@ msgid "Dashboard"
 msgstr "Dashboard"
 
 #: app/features/activity/components/activity-list.tsx:218
+#: app/features/billing/components/ledger/ledger-table.tsx:69
 msgid "Date"
 msgstr "Date"
 
@@ -3225,6 +3350,10 @@ msgstr "Date"
 #: app/features/billing/components/contract-editor/price-list-table.tsx:710
 msgid "Dates"
 msgstr "Dates"
+
+#: app/features/billing/components/ledger/ledger-page.tsx:147
+msgid "dates in UTC"
+msgstr "dates in UTC"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-payment-card.tsx:226
 msgid "Dates, PO number, agreement and reason"
@@ -3541,6 +3670,7 @@ msgid "Describe the line, as the invoice will show it."
 msgstr "Describe the line, as the invoice will show it."
 
 #: app/features/billing/components/invoice-lines/line-dialog.tsx:212
+#: app/features/billing/components/ledger/ledger-table.tsx:71
 #: app/features/contact-group/components/contact-group-form.tsx:80
 #: app/features/dns/components/dns-zone-list.tsx:139
 #: app/features/group/group-dialogs.tsx:28
@@ -3552,6 +3682,7 @@ msgstr "Description"
 msgid "Detail"
 msgstr "Detail"
 
+#: app/features/billing/components/ledger/invoice-drawer.tsx:177
 #: app/features/organization/components/org-details-card.tsx:34
 #: app/features/project/components/project-details-card.tsx:27
 #: app/features/service-catalog/components/details-card.tsx:23
@@ -3791,6 +3922,10 @@ msgstr "Draft offer, not published"
 #: app/features/billing/components/contract-editor/contract-editor.tsx:458
 msgid "Draft saved. Nothing is billed until it's published."
 msgstr "Draft saved. Nothing is billed until it's published."
+
+#: app/features/billing/components/ledger/ledger-table.tsx:168
+msgid "due"
+msgstr "due"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:167
 msgid "Due"
@@ -4253,6 +4388,10 @@ msgstr "Events"
 msgid "Every"
 msgstr "Every"
 
+#: app/features/billing/components/ledger/ledger-page.tsx:95
+msgid "Every invoice, payment and credit, and what was owed after each one."
+msgstr "Every invoice, payment and credit, and what was owed after each one."
+
 #: app/features/billing/components/contract-fee-text.ts:51
 msgid "everything else"
 msgstr "everything else"
@@ -4301,6 +4440,10 @@ msgstr "expires {expiry}"
 msgid "Expires after (days)"
 msgstr "Expires after (days)"
 
+#: app/features/billing/components/ledger/ledger-page.tsx:110
+msgid "Export CSV"
+msgstr "Export CSV"
+
 #: app/routes/customer/project/detail/export-policy/layout.tsx:5
 msgid "Export Policies"
 msgstr "Export Policies"
@@ -4310,6 +4453,7 @@ msgstr "Export Policies"
 msgid "Export Policy"
 msgstr "Export Policy"
 
+#: app/features/billing/components/ledger/invoice-drawer.tsx:165
 #: app/features/contact/components/contact-emails-card.tsx:49
 #: app/features/dns/components/dns-zone-status.tsx:40
 #: app/features/email/components/email-list.tsx:68
@@ -5023,6 +5167,10 @@ msgstr "In arrears"
 msgid "In arrears invoices each period's fee at its end, with that period's usage. In advance invoices it when the period starts, as is usual for rent-like charges such as rack space."
 msgstr "In arrears invoices each period's fee at its end, with that period's usage. In advance invoices it when the period starts, as is usual for rent-like charges such as rack space."
 
+#: app/features/billing/components/ledger/ledger-tiles.tsx:38
+msgid "In credit"
+msgstr "In credit"
+
 #: app/features/feedback/components/post-labels.tsx:24
 msgid "In progress"
 msgstr "In progress"
@@ -5096,6 +5244,7 @@ msgid "Instances and served traffic are paused; data is preserved. Lift the susp
 msgstr "Instances and served traffic are paused; data is preserved. Lift the suspension below to restore the project."
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:140
+#: app/features/billing/components/ledger/invoice-drawer.tsx:180
 msgid "Internal ID"
 msgstr "Internal ID"
 
@@ -5133,9 +5282,14 @@ msgid "Invite User"
 msgstr "Invite User"
 
 #: app/features/billing/components/application-review.tsx:183
+#: app/features/billing/components/ledger/labels.tsx:36
 #: app/features/billing/components/payment-terms.tsx:98
 msgid "Invoice"
 msgstr "Invoice"
+
+#: app/features/billing/components/ledger/invoice-drawer.tsx:75
+msgid "Invoice {number}"
+msgstr "Invoice {number}"
 
 #: app/features/billing/components/held-invoice-list.tsx:95
 msgid "Invoice date"
@@ -5188,6 +5342,10 @@ msgstr "Invoice totals normal"
 msgid "Invoice unavailable"
 msgstr "Invoice unavailable"
 
+#: app/features/billing/components/ledger/labels.tsx:152
+msgid "Invoice voided"
+msgstr "Invoice voided"
+
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:206
 msgid "Invoiced on day {day} of each month."
 msgstr "Invoiced on day {day} of each month."
@@ -5197,6 +5355,7 @@ msgid "invoiced on day {invoicedOn} of each month, and each renews on its own da
 msgstr "invoiced on day {invoicedOn} of each month, and each renews on its own date"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:312
+#: app/features/billing/components/ledger/labels.tsx:20
 #: app/routes/customer/billing-account/detail/invoices.tsx:12
 #: app/routes/customer/billing-account/detail/invoices.tsx:17
 #: app/routes/customer/billing-account/detail/invoices.tsx:26
@@ -5277,8 +5436,17 @@ msgid "Issue type"
 msgstr "Issue type"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:157
+#: app/features/billing/components/ledger/labels.tsx:109
 msgid "Issued"
 msgstr "Issued"
+
+#: app/features/billing/components/ledger/invoice-drawer.tsx:87
+msgid "Issued {issued}"
+msgstr "Issued {issued}"
+
+#: app/features/billing/components/ledger/invoice-drawer.tsx:83
+msgid "Issued {issued} · due {due}"
+msgstr "Issued {issued} · due {due}"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:593
 msgid "Issued <0/>"
@@ -5338,6 +5506,10 @@ msgstr "Item"
 #: app/features/billing/components/item-options.tsx:50
 msgid "Item options"
 msgstr "Item options"
+
+#: app/features/billing/components/ledger/ledger-page.tsx:121
+msgid "Its balance doesn't match what Stripe says is left to pay. Check the account in Stripe before relying on it."
+msgstr "Its balance doesn't match what Stripe says is left to pay. Check the account in Stripe before relying on it."
 
 #. placeholder {0}: formatUtcDay(first.toISOString())
 #: app/features/billing/components/contract-editor/fee-service-dates.tsx:67
@@ -5407,6 +5579,10 @@ msgstr "Keep the unit to {MAX_CHARGE_PRICING_UNIT} characters."
 #: app/features/feedback/components/submission-review.tsx:338
 msgid "Kind"
 msgstr "Kind"
+
+#: app/features/billing/components/ledger/ledger-page.tsx:178
+msgid "Kind of entry"
+msgstr "Kind of entry"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:232
 msgid "large card balance"
@@ -5525,13 +5701,41 @@ msgstr "Leave it empty for a credit that doesn't expire."
 msgid "Leave it empty for the account's payment terms."
 msgstr "Leave it empty for the account's payment terms."
 
+#: app/features/billing/components/ledger/ledger-page.tsx:138
+#: app/routes/customer/billing-account/detail/ledger.tsx:12
+#: app/routes/customer/billing-account/detail/ledger.tsx:17
+#: app/routes/customer/billing-account/detail/ledger.tsx:26
+msgid "Ledger"
+msgstr "Ledger"
+
+#: app/features/billing/components/ledger/invoice-drawer.tsx:113
+msgid "Ledger entries"
+msgstr "Ledger entries"
+
+#: app/features/billing/components/ledger/ledger-tiles.tsx:37
+msgid "Ledger summary"
+msgstr "Ledger summary"
+
+#: app/features/billing/components/ledger/ledger-page.tsx:166
+msgid "Ledgers aren't available here yet"
+msgstr "Ledgers aren't available here yet"
+
 #: app/features/billing/components/credits/credits-card.tsx:148
 msgid "Left"
 msgstr "Left"
 
+#: app/features/billing/components/ledger/invoice-drawer.tsx:103
+msgid "Left to pay"
+msgstr "Left to pay"
+
 #: app/features/billing/components/application-review.tsx:311
 msgid "Legal name"
 msgstr "Legal name"
+
+#. placeholder {0}: money(line.discount)
+#: app/features/billing/components/ledger/invoice-drawer.tsx:273
+msgid "less {0}"
+msgstr "less {0}"
 
 #: app/features/billing/components/contract-editor/schema.ts:231
 msgid "Letters, numbers, dots, dashes and underscores, such as DC-CAB-01."
@@ -5744,6 +5948,10 @@ msgstr "Log out of Datum"
 #: app/features/user/components/user-identity-card.tsx:189
 msgid "Log out of GitHub"
 msgstr "Log out of GitHub"
+
+#: app/features/billing/components/ledger/labels.tsx:150
+msgid "Lost, so the amount is written off"
+msgstr "Lost, so the amount is written off"
 
 #: app/features/email/components/email-list.tsx:64
 msgid "Low"
@@ -6167,6 +6375,11 @@ msgstr "New terms would overlap these. To approve, withdraw them or give them an
 msgid "New users"
 msgstr "New users"
 
+#. placeholder {0}: rows.length
+#: app/features/billing/components/ledger/ledger-page.tsx:142
+msgid "Newest {0} entries · dates in UTC"
+msgstr "Newest {0} entries · dates in UTC"
+
 #: app/features/contact/components/timeline/timeline-filters.tsx:94
 msgid "Newest first ↓"
 msgstr "Newest first ↓"
@@ -6376,6 +6589,10 @@ msgstr "no end date"
 #: app/features/billing/components/payment-terms.tsx:382
 msgid "No end date"
 msgstr "No end date"
+
+#: app/features/billing/components/ledger/ledger-page.tsx:192
+msgid "No entries match"
+msgstr "No entries match"
 
 #: app/features/billing/components/application-review.tsx:352
 msgid "No evaluation for this user"
@@ -6880,6 +7097,10 @@ msgstr "Not provided"
 msgid "Not published, so nothing is billed from it yet."
 msgstr "Not published, so nothing is billed from it yet."
 
+#: app/features/billing/components/ledger/ledger-tiles.tsx:72
+msgid "Not reported"
+msgstr "Not reported"
+
 #: app/features/billing/components/billing-account-dashboard/billing-account-payment-card.tsx:189
 msgid "Not set up"
 msgstr "Not set up"
@@ -6985,6 +7206,14 @@ msgstr "Notes, emails, and account history for this contact will appear here."
 msgid "Nothing any more. It's ready to release."
 msgstr "Nothing any more. It's ready to release."
 
+#: app/features/billing/components/ledger/ledger-page.tsx:164
+msgid "Nothing billed yet"
+msgstr "Nothing billed yet"
+
+#: app/features/billing/components/ledger/ledger-tiles.tsx:78
+msgid "Nothing carried to the next invoice"
+msgstr "Nothing carried to the next invoice"
+
 #: app/features/organization/components/org-warning-events.tsx:98
 msgid "Nothing has reported a warning in the last 24 hours."
 msgstr "Nothing has reported a warning in the last 24 hours."
@@ -7032,12 +7261,17 @@ msgid "Nothing on the price list matches “{0}”."
 msgstr "Nothing on the price list matches “{0}”."
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-health-cards.tsx:107
+#: app/features/billing/components/ledger/ledger-tiles.tsx:44
 msgid "Nothing owed"
 msgstr "Nothing owed"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:252
 msgid "Nothing past due"
 msgstr "Nothing past due"
+
+#: app/features/billing/components/ledger/ledger-tiles.tsx:89
+msgid "Nothing refunded"
+msgstr "Nothing refunded"
 
 #: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:505
 msgid "Nothing since billing started building this account's invoices"
@@ -7242,6 +7476,10 @@ msgstr "Open domain"
 msgid "Open in Cloud Portal"
 msgstr "Open in Cloud Portal"
 
+#: app/features/billing/components/ledger/invoice-drawer.tsx:196
+msgid "Open in Stripe"
+msgstr "Open in Stripe"
+
 #: app/features/organization/components/org-needs-attention.tsx:221
 msgid "Open instance"
 msgstr "Open instance"
@@ -7278,6 +7516,10 @@ msgstr "Open posts"
 msgid "Open quota usage"
 msgstr "Open quota usage"
 
+#: app/features/billing/components/ledger/ledger-table.tsx:158
+msgid "Open the invoice"
+msgstr "Open the invoice"
+
 #: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:224
 msgid "Open the invoice in Stripe"
 msgstr "Open the invoice in Stripe"
@@ -7294,11 +7536,16 @@ msgstr "Open usage dashboard"
 msgid "Open user"
 msgstr "Open user"
 
+#: app/features/billing/components/ledger/labels.tsx:146
 #: app/features/feedback/components/post-detail.tsx:302
 #: app/features/feedback/components/post-list.tsx:87
 #: app/features/feedback/components/post-list.tsx:159
 msgid "Opened"
 msgstr "Opened"
+
+#: app/features/billing/components/ledger/labels.tsx:146
+msgid "Opened · {why}"
+msgstr "Opened · {why}"
 
 #: app/routes/operation/layout.tsx:7
 #: app/routes/plugins.tsx:55
@@ -7407,6 +7654,10 @@ msgstr "over credit limit"
 msgid "Overall fraud risk, 0 (low) to 100 (high) — the highest provider score across all stages."
 msgstr "Overall fraud risk, 0 (low) to 100 (high) — the highest provider score across all stages."
 
+#: app/features/billing/components/ledger/labels.tsx:40
+msgid "Overpayment"
+msgstr "Overpayment"
+
 #: app/features/billing/components/offer-included-pricing-list.tsx:120
 msgid "Override"
 msgstr "Override"
@@ -7420,6 +7671,10 @@ msgstr "Overview"
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:722
 msgid "Owed from earlier invoices"
 msgstr "Owed from earlier invoices"
+
+#: app/features/billing/components/ledger/ledger-tiles.tsx:76
+msgid "Owed, added to the next invoice"
+msgstr "Owed, added to the next invoice"
 
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:164
 msgid "own rate"
@@ -7454,9 +7709,26 @@ msgstr "Page"
 msgid "Page Not Found"
 msgstr "Page Not Found"
 
+#: app/features/billing/components/ledger/invoice-drawer.tsx:101
 #: app/features/billing/utils.ts:70
 msgid "Paid"
 msgstr "Paid"
+
+#: app/features/billing/components/ledger/labels.tsx:130
+msgid "Paid more than was owed, kept as credit"
+msgstr "Paid more than was owed, kept as credit"
+
+#: app/features/billing/components/ledger/labels.tsx:95
+msgid "Paid outside Stripe"
+msgstr "Paid outside Stripe"
+
+#: app/features/billing/components/ledger/ledger-tiles.tsx:83
+msgid "Paid to date"
+msgstr "Paid to date"
+
+#: app/features/billing/components/ledger/ledger-tiles.tsx:83
+msgid "Paid, entries below"
+msgstr "Paid, entries below"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:831
 msgid "part of the period, prorated"
@@ -7504,6 +7776,7 @@ msgstr "Passkeys"
 
 #: app/features/billing/components/billing-account-dashboard/account-status-badge.tsx:24
 #: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:77
+#: app/features/billing/components/ledger/ledger-tiles.tsx:50
 #: app/features/billing/utils.ts:72
 msgid "Past due"
 msgstr "Past due"
@@ -7533,6 +7806,7 @@ msgstr "Pay by invoice"
 #: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:139
 #: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:147
 #: app/features/billing/components/billing-account-dashboard/billing-account-payment-card.tsx:71
+#: app/features/billing/components/ledger/labels.tsx:38
 msgid "Payment"
 msgstr "Payment"
 
@@ -7548,6 +7822,10 @@ msgstr "Payment method OK"
 #: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:234
 msgid "payment method problem"
 msgstr "payment method problem"
+
+#: app/features/billing/components/ledger/labels.tsx:97
+msgid "Payment received"
+msgstr "Payment received"
 
 #: app/features/billing/components/application-review.tsx:263
 #: app/features/billing/components/billing-account-dashboard/billing-account-payment-card.tsx:205
@@ -7581,6 +7859,18 @@ msgstr "Payment terms updated"
 #: app/features/billing/components/payment-terms.tsx:146
 msgid "Payment terms withdrawn"
 msgstr "Payment terms withdrawn"
+
+#: app/features/billing/components/ledger/labels.tsx:22
+msgid "Payments"
+msgstr "Payments"
+
+#: app/features/billing/components/ledger/ledger-table.tsx:74
+msgid "Payments and credits"
+msgstr "Payments and credits"
+
+#: app/features/billing/components/ledger/invoice-drawer.tsx:153
+msgid "Payments that haven't gone through"
+msgstr "Payments that haven't gone through"
 
 #: app/features/billing/components/billing-account-dashboard/org-billing-overview.tsx:107
 msgid "pays by card"
@@ -8377,6 +8667,18 @@ msgstr "Recurring"
 msgid "Recurring fees · usage isn't billed"
 msgstr "Recurring fees · usage isn't billed"
 
+#: app/features/billing/components/ledger/labels.tsx:47
+msgid "Refund"
+msgstr "Refund"
+
+#: app/features/billing/components/ledger/labels.tsx:49
+msgid "Refund adjustment"
+msgstr "Refund adjustment"
+
+#: app/features/billing/components/ledger/labels.tsx:26
+msgid "Refunds and chargebacks"
+msgstr "Refunds and chargebacks"
+
 #: app/features/domain/components/domain-list.tsx:87
 #: app/routes/customer/project/detail/dns/detail.tsx:186
 #: app/routes/customer/project/detail/domain/detail.tsx:70
@@ -8919,6 +9221,10 @@ msgstr "Search nameservers..."
 msgid "Search notes..."
 msgstr "Search notes..."
 
+#: app/features/billing/components/ledger/ledger-page.tsx:173
+msgid "Search number, item or reference"
+msgstr "Search number, item or reference"
+
 #: app/features/billing/components/billing-contact/edit-contact-dialog.tsx:249
 msgid "Search or enter a type, like gb_vat"
 msgstr "Search or enter a type, like gb_vat"
@@ -8989,6 +9295,10 @@ msgstr "Search sessions..."
 #: app/features/billing/components/invoice-lines/line-item-picker.tsx:138
 msgid "Search the catalog, or type a name"
 msgstr "Search the catalog, or type a name"
+
+#: app/features/billing/components/ledger/ledger-page.tsx:174
+msgid "Search the ledger"
+msgstr "Search the ledger"
 
 #: app/features/dashboard/components/home/home-header.tsx:89
 msgid "Search the platform"
@@ -9152,6 +9462,14 @@ msgstr "Sending…"
 #: app/features/feedback/components/submission-review.tsx:355
 msgid "Sent"
 msgstr "Sent"
+
+#: app/features/billing/components/ledger/labels.tsx:141
+msgid "Sent back to the customer"
+msgstr "Sent back to the customer"
+
+#: app/features/billing/components/ledger/labels.tsx:139
+msgid "Sent back to the customer · {why}"
+msgstr "Sent back to the customer · {why}"
 
 #. placeholder {0}: email.metadata?.annotations?.[RECOVERY_REQUESTER_ANNOTATION] ?? '—'
 #. placeholder {0}: recovery.requester
@@ -9634,6 +9952,7 @@ msgstr "State or region is too long (128 characters max)"
 #: app/features/billing/components/billing-account-list.tsx:216
 #: app/features/billing/components/billing-account-list.tsx:292
 #: app/features/billing/components/credits/credits-card.tsx:149
+#: app/features/billing/components/ledger/ledger-table.tsx:72
 #: app/features/billing/components/org-billing-accounts-card.tsx:63
 #: app/features/contact/components/contact-groups-table.tsx:99
 #: app/features/contact/components/contact-list.tsx:102
@@ -9696,6 +10015,10 @@ msgstr "Still checking…"
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:69
 msgid "Stopped"
 msgstr "Stopped"
+
+#: app/features/billing/components/ledger/ledger-tiles.tsx:64
+msgid "Stripe balance"
+msgstr "Stripe balance"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:692
 msgid "Stripe didn't make a draft."
@@ -9798,6 +10121,10 @@ msgstr "Switch to light theme"
 msgid "System"
 msgstr "System"
 
+#: app/features/billing/components/ledger/labels.tsx:144
+msgid "Taken off the invoice: refunded with no credit note"
+msgstr "Taken off the invoice: refunded with no credit note"
+
 #: app/features/activity/components/activity-list.tsx:209
 msgid "Target"
 msgstr "Target"
@@ -9805,6 +10132,7 @@ msgstr "Target"
 #: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:206
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:941
 #: app/features/billing/components/invoice-lines/draft-lines.tsx:194
+#: app/features/billing/components/ledger/invoice-drawer.tsx:239
 msgid "Tax"
 msgstr "Tax"
 
@@ -10331,6 +10659,14 @@ msgstr "This flag is managed by the platform and can't be changed from here."
 msgid "This hostname has been verified by Datum"
 msgstr "This hostname has been verified by Datum"
 
+#: app/features/billing/components/ledger/invoice-drawer.tsx:218
+msgid "This invoice's lines weren't recorded. Open it in Stripe to see them."
+msgstr "This invoice's lines weren't recorded. Open it in Stripe to see them."
+
+#: app/features/billing/components/ledger/ledger-page.tsx:118
+msgid "This ledger is out by {mismatch}"
+msgstr "This ledger is out by {mismatch}"
+
 #: app/features/feedback/components/submission-review.tsx:221
 msgid "This looks like it describes a vulnerability. If it does, move it to security instead of approving it: an approved submission becomes a public GitHub issue."
 msgstr "This looks like it describes a vulnerability. If it does, move it to security instead of approving it: an approved submission becomes a public GitHub issue."
@@ -10469,6 +10805,8 @@ msgid "Top requests"
 msgstr "Top requests"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:949
+#: app/features/billing/components/ledger/invoice-drawer.tsx:100
+#: app/features/billing/components/ledger/invoice-drawer.tsx:246
 msgid "Total"
 msgstr "Total"
 
@@ -10518,6 +10856,7 @@ msgid "TTL"
 msgstr "TTL"
 
 #: app/features/billing/components/billing-contact/edit-contact-dialog.tsx:243
+#: app/features/billing/components/ledger/ledger-table.tsx:70
 #: app/features/billing/components/offer-included-pricing-list.tsx:146
 #: app/features/contact/components/contact-list.tsx:97
 #: app/features/contact/components/contact-list.tsx:178
@@ -10923,6 +11262,7 @@ msgstr "View the terms on the billing account"
 msgid "Visibility"
 msgstr "Visibility"
 
+#: app/features/billing/components/ledger/labels.tsx:55
 #: app/features/billing/utils.ts:74
 msgid "Void"
 msgstr "Void"
@@ -10962,6 +11302,10 @@ msgstr "Votes"
 msgid "Wait for Flux to apply it, then refresh this page."
 msgstr "Wait for Flux to apply it, then refresh this page."
 
+#: app/features/billing/components/ledger/invoice-drawer.tsx:163
+msgid "Waiting"
+msgstr "Waiting"
+
 #: app/features/edge/components/detail/edge-hostnames-card.tsx:64
 msgid "Waiting for hostname ownership verification to complete"
 msgstr "Waiting for hostname ownership verification to complete"
@@ -10991,6 +11335,10 @@ msgstr "Watch"
 #: app/features/billing/components/application-review.tsx:599
 msgid "We email your message to the applicant and show it in the cloud portal. They can add a card or apply again."
 msgstr "We email your message to the applicant and show it in the cloud portal. They can add a card or apply again."
+
+#: app/features/billing/components/ledger/ledger-tiles.tsx:42
+msgid "We hold more than the customer owes"
+msgstr "We hold more than the customer owes"
 
 #: app/features/billing/components/application-review.tsx:323
 #: app/features/feedback/components/submission-labels.tsx:39
@@ -11056,6 +11404,10 @@ msgstr "What this organization voted for and sent"
 #: app/features/feedback/components/submission-review.tsx:651
 msgid "What's affected"
 msgstr "What's affected"
+
+#: app/features/billing/components/ledger/invoice-drawer.tsx:109
+msgid "What's on it"
+msgstr "What's on it"
 
 #: app/features/billing/components/contract-editor/fee-service-dates.tsx:83
 msgid "When a fee starts and renews can't be changed. To move it, give it a last day, and add a new fee that starts the day after its last billed period."
@@ -11135,6 +11487,10 @@ msgstr "Withdrawn"
 msgid "Within credit limit"
 msgstr "Within credit limit"
 
+#: app/features/billing/components/ledger/labels.tsx:148
+msgid "Won, so the payment stands"
+msgstr "Won, so the payment stands"
+
 #: app/features/billing/components/invoice-lines/draft-lines.tsx:213
 msgid "Working out tax…"
 msgstr "Working out tax…"
@@ -11155,6 +11511,14 @@ msgstr "Workloads"
 #: app/features/feedback/components/submission-review.tsx:619
 msgid "Write it to them, and say what they can do instead if there is something. Up to {MAX_REJECT_REASON_LENGTH} characters."
 msgstr "Write it to them, and say what they can do instead if there is something. Up to {MAX_REJECT_REASON_LENGTH} characters."
+
+#: app/features/billing/components/ledger/labels.tsx:57
+msgid "Write-off"
+msgstr "Write-off"
+
+#: app/features/billing/components/ledger/labels.tsx:154
+msgid "Written off as uncollectible"
+msgstr "Written off as uncollectible"
 
 #: app/features/edge/components/detail/edge-yaml-card.tsx:18
 msgid "YAML"
