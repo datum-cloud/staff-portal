@@ -332,6 +332,26 @@ export type ComMiloapisBillingV1Alpha1BillingAccount = {
          * SKU is the fee's product code, from its pricing. Empty when it has none.
          */
         sku?: string;
+        /**
+         * Tax is how the fee is taxed, from its pricing: the tax code for what
+         * it sells, and whether it's taxable at all. Empty when the pricing
+         * doesn't say, so the billing profile's default applies. What a
+         * customer is charged in tax is on each invoice.
+         */
+        tax?: {
+          /**
+           * Code is the tax engine's code for what this price sells, which sets
+           * the rate it's taxed at. With Stripe Tax it's one of Stripe's tax
+           * codes (e.g. "txcd_10103001" for software as a service). Finance
+           * chooses it. Omitted, the billing profile's default code applies.
+           */
+          code?: string;
+          /**
+           * Taxable is false for a charge that's never taxed, wherever the
+           * customer is. Omitted, the charge is taxable.
+           */
+          taxable?: boolean;
+        };
       }>;
       /**
        * StartsAt is when the contract starts, at midnight UTC: its one-time
@@ -1458,7 +1478,30 @@ export type ComMiloapisBillingV1Alpha1BillingEntitlement = {
      */
     invoiceDay?: number;
     /**
-     * OfferRef references a cluster-scoped published (GA) Offer.
+     * NextOffer moves the account onto another Offer from a date. Billing
+     * sets offerRef to it then, and clears this. Until it has, it can be
+     * changed or removed, and the upcoming invoice already shows what it
+     * will bill.
+     */
+    nextOffer?: {
+      /**
+       * From is when the Offer applies from, at midnight UTC: usage from then
+       * is priced on it, and its services start then unless they give their
+       * own dates. It can be up to a year ahead. For an account billing
+       * invoices it can also be in the past, back to the start of the current
+       * billing period or when the account's Offer started applying,
+       * whichever is later: usage before that has been invoiced.
+       */
+      from: string;
+      /**
+       * Name of the Offer. It has to be published (GA).
+       */
+      name: string;
+    };
+    /**
+     * OfferRef references a cluster-scoped published (GA) Offer: the one
+     * the account is billed on now. Changing it moves the account onto
+     * another straight away.
      */
     offerRef: {
       /**
@@ -1923,6 +1966,14 @@ export type ComMiloapisBillingV1Alpha1Invoice = {
        */
       discountPercent?: string;
       /**
+       * Location is the Milo Location the line's service is supplied at, when
+       * it's at one. The description says where that is. A line whose
+       * servicePricing is taxed at the facility is taxed there. On a Staff
+       * line it's one of those the servicePricing is sold at, and required
+       * when it lists any.
+       */
+      location?: string;
+      /**
        * Note is for staff only, such as why a Staff line was added. It
        * stays on the draft and isn't copied to the customer's Invoice.
        */
@@ -2056,6 +2107,60 @@ export type ComMiloapisBillingV1Alpha1Invoice = {
       type: string;
     }>;
     /**
+     * CreditNotes are the credit notes issued against the invoice, oldest
+     * first. A credit note reduces what the invoice charged: before it's
+     * paid, by lowering amountDue; after, by refunding the customer or
+     * crediting their balance.
+     */
+    creditNotes?: Array<{
+      /**
+       * Amount is what the credit note takes off the invoice, tax included,
+       * as a decimal string.
+       *
+       * Where the money went is reported separately: as a refund in refunds,
+       * as credit on the customer's balance, or as less due on an unpaid
+       * invoice. A part settled outside the provider, such as a refund made
+       * by bank transfer, is reported as a Succeeded refund with this credit
+       * note's ID as its CreditNoteID and no PaymentID. Without that refund
+       * the account would show credit it doesn't hold.
+       */
+      amount: string;
+      /**
+       * ID is the provider's identifier for the credit note.
+       */
+      id: string;
+      /**
+       * IssuedAt is when it was issued.
+       */
+      issuedAt: string;
+      /**
+       * Memo is the note shown to the customer on the credit note.
+       */
+      memo?: string;
+      /**
+       * Number is the credit note's number as the customer sees it.
+       */
+      number?: string;
+      /**
+       * Reason is why it was issued.
+       */
+      reason?:
+        | 'Duplicate'
+        | 'Fraudulent'
+        | 'OrderChange'
+        | 'ProductUnsatisfactory'
+        | 'RequestedByCustomer'
+        | 'Other';
+      /**
+       * Status is Issued or Void.
+       */
+      status: 'Issued' | 'Void';
+      /**
+       * VoidedAt is when a Void credit note was voided.
+       */
+      voidedAt?: string;
+    }>;
+    /**
      * Credits are what the invoice used of each credit in spec.credits. They
      * add up to creditsApplied.
      */
@@ -2088,6 +2193,47 @@ export type ComMiloapisBillingV1Alpha1Invoice = {
      */
     currencyCode?: string;
     /**
+     * Discount is the sum of the discounts on the lines, as a decimal
+     * string.
+     */
+    discount?: string;
+    /**
+     * Disputes are the chargebacks and inquiries the customer's bank opened
+     * against the invoice's payments, oldest first.
+     */
+    disputes?: Array<{
+      /**
+       * Amount is what's disputed, as a decimal string.
+       */
+      amount: string;
+      /**
+       * ClosedAt is when it was decided or closed.
+       */
+      closedAt?: string;
+      /**
+       * ID is the provider's identifier for the dispute.
+       */
+      id: string;
+      /**
+       * OpenedAt is when the customer's bank opened it.
+       */
+      openedAt: string;
+      /**
+       * PaymentID is the id, in payments, of the disputed payment.
+       */
+      paymentId?: string;
+      /**
+       * Reason is the bank's reason, as the provider gives it (e.g.
+       * "fraudulent", "product_not_received"). Treat it as a display string.
+       */
+      reason?: string;
+      /**
+       * Status is Inquiry, Open, Won or Lost. An inquiry that's closed
+       * without a chargeback stays Inquiry with closedAt set.
+       */
+      status: 'Inquiry' | 'Open' | 'Won' | 'Lost';
+    }>;
+    /**
      * DocumentUri is a provider-hosted link to the human-readable
      * invoice document (PDF or HTML).
      */
@@ -2096,6 +2242,95 @@ export type ComMiloapisBillingV1Alpha1Invoice = {
      * DueDate is when payment is due.
      */
     dueDate?: string;
+    /**
+     * IssuedAt is when the provider issued the invoice: finalized it, gave
+     * it its number, and charged or sent it. Unset on an invoice projected
+     * before the provider reported it.
+     */
+    issuedAt?: string;
+    /**
+     * Lines are the charges on the invoice, in the invoice's order. Empty
+     * when the provider didn't report them.
+     */
+    lines?: Array<{
+      /**
+       * Amount is the charge after discounts and before tax, as a decimal
+       * string (e.g. "1500.00").
+       */
+      amount: string;
+      /**
+       * Description names the charge, as it appears on the invoice.
+       */
+      description: string;
+      /**
+       * Discount is what discounts take off the charge, as a decimal string.
+       * Amount is already after it.
+       */
+      discount?: string;
+      /**
+       * Key identifies the line within the invoice. It's the provider's, and
+       * stays the same for as long as the line is on the invoice.
+       */
+      key: string;
+      /**
+       * Period is the service period the charge covers. Unset for a one-time
+       * charge.
+       */
+      period?: {
+        /**
+         * End is the inclusive end of the billing period.
+         */
+        end: string;
+        /**
+         * Start is the inclusive start of the billing period.
+         */
+        start: string;
+      };
+      /**
+       * Quantity is how many are charged, as a decimal string. Unset when
+       * the provider didn't say.
+       */
+      quantity?: string;
+      /**
+       * Source is what the line bills. Unset when the provider can't say,
+       * such as on an invoice it didn't write.
+       */
+      source?: {
+        /**
+         * ServicePricingRef names the pricing the line was billed at. Unset for
+         * a custom item staff added, which has no pricing of its own.
+         */
+        servicePricingRef?: {
+          /**
+           * Name of the ServicePricing.
+           */
+          name: string;
+          /**
+           * Namespace of the ServicePricing.
+           */
+          namespace?: string;
+        };
+        /**
+         * Type is Usage, Fee or Staff.
+         */
+        type: 'Usage' | 'Fee' | 'Staff';
+      };
+      /**
+       * Tax is the tax on the charge, as a decimal string. Unset when the
+       * provider didn't work out tax.
+       */
+      tax?: string;
+      /**
+       * TaxCode is the tax engine's code the line was taxed under: its
+       * pricing's, the line's own, or the billing profile's default.
+       */
+      taxCode?: string;
+      /**
+       * UnitAmount is the price of one, before discounts, as a decimal
+       * string. Unset when the provider didn't say.
+       */
+      unitAmount?: string;
+    }>;
     /**
      * Number is the invoice's number as the customer sees it, on the
      * invoice document and for their accounting, such as "1042-0003".
@@ -2114,14 +2349,211 @@ export type ComMiloapisBillingV1Alpha1Invoice = {
      */
     paidAt?: string;
     /**
+     * Payments are the payments of the invoice, oldest first: the ones
+     * that succeeded, failed, are pending or were canceled. A payment is
+     * one entry however many times it's tried, so one that's declined and
+     * later succeeds goes from Failed to Succeeded. AmountPaid is the
+     * provider's total of the ones that succeeded.
+     */
+    payments?: Array<{
+      /**
+       * Amount is what was paid, or what the payment is for while it hasn't
+       * succeeded, as a decimal string.
+       */
+      amount: string;
+      /**
+       * FailureReason is why a Failed payment failed, as a DeclineReason
+       * (e.g. "InsufficientFunds").
+       */
+      failureReason?: string;
+      /**
+       * ID is the provider's identifier for the payment. Treat it as opaque:
+       * it keys the list and is what support quotes to the provider.
+       */
+      id: string;
+      /**
+       * Method is how the customer paid. Unset when the provider doesn't
+       * know.
+       */
+      method?: {
+        /**
+         * BankName is the bank a bank account is with.
+         */
+        bankName?: string;
+        /**
+         * Brand is a card's network (e.g. "visa").
+         */
+        brand?: string;
+        /**
+         * Last4 is the last four digits of the card or bank account.
+         */
+        last4?: string;
+        /**
+         * PaymentMethodRef names the account's PaymentMethod that was charged,
+         * in the invoice's namespace. Unset when the payment wasn't made with
+         * one, such as a bank transfer.
+         */
+        paymentMethodRef?: {
+          /**
+           * Name of the PaymentMethod.
+           */
+          name: string;
+        };
+        /**
+         * Type is Card, BankAccount, BankTransfer, OutOfBand or Other.
+         */
+        type: 'Card' | 'BankAccount' | 'BankTransfer' | 'OutOfBand' | 'Other';
+      };
+      /**
+       * Reference is what the payer quoted with the payment, so it can be
+       * matched to a bank statement: a bank transfer's remittance reference,
+       * or the reference given when a payment made outside the provider was
+       * recorded. Unset for a card or debit, or when none was given.
+       */
+      reference?: string;
+      /**
+       * Status is Succeeded, Failed, Pending or Canceled.
+       */
+      status: 'Succeeded' | 'Failed' | 'Pending' | 'Canceled';
+      /**
+       * Time is when the payment reached its status: when it was collected,
+       * when it failed, or when it started.
+       */
+      time: string;
+    }>;
+    /**
      * Phase represents the current payment lifecycle phase.
      */
     phase?: 'Open' | 'Paid' | 'PastDue' | 'Void';
+    /**
+     * Refunds are the money returned to the customer from the invoice's
+     * payments, oldest first, whether or not a credit note was issued with
+     * them.
+     */
+    refunds?: Array<{
+      /**
+       * Amount is what was returned, as a decimal string.
+       */
+      amount: string;
+      /**
+       * CreditNoteID is the id, in creditNotes, of the credit note the refund
+       * was issued with. Unset for a refund made on its own, which leaves the
+       * invoice as charged: the ledger then takes the refund off what the
+       * invoice charged, as a credit note would have.
+       */
+      creditNoteId?: string;
+      /**
+       * ID is the provider's identifier for the refund.
+       */
+      id: string;
+      /**
+       * PaymentID is the id, in payments, of the payment it returns money
+       * from. Unset for a refund made outside the provider.
+       */
+      paymentId?: string;
+      /**
+       * Reason is why the money was returned.
+       */
+      reason?:
+        | 'Duplicate'
+        | 'Fraudulent'
+        | 'OrderChange'
+        | 'ProductUnsatisfactory'
+        | 'RequestedByCustomer'
+        | 'Other';
+      /**
+       * Status is Succeeded, Pending, Failed or Canceled.
+       */
+      status: 'Succeeded' | 'Pending' | 'Failed' | 'Canceled';
+      /**
+       * Time is when the refund reached its status.
+       */
+      time: string;
+    }>;
+    /**
+     * StartingBalance is the account's balance the provider carried onto
+     * the invoice, as a decimal string: positive for what the customer
+     * already owed, negative for credit. Unset when there was none.
+     */
+    startingBalance?: string;
+    /**
+     * Subtotal is the sum of the lines before discounts and tax, as a
+     * decimal string.
+     */
+    subtotal?: string;
+    /**
+     * Tax is the tax charged on the invoice, as a decimal string: total is
+     * subtotal, less discount, plus tax. Unset when the provider didn't
+     * work out tax. Taxes breaks it down.
+     */
+    tax?: string;
+    /**
+     * Taxes break tax down by what was charged and where. An entry with a
+     * zero amount says why nothing was charged.
+     */
+    taxes?: Array<{
+      /**
+       * Amount is the tax, as a decimal string.
+       */
+      amount: string;
+      /**
+       * Country is the jurisdiction's ISO 3166-1 alpha-2 country code.
+       */
+      country?: string;
+      /**
+       * Jurisdiction is where the tax is charged, as the invoice shows it,
+       * such as "California" or "United Kingdom".
+       */
+      jurisdiction?: string;
+      /**
+       * Name is what the invoice calls the tax, such as "Sales Tax" or
+       * "VAT".
+       */
+      name?: string;
+      /**
+       * Rate is the percentage charged, as a decimal string (e.g. "8.25").
+       * Unset when no rate applied.
+       */
+      rate?: string;
+      /**
+       * Reason is why the amount is what it is.
+       */
+      reason?:
+        | 'Taxed'
+        | 'ReducedRate'
+        | 'ZeroRated'
+        | 'ReverseCharge'
+        | 'CustomerExempt'
+        | 'ProductExempt'
+        | 'NotCollecting'
+        | 'NotSubjectToTax'
+        | 'Unknown';
+      /**
+       * State is the jurisdiction's ISO 3166-2 subdivision code, without the
+       * country, such as "CA".
+       */
+      state?: string;
+      /**
+       * TaxableAmount is what the rate was applied to, as a decimal string.
+       */
+      taxableAmount?: string;
+    }>;
     /**
      * Total is the invoice total as computed by the provider, expressed
      * as a decimal string (e.g. "482.19").
      */
     total?: string;
+    /**
+     * VoidReason says why a Void invoice is no longer collectible: Voided
+     * for one that was cancelled, Uncollectible for one written off as bad
+     * debt.
+     */
+    voidReason?: 'Voided' | 'Uncollectible';
+    /**
+     * VoidedAt is when the invoice was voided or written off. Set with
+     * voidReason, on an invoice whose phase is Void.
+     */
+    voidedAt?: string;
   };
 };
 
@@ -2210,6 +2642,14 @@ export type ComMiloapisBillingV1Alpha1InvoiceDraft = {
        */
       discountPercent?: string;
       /**
+       * Location is the Milo Location the line's service is supplied at, when
+       * it's at one. The description says where that is. A line whose
+       * servicePricing is taxed at the facility is taxed there. On a Staff
+       * line it's one of those the servicePricing is sold at, and required
+       * when it lists any.
+       */
+      location?: string;
+      /**
        * Note is for staff only, such as why a Staff line was added. It
        * stays on the draft and isn't copied to the customer's Invoice.
        */
@@ -2240,14 +2680,6 @@ export type ComMiloapisBillingV1Alpha1InvoiceDraft = {
        * Unset for the catch-all rate and a price with one rate.
        */
       rate?: string;
-      /**
-       * Location is the Milo Location the line's service is supplied at, when
-       * it's at one. The description says where that is. A line whose
-       * servicePricing is taxed at the facility is taxed there. On a Staff
-       * line it's one of those the servicePricing is sold at, and required
-       * when it lists any.
-       */
-      location?: string;
       /**
        * ServiceKey is the key of the Offer line the line bills, or the
        * service its usage was under.

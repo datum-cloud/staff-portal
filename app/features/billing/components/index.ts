@@ -4,6 +4,7 @@ export { ApplicationReview, DeclineApplicationDialog } from './application-revie
 export {
   BillingAccountContractPage,
   BillingAccountDashboard,
+  BillingAccountLedgerPage,
   BillingAccountSectionPage,
   OrgBillingOverview,
 } from './billing-account-dashboard';
