@@ -1202,7 +1202,7 @@ msgstr "Add a ServicePricing manifest for this environment to the service's repo
 msgid "Add fee"
 msgstr "Add fee"
 
-#: app/features/milo/components/page/rule-filter.tsx:152
+#: app/features/milo/components/page/rule-filter.tsx:166
 msgid "Add filter"
 msgstr "Add filter"
 
@@ -1516,8 +1516,8 @@ msgstr "An offer can start at most {MAX_CONTRACT_BACKDATE_DAYS} days ago."
 msgid "An offer can start at most {MAX_CONTRACT_LEAD_DAYS} days ahead."
 msgstr "An offer can start at most {MAX_CONTRACT_LEAD_DAYS} days ahead."
 
-#: app/features/milo/components/page/rule-filter.tsx:220
-#: app/features/milo/components/page/rule-filter.tsx:238
+#: app/features/milo/components/page/rule-filter.tsx:259
+#: app/features/milo/components/page/rule-filter.tsx:277
 msgid "and"
 msgstr "and"
 
@@ -2405,7 +2405,7 @@ msgstr "Clear"
 msgid "Clear all"
 msgstr "Clear all"
 
-#: app/features/milo/components/page/rule-filter.tsx:161
+#: app/features/milo/components/page/rule-filter.tsx:175
 msgid "Clear all filters"
 msgstr "Clear all filters"
 
@@ -2413,7 +2413,7 @@ msgstr "Clear all filters"
 msgid "Clear date range"
 msgstr "Clear date range"
 
-#: app/features/milo/components/page/rule-filter.tsx:173
+#: app/features/milo/components/page/rule-filter.tsx:187
 msgid "Clear filters"
 msgstr "Clear filters"
 
@@ -2658,7 +2658,7 @@ msgstr "Contacts"
 msgid "Contacts - Create"
 msgstr "Contacts - Create"
 
-#: app/features/milo/components/page/rule-filter.tsx:207
+#: app/features/milo/components/page/rule-filter.tsx:246
 msgid "contains"
 msgstr "contains"
 
@@ -3237,7 +3237,7 @@ msgstr "datumctl"
 msgid "Day of the month"
 msgstr "Day of the month"
 
-#: app/features/milo/components/page/rule-filter.tsx:362
+#: app/features/milo/components/page/rule-filter.tsx:401
 msgid "days"
 msgstr "days"
 
@@ -3504,8 +3504,8 @@ msgid "Delivered"
 msgstr "Delivered"
 
 #: app/features/feedback/components/post-detail.tsx:245
-#: app/features/feedback/components/post-list.tsx:76
-#: app/features/feedback/components/post-list.tsx:145
+#: app/features/feedback/components/post-list.tsx:69
+#: app/features/feedback/components/post-list.tsx:129
 msgid "Delivery"
 msgstr "Delivery"
 
@@ -3701,7 +3701,7 @@ msgstr "DNS zones"
 msgid "DNS Zones"
 msgstr "DNS Zones"
 
-#: app/features/milo/components/page/rule-filter.tsx:208
+#: app/features/milo/components/page/rule-filter.tsx:247
 msgid "does not contain"
 msgstr "does not contain"
 
@@ -4144,7 +4144,7 @@ msgstr "Entities"
 msgid "Entity type"
 msgstr "Entity type"
 
-#: app/features/milo/components/page/rule-filter.tsx:216
+#: app/features/milo/components/page/rule-filter.tsx:255
 msgid "equals"
 msgstr "equals"
 
@@ -4477,7 +4477,7 @@ msgstr "Fees"
 msgid "Fees billed in arrears are invoiced at the end of each period, with that period's usage."
 msgstr "Fees billed in arrears are invoiced at the end of each period, with that period's usage."
 
-#: app/features/milo/components/page/rule-filter.tsx:104
+#: app/features/milo/components/page/rule-filter.tsx:117
 msgid "Filter"
 msgstr "Filter"
 
@@ -4890,8 +4890,8 @@ msgid "Here's what's happening across the platform."
 msgstr "Here's what's happening across the platform."
 
 #: app/features/feedback/components/post-labels.tsx:57
-#: app/features/feedback/components/post-list.tsx:159
-#: app/features/feedback/components/post-list.tsx:163
+#: app/features/feedback/components/post-list.tsx:143
+#: app/features/feedback/components/post-list.tsx:147
 msgid "Hidden"
 msgstr "Hidden"
 
@@ -4912,8 +4912,8 @@ msgstr "Hide customer offers"
 msgid "Hide details"
 msgstr "Hide details"
 
-#: app/features/milo/components/page/list-table.tsx:331
 #: app/features/milo/components/page/list-table.tsx:335
+#: app/features/milo/components/page/list-table.tsx:339
 msgid "Hide filters"
 msgstr "Hide filters"
 
@@ -5055,7 +5055,7 @@ msgstr "In Progress"
 msgid "In term"
 msgstr "In term"
 
-#: app/features/milo/components/page/rule-filter.tsx:213
+#: app/features/milo/components/page/rule-filter.tsx:252
 msgid "in the last"
 msgstr "in the last"
 
@@ -5248,35 +5248,35 @@ msgstr "IP Risk"
 msgid "Irreversible and destructive actions"
 msgstr "Irreversible and destructive actions"
 
-#: app/features/milo/components/page/rule-filter.tsx:209
+#: app/features/milo/components/page/rule-filter.tsx:248
 msgid "is"
 msgstr "is"
 
-#: app/features/milo/components/page/rule-filter.tsx:215
+#: app/features/milo/components/page/rule-filter.tsx:254
 msgid "is after"
 msgstr "is after"
 
-#: app/features/milo/components/page/rule-filter.tsx:211
+#: app/features/milo/components/page/rule-filter.tsx:250
 msgid "is any of"
 msgstr "is any of"
 
-#: app/features/milo/components/page/rule-filter.tsx:214
+#: app/features/milo/components/page/rule-filter.tsx:253
 msgid "is before"
 msgstr "is before"
 
-#: app/features/milo/components/page/rule-filter.tsx:210
+#: app/features/milo/components/page/rule-filter.tsx:249
 msgid "is empty"
 msgstr "is empty"
 
-#: app/features/milo/components/page/rule-filter.tsx:217
+#: app/features/milo/components/page/rule-filter.tsx:256
 msgid "is greater than"
 msgstr "is greater than"
 
-#: app/features/milo/components/page/rule-filter.tsx:218
+#: app/features/milo/components/page/rule-filter.tsx:257
 msgid "is less than"
 msgstr "is less than"
 
-#: app/features/milo/components/page/rule-filter.tsx:212
+#: app/features/milo/components/page/rule-filter.tsx:251
 msgid "is none of"
 msgstr "is none of"
 
@@ -5937,7 +5937,7 @@ msgstr "months"
 msgid "More"
 msgstr "More"
 
-#: app/features/milo/components/page/list-table.tsx:467
+#: app/features/milo/components/page/list-table.tsx:472
 msgid "More results available"
 msgstr "More results available"
 
@@ -6597,11 +6597,11 @@ msgstr "No platform access record exists for this user yet."
 msgid "No platform access record found for this user"
 msgstr "No platform access record found for this user"
 
-#: app/features/feedback/components/post-list.tsx:113
+#: app/features/feedback/components/post-list.tsx:106
 msgid "No posts are hidden"
 msgstr "No posts are hidden"
 
-#: app/features/feedback/components/post-list.tsx:113
+#: app/features/feedback/components/post-list.tsx:106
 msgid "No posts here yet"
 msgstr "No posts here yet"
 
@@ -6680,7 +6680,7 @@ msgstr "No resources found."
 msgid "No results found."
 msgstr "No results found."
 
-#: app/features/milo/components/page/rule-filter.tsx:496
+#: app/features/milo/components/page/rule-filter.tsx:535
 msgid "No results."
 msgstr "No results."
 
@@ -6865,7 +6865,7 @@ msgstr "Not default"
 msgid "Not for a service"
 msgstr "Not for a service"
 
-#: app/features/feedback/components/post-list.tsx:164
+#: app/features/feedback/components/post-list.tsx:148
 msgid "Not hidden"
 msgstr "Not hidden"
 
@@ -7171,7 +7171,7 @@ msgstr "Oldest <0/> · newest <1/>"
 msgid "Oldest first ↑"
 msgstr "Oldest first ↑"
 
-#: app/features/feedback/components/post-list.tsx:89
+#: app/features/feedback/components/post-list.tsx:82
 msgid "On Datum"
 msgstr "On Datum"
 
@@ -7306,8 +7306,8 @@ msgid "Open user"
 msgstr "Open user"
 
 #: app/features/feedback/components/post-detail.tsx:302
-#: app/features/feedback/components/post-list.tsx:94
-#: app/features/feedback/components/post-list.tsx:175
+#: app/features/feedback/components/post-list.tsx:87
+#: app/features/feedback/components/post-list.tsx:159
 msgid "Opened"
 msgstr "Opened"
 
@@ -7332,8 +7332,8 @@ msgstr "Optional reviewer note..."
 msgid "Optional: Stripe's tax code for what the fee sells, such as txcd_20030000. Leave it empty for the account's default."
 msgstr "Optional: Stripe's tax code for what the fee sells, such as txcd_20030000. Leave it empty for the account's default."
 
-#: app/features/milo/components/page/rule-filter.tsx:220
-#: app/features/milo/components/page/rule-filter.tsx:239
+#: app/features/milo/components/page/rule-filter.tsx:259
+#: app/features/milo/components/page/rule-filter.tsx:278
 msgid "or"
 msgstr "or"
 
@@ -7925,7 +7925,7 @@ msgstr "Portal Preferences"
 
 #: app/features/feedback/components/insights-top-requests.tsx:39
 #: app/features/feedback/components/post-detail.tsx:240
-#: app/features/feedback/components/post-list.tsx:57
+#: app/features/feedback/components/post-list.tsx:50
 #: app/features/feedback/components/submission-review.tsx:276
 #: app/features/feedback/components/submission-review.tsx:583
 msgid "Post"
@@ -8484,7 +8484,7 @@ msgstr "Remove {revokeConsumerProject}'s access to {revokeEntitlementName}? They
 msgid "Remove fee"
 msgstr "Remove fee"
 
-#: app/features/milo/components/page/rule-filter.tsx:300
+#: app/features/milo/components/page/rule-filter.tsx:339
 msgid "Remove filter"
 msgstr "Remove filter"
 
@@ -8538,7 +8538,7 @@ msgstr "Renews on"
 msgid "renews with the invoice"
 msgstr "renews with the invoice"
 
-#: app/features/feedback/components/post-list.tsx:152
+#: app/features/feedback/components/post-list.tsx:136
 #: app/features/feedback/components/submission-review.tsx:262
 #: app/features/feedback/components/submission-review.tsx:523
 msgid "Repository"
@@ -8967,7 +8967,7 @@ msgstr "Search organizations..."
 msgid "Search posts and organizations..."
 msgstr "Search posts and organizations..."
 
-#: app/features/feedback/components/post-list.tsx:112
+#: app/features/feedback/components/post-list.tsx:105
 #: app/features/feedback/components/submission-review.tsx:589
 msgid "Search posts..."
 msgstr "Search posts..."
@@ -9045,7 +9045,7 @@ msgstr "Search users, organizations, projects, domains…"
 msgid "Search users..."
 msgstr "Search users..."
 
-#: app/features/milo/components/page/rule-filter.tsx:489
+#: app/features/milo/components/page/rule-filter.tsx:528
 msgid "Search..."
 msgstr "Search..."
 
@@ -9054,7 +9054,7 @@ msgid "Search…"
 msgstr "Search…"
 
 #: app/components/app-search/search-results.tsx:143
-#: app/features/milo/components/page/rule-filter.tsx:493
+#: app/features/milo/components/page/rule-filter.tsx:532
 msgid "Searching..."
 msgstr "Searching..."
 
@@ -9138,7 +9138,7 @@ msgstr "Select timezone..."
 msgid "Select visibility..."
 msgstr "Select visibility..."
 
-#: app/features/milo/components/page/rule-filter.tsx:480
+#: app/features/milo/components/page/rule-filter.tsx:519
 msgid "Select..."
 msgstr "Select..."
 
@@ -9333,6 +9333,7 @@ msgstr "Short-circuit < {0}"
 msgid "Short-circuit Below"
 msgstr "Short-circuit Below"
 
+#: app/features/feedback/components/post-list.tsx:108
 #: app/features/service-catalog/components/service-pricings-card.tsx:164
 msgid "Show"
 msgstr "Show"
@@ -9369,10 +9370,10 @@ msgstr "Show details"
 msgid "Show fewer"
 msgstr "Show fewer"
 
-#: app/features/milo/components/page/list-table.tsx:331
 #: app/features/milo/components/page/list-table.tsx:335
-#: app/features/milo/components/page/list-table.tsx:369
+#: app/features/milo/components/page/list-table.tsx:339
 #: app/features/milo/components/page/list-table.tsx:373
+#: app/features/milo/components/page/list-table.tsx:377
 msgid "Show filters"
 msgstr "Show filters"
 
@@ -9683,8 +9684,8 @@ msgstr "State or region is too long (128 characters max)"
 #: app/features/email/components/email-list.tsx:158
 #: app/features/feedback/components/insights-top-requests.tsx:56
 #: app/features/feedback/components/post-detail.tsx:243
-#: app/features/feedback/components/post-list.tsx:71
-#: app/features/feedback/components/post-list.tsx:138
+#: app/features/feedback/components/post-list.tsx:64
+#: app/features/feedback/components/post-list.tsx:122
 #: app/features/feedback/components/submission-list.tsx:113
 #: app/features/feedback/components/submission-list.tsx:138
 #: app/features/feedback/components/submission-review.tsx:234
@@ -10118,7 +10119,7 @@ msgstr "The last day the customer has it, in UTC. Leave it blank for no end."
 msgid "The legal entity on invoices. Empty for a personal account."
 msgstr "The legal entity on invoices. Empty for a personal account."
 
-#: app/features/milo/components/page/list-table.tsx:461
+#: app/features/milo/components/page/list-table.tsx:466
 msgid "The list is limited to 2,000 results at a time. Refine your search to surface other items."
 msgstr "The list is limited to 2,000 results at a time. Refine your search to surface other items."
 
@@ -10266,7 +10267,7 @@ msgstr "then"
 msgid "Then {recurring}."
 msgstr "Then {recurring}."
 
-#: app/features/feedback/components/post-list.tsx:111
+#: app/features/feedback/components/post-list.tsx:104
 msgid "There are more posts than the page loads. Search or filter to find one."
 msgstr "There are more posts than the page loads. Search or filter to find one."
 
@@ -11000,8 +11001,8 @@ msgstr "Voters on Datum"
 
 #: app/features/feedback/components/insights-top-requests.tsx:91
 #: app/features/feedback/components/post-detail.tsx:261
-#: app/features/feedback/components/post-list.tsx:84
-#: app/features/feedback/components/post-list.tsx:169
+#: app/features/feedback/components/post-list.tsx:77
+#: app/features/feedback/components/post-list.tsx:153
 msgid "Votes"
 msgstr "Votes"
 
@@ -11112,7 +11113,7 @@ msgstr "When a fee starts and renews can't be changed. To move it, give it a las
 msgid "When published"
 msgstr "When published"
 
-#: app/features/milo/components/page/rule-filter.tsx:227
+#: app/features/milo/components/page/rule-filter.tsx:266
 msgid "Where"
 msgstr "Where"
 
@@ -11139,10 +11140,6 @@ msgstr "Where it's supplied. The invoice shows its city."
 #: app/features/feedback/components/submission-review.tsx:524
 msgid "Where the issue is created. Only repositories that can take feedback are listed."
 msgstr "Where the issue is created. Only repositories that can take feedback are listed."
-
-#: app/features/feedback/components/post-list.tsx:123
-msgid "Which posts to show"
-msgstr "Which posts to show"
 
 #: app/features/feedback/components/insights-top-requests.tsx:67
 msgid "Who"

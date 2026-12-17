@@ -411,7 +411,7 @@ describe('PostList', () => {
     });
   });
 
-  it('switches to the shipped posts from the menu', () => {
+  it('switches to the shipped posts from the filter, and back when it is cleared', () => {
     cy.intercept('GET', '**/posts?*', (req) => {
       const shipped = (req.query.labelSelector as string).endsWith('=shipped');
       req.reply(
@@ -425,9 +425,41 @@ describe('PostList', () => {
     mountIn(<PostList />);
 
     cy.contains('Still open');
-    cy.get('[aria-label="Which posts to show"]').click();
+    // The choice lives in the filter, not next to it.
+    cy.get('[aria-label="Show"]').should('not.exist');
+    cy.contains('button', 'Filter').should('have.text', 'Filter').click();
+    cy.get('[aria-label="Show"]').should('contain.text', 'Open posts').click();
     cy.contains('[role="option"]', 'Shipped posts').click();
     cy.contains('Already out');
     cy.contains('Still open').should('not.exist');
+
+    // Showing anything but the open posts counts as a filter.
+    cy.get('body').type('{esc}');
+    cy.contains('button', 'Filter').should('have.text', 'Filter1');
+    cy.get('[aria-label="Clear filters"]').click();
+    cy.contains('Still open');
+    cy.contains('Already out').should('not.exist');
+    cy.contains('button', 'Filter').should('have.text', 'Filter');
+  });
+
+  it('counts a scope from the URL as a filter, and clears it from the editor', () => {
+    cy.intercept('GET', '**/posts?*', (req) => {
+      const hidden = req.query.fieldSelector === 'spec.hidden=true';
+      req.reply(
+        proxyList([
+          hidden
+            ? row('datum-cloud.dns.7', 'Hidden one', 12, { spec: { hidden: true } })
+            : row('datum-cloud.enhancements.1', 'Still open', 3),
+        ])
+      );
+    });
+    mountIn(<PostList />, '/?show=hidden');
+
+    cy.contains('Hidden one');
+    cy.contains('button', 'Filter').should('have.text', 'Filter1').click();
+    cy.get('[aria-label="Show"]').should('contain.text', 'Hidden posts');
+    cy.contains('button', 'Clear all filters').click();
+    cy.contains('Still open');
+    cy.get('[aria-label="Show"]').should('contain.text', 'Open posts');
   });
 });

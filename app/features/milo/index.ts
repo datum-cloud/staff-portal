@@ -27,7 +27,7 @@ export {
   DATE_RANGE_OPTIONS,
 } from './components/page/rich-filter-panel';
 export type { FilterGroupConfig, FilterOption } from './components/page/rich-filter-panel';
-export type { FilterField } from './lib/filter-rules';
+export type { FilterField, FilterScope } from './lib/filter-rules';
 
 // List table (styled datum-ui DataTable wrapper)
 export { ListTable } from './components/page/list-table';

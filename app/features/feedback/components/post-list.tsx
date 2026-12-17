@@ -14,13 +14,6 @@ import { ListColumnHeader, ListTable } from '@/features/milo';
 import { useFeedbackPostListQuery, type FeedbackPost } from '@/resources/request/client';
 import { feedbackRoutes } from '@/utils/config/routes.config';
 import { createColumnHelper } from '@/utils/table';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@datum-cloud/datum-ui/select';
 import { Text } from '@datum-cloud/datum-ui/typography';
 import { useLingui } from '@lingui/react/macro';
 import { useMemo } from 'react';
@@ -34,7 +27,7 @@ const SCOPE_PARAM = 'show';
 /**
  * The public posts: GitHub issues customers can vote for and follow. The
  * open ones load first, most voted at the top; shipped, closed and hidden
- * posts are loaded when asked for.
+ * posts are loaded when the filter asks for them.
  */
 export function PostList() {
   const { t } = useLingui();
@@ -111,27 +104,18 @@ export function PostList() {
       hasMoreMessage={t`There are more posts than the page loads. Search or filter to find one.`}
       searchPlaceholder={t`Search posts...`}
       emptyMessage={scope === 'hidden' ? t`No posts are hidden` : t`No posts here yet`}
-      actions={
-        <Select
-          value={scope}
-          onValueChange={(value) => {
-            const next = new URLSearchParams(searchParams);
-            if (parsePostScope(value) === 'open') next.delete(SCOPE_PARAM);
-            else next.set(SCOPE_PARAM, value);
-            setSearchParams(next, { replace: true });
-          }}>
-          <SelectTrigger className="h-7 w-40" aria-label={t`Which posts to show`}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {POST_SCOPES.map((value) => (
-              <SelectItem key={value} value={value}>
-                {labels.scope[value]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      }
+      filterScope={{
+        label: t`Show`,
+        value: scope,
+        defaultValue: 'open',
+        options: POST_SCOPES.map((value) => ({ value, label: labels.scope[value] })),
+        onChange: (value) => {
+          const next = new URLSearchParams(searchParams);
+          if (parsePostScope(value) === 'open') next.delete(SCOPE_PARAM);
+          else next.set(SCOPE_PARAM, value);
+          setSearchParams(next, { replace: true });
+        },
+      }}
       filterFields={[
         {
           id: 'state',
