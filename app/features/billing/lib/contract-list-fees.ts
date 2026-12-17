@@ -9,8 +9,15 @@ import {
   toPricingAmount,
   type FeeBillingTiming,
   type FeeInterval,
+  type ServiceDates,
 } from './contract';
 import type { ServicePeriod } from './invoice-line-values';
+import {
+  rowServiceDates,
+  serviceDateFields,
+  unsetServiceDates,
+  type ServiceDatesRow,
+} from './service-dates';
 import type {
   ComMiloapisBillingV1Alpha1Offer,
   ComMiloapisBillingV1Alpha1ServicePricing,
@@ -132,7 +139,7 @@ export const listFeeOptions = (pricings: ServicePricing[]): ListFeeOption[] =>
     );
 
 /** A list fee's row in the contract form. */
-export interface ListFeeRow {
+export interface ListFeeRow extends ServiceDatesRow {
   /** The list pricing. */
   name: string;
   /** The Location it's for, when it's sold by location. */
@@ -214,6 +221,7 @@ export const listFeeRowsFromOffer = (
       billingTiming: DEFAULT_FEE_BILLING_TIMING,
       periods: '',
       ...unsetServicePeriod,
+      ...unsetServiceDates,
     };
     for (const ref of refs) {
       if ((ref.location ?? '') !== (option.location ?? '')) continue;
@@ -223,6 +231,7 @@ export const listFeeRowsFromOffer = (
       const billingTiming = ref.billingTiming ?? snap?.billingTiming ?? 'InAdvance';
       const periods = String(ref.periods || snap?.periods || '');
       const supply = servicePeriodFields(ref.servicePeriod ?? snap?.servicePeriod);
+      const dates = serviceDateFields(snap ?? ref);
       const currentKey = ref.key || snapshotServiceKey(snap ?? ref);
       if (ref.name === option.name) {
         return {
@@ -233,6 +242,7 @@ export const listFeeRowsFromOffer = (
           billingTiming,
           periods,
           ...supply,
+          ...dates,
           currentKey,
         };
       }
@@ -245,6 +255,7 @@ export const listFeeRowsFromOffer = (
           billingTiming,
           periods,
           ...supply,
+          ...dates,
           custom: true,
           amount: snap.spec.amount ?? option.amount,
           currentPricing: ref.name,
@@ -286,6 +297,8 @@ export interface PlannedListFee {
   periods?: number;
   /** A one-time fee's supply date, when it isn't the day it's charged. */
   servicePeriod?: ServicePeriod;
+  /** A recurring fee's own dates, when it has any. */
+  dates?: ServiceDates;
   /** The pricing to refer to as it is: the list fee, or a kept customer fee. */
   existingPricing?: string;
   /** For a customer fee to create: the list fee it's based on. */
@@ -335,6 +348,7 @@ export const buildListFeePlan = (
             interval: option.interval ?? 'monthly',
             billingTiming: row.billingTiming,
             periods: parsePeriods(row.periods),
+            dates: rowServiceDates(row),
           }
         : { servicePeriod: rowServicePeriod(row) }),
     };

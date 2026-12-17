@@ -8,6 +8,7 @@ import {
   listFeeRowsFromOffer,
   type ListFeeRow,
 } from './contract-list-fees';
+import { unsetServiceDates } from './service-dates';
 import type {
   ComMiloapisBillingV1Alpha1Offer,
   ComMiloapisBillingV1Alpha1ServicePricing,
@@ -102,6 +103,7 @@ const row = (name: string, changes: Partial<ListFeeRow> = {}): ListFeeRow => ({
   amount: '',
   billingTiming: 'InArrears',
   periods: '',
+  ...unsetServiceDates,
   setPeriod: false,
   periodStart: '',
   periodEnd: '',

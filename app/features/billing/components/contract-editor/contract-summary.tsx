@@ -35,6 +35,7 @@ import {
   supplyDateText,
 } from '../contract-fee-text';
 import { ContractScheduleList } from '../contract-schedule-list';
+import { serviceDatesText } from './fee-service-dates';
 import {
   fromListFeeRowValues,
   type ContractFeeRow,
@@ -62,6 +63,8 @@ export type SummaryFee = {
   periods?: number;
   /** A one-time fee's supply date, when it isn't the day it's charged. */
   servicePeriod?: ServicePeriod;
+  /** A recurring fee's own dates in words, when it has any. */
+  datesText?: string;
 };
 
 /**
@@ -93,6 +96,7 @@ export const summaryFees = (
           interval: row.interval,
           billingTiming: row.billingTiming,
           periods: parsePeriods(row.periods),
+          datesText: serviceDatesText(row),
         }
       : { servicePeriod: rowServicePeriod(row) }),
   })),
@@ -112,6 +116,7 @@ export const summaryFees = (
               interval: option.interval,
               billingTiming: row.billingTiming,
               periods: parsePeriods(row.periods),
+              datesText: serviceDatesText(row),
             }
           : { servicePeriod: rowServicePeriod(row) }),
       },
@@ -202,7 +207,10 @@ export function ContractSummary({
     isSetup && startsAt ? contractFirstInvoiceTotal(priced, startsAt, now, billedOnDay) : fullFirst;
   const total = formatMoney(firstInvoice, CONTRACT_CURRENCY);
   // A first invoice on the start date only when something's billed in advance.
-  const showFirstInvoice = (isSetup || hasOneTime) && fullFirst > 0;
+  // Not shown with a fee on its own dates: it's charged from those, not the
+  // contract's start, and the estimates count every fee from there.
+  const ownDates = priced.some((fee) => fee.datesText);
+  const showFirstInvoice = (isSetup || hasOneTime) && fullFirst > 0 && !ownDates;
 
   // When the contract's charges will be invoiced: a new contract's from its
   // first invoice, a change's from today, as if it applied now. The estimate
@@ -210,7 +218,7 @@ export function ContractSummary({
   // changed fee counts from its own renewal and an added one from today.
   const scheduleStart = isSetup ? startsAt : contractStartsAt;
   const schedule =
-    scheduleStart && !changesAtRenewal
+    scheduleStart && !changesAtRenewal && !ownDates
       ? contractInvoiceSchedule({
           startsAt: scheduleStart,
           fees: priced.map((fee) => ({
@@ -266,7 +274,12 @@ export function ContractSummary({
                         {supplyDateText(fee.servicePeriod)}
                       </Text>
                     ) : null}
-                    {fee.periods && scheduleStart ? (
+                    {fee.datesText ? (
+                      <Text size="xs" textColor="muted" className="text-right">
+                        {fee.datesText}
+                      </Text>
+                    ) : null}
+                    {fee.periods && scheduleStart && !fee.datesText ? (
                       <Text size="xs" textColor="muted">
                         <Trans>
                           until{' '}

@@ -1,7 +1,9 @@
 import { contractStartFromDate, startOfUtcDay } from '../../lib/contract';
 import { isoDay } from '../../lib/invoice-line-values';
+import type { RenewsOn } from '../../lib/service-dates';
 import { supplyDateText } from '../contract-fee-text';
 import { ItemOptions, SupplyDateField } from '../item-options';
+import { FeeServiceDates, serviceDatesText } from './fee-service-dates';
 import { Form } from '@datum-cloud/datum-ui/form';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
@@ -45,23 +47,31 @@ export function FeeSupplyDate({
   );
 }
 
+/** The fields a fee's item options hold. */
+const OPTION_FIELDS = [
+  'periodStart',
+  'periodEnd',
+  'startDate',
+  'firstPeriodDate',
+  'lastDay',
+] as const;
+
 /**
  * Whether a fee row's item options are open, and what they say while
  * they're closed. They start closed, and open when a submit finds a
- * problem with the supply date.
+ * problem with one of them.
  */
-export function useFeeItemOptions(prefix: string) {
+export function useFeeItemOptions(prefix: string, chargeType: 'OneTime' | 'Recurring') {
   const [opened, setOpened] = useState(false);
   // The submit whose problems staff closed the options on, if any.
   const [closedOnSubmit, setClosedOnSubmit] = useState<number | null>(null);
   const form = Form.useFormContext().form.raw as UseFormReturn<FieldValues>;
   const formState = useFormState({
     control: form.control,
-    name: [`${prefix}periodStart`, `${prefix}periodEnd`],
+    name: OPTION_FIELDS.map((field) => `${prefix}${field}`),
   });
-  const hasError = Boolean(
-    form.getFieldState(`${prefix}periodStart`, formState).error ||
-    form.getFieldState(`${prefix}periodEnd`, formState).error
+  const hasError = OPTION_FIELDS.some((field) =>
+    Boolean(form.getFieldState(`${prefix}${field}`, formState).error)
   );
   const { submitCount } = formState;
   // Open while a submit's problems are in them, until staff close them.
@@ -70,28 +80,49 @@ export function useFeeItemOptions(prefix: string) {
   const setPeriod = Boolean(Form.useWatch(`${prefix}setPeriod`));
   const start = (Form.useWatch(`${prefix}periodStart`) as string | undefined) ?? '';
   const end = (Form.useWatch(`${prefix}periodEnd`) as string | undefined) ?? '';
+  const [startDate, renewsOn, firstPeriodDate, lastDay] = [
+    Form.useWatch(`${prefix}startDate`),
+    Form.useWatch(`${prefix}renewsOn`),
+    Form.useWatch(`${prefix}firstPeriodDate`),
+    Form.useWatch(`${prefix}lastDay`),
+  ].map((value) => (value as string | undefined) ?? '');
   return {
     open,
     toggle: () => {
       if (open) setClosedOnSubmit(submitCount);
       setOpened(!open);
     },
-    summary: setPeriod && start ? supplyDateText({ start, end }) : undefined,
+    summary:
+      chargeType === 'Recurring'
+        ? serviceDatesText({ startDate, renewsOn: renewsOn as RenewsOn, firstPeriodDate, lastDay })
+        : setPeriod && start
+          ? supplyDateText({ start, end })
+          : undefined,
   };
 }
 
-/** A one-time contract fee's item options: only its supply date, for now. */
+/** A contract fee's item options: a one-time fee's supply date, or a recurring fee's own dates. */
 export function FeeItemOptions({
   prefix,
+  chargeType,
   contractStartsAt,
 }: {
   prefix: string;
+  chargeType: 'OneTime' | 'Recurring';
   contractStartsAt?: Date;
 }) {
-  const { open, toggle, summary } = useFeeItemOptions(prefix);
+  const { open, toggle, summary } = useFeeItemOptions(prefix, chargeType);
   return (
-    <ItemOptions open={open} onToggle={toggle} summary={summary}>
-      <FeeSupplyDate prefix={prefix} contractStartsAt={contractStartsAt} />
+    <ItemOptions
+      open={open}
+      title={chargeType === 'Recurring' ? <Trans>Dates</Trans> : undefined}
+      onToggle={toggle}
+      summary={summary}>
+      {chargeType === 'OneTime' ? (
+        <FeeSupplyDate prefix={prefix} contractStartsAt={contractStartsAt} />
+      ) : (
+        <FeeServiceDates prefix={prefix} />
+      )}
     </ItemOptions>
   );
 }
