@@ -1,3 +1,4 @@
+import { BadgeState } from '@/components/badge';
 import { STATUS_ICONS } from '@/utils/config/icons.config';
 import { Button } from '@datum-cloud/datum-ui/button';
 import { Icon } from '@datum-cloud/datum-ui/icons';
@@ -117,5 +118,45 @@ export function AttentionBannerShell({
         </>
       ) : null}
     </section>
+  );
+}
+
+/**
+ * One row in an attention banner's list: a badge saying what kind of
+ * problem, what it is, what to do, and an optional action on the right.
+ */
+export function AttentionIssueRow({
+  state,
+  badge,
+  title,
+  detail,
+  action,
+}: {
+  /** The badge's state; an "error" row is also tinted, as urgent. */
+  state: 'error' | 'warning' | 'info';
+  badge: string;
+  title: ReactNode;
+  detail: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <li
+      className={cn(
+        'flex flex-col gap-2 rounded-md px-2.5 py-2.5 sm:flex-row sm:items-center sm:gap-3',
+        state === 'error' && 'bg-destructive/5'
+      )}>
+      <span className="w-24 shrink-0">
+        <BadgeState state={state} message={badge} />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <Text size="sm" weight="medium">
+          {title}
+        </Text>
+        <Text size="xs" textColor="muted">
+          {detail}
+        </Text>
+      </div>
+      {action}
+    </li>
   );
 }

@@ -1,5 +1,7 @@
+import { Icon } from '@datum-cloud/datum-ui/icons';
 import { Text, Title } from '@datum-cloud/datum-ui/typography';
 import { cn } from '@datum-cloud/datum-ui/utils';
+import type { LucideIcon } from 'lucide-react';
 import { ReactNode } from 'react';
 
 interface PageHeaderProps {
@@ -47,5 +49,28 @@ export function PageHeader({ title, description, actions, className }: PageHeade
         </div>
       )}
     </div>
+  );
+}
+
+/** A row of quiet facts under a page title, for PageHeader's description. */
+export function PageHeaderMeta({ children }: { children: ReactNode }) {
+  return (
+    <Text
+      as="span"
+      size="sm"
+      textColor="muted"
+      className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      {children}
+    </Text>
+  );
+}
+
+/** One fact in a PageHeaderMeta row: an icon and its text. */
+export function PageHeaderMetaItem({ icon, children }: { icon: LucideIcon; children: ReactNode }) {
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1.5">
+      <Icon icon={icon} size={14} className="text-icon-quaternary shrink-0" aria-hidden />
+      {children}
+    </span>
   );
 }

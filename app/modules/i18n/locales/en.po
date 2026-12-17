@@ -71,7 +71,7 @@ msgid "(no subject)"
 msgstr "(no subject)"
 
 #. placeholder {0}: passing.length
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:401
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:390
 msgid "{0, plural, one {# check passed} other {# checks passed}}"
 msgstr "{0, plural, one {# check passed} other {# checks passed}}"
 
@@ -326,11 +326,11 @@ msgstr "{base}, less {0}%"
 msgid "{before} before discount · {off} ({percent}% off)"
 msgstr "{before} before discount · {off} ({percent}% off)"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:162
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:160
 msgid "{card} expired {expiry}."
 msgstr "{card} expired {expiry}."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:166
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:164
 msgid "{card} expires {expiry}."
 msgstr "{card} expires {expiry}."
 
@@ -342,7 +342,7 @@ msgstr "{changed, plural, one {# line changes then, and is marked below. Until t
 msgid "{contractCount} fees set up for individual accounts' offers aren't shown."
 msgstr "{contractCount} fees set up for individual accounts' offers aren't shown."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:356
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:345
 msgid "{count, plural, one {# check passing} other {# checks passing}}"
 msgstr "{count, plural, one {# check passing} other {# checks passing}}"
 
@@ -367,7 +367,7 @@ msgstr "{count, plural, one {# needs attention} other {# need attention}}"
 msgid "{count, plural, one {# not programmed} other {# not programmed}}"
 msgstr "{count, plural, one {# not programmed} other {# not programmed}}"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:228
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:226
 msgid "{count, plural, one {# past-due invoice} other {# past-due invoices}}"
 msgstr "{count, plural, one {# past-due invoice} other {# past-due invoices}}"
 
@@ -389,7 +389,7 @@ msgstr "{count, plural, one {# tier} other {# tiers}}"
 msgid "{count, plural, one {# unhealthy} other {# unhealthy}}"
 msgstr "{count, plural, one {# unhealthy} other {# unhealthy}}"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:106
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:104
 msgid "{count, plural, one {Invoice amount far outside the normal range} other {# invoice amounts far outside the normal range}}"
 msgstr "{count, plural, one {Invoice amount far outside the normal range} other {# invoice amounts far outside the normal range}}"
 
@@ -405,7 +405,7 @@ msgstr "{count}+ invoices"
 msgid "{counts} · {billsOn} · amounts before tax"
 msgstr "{counts} · {billsOn} · amounts before tax"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:196
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:194
 msgid "{current} so far this cycle, {factor}× the {previous} spent by this point last cycle."
 msgstr "{current} so far this cycle, {factor}× the {previous} spent by this point last cycle."
 
@@ -421,7 +421,7 @@ msgstr "{customRates, plural, one {Plus usage, at the customer's own rates for #
 msgid "{day, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}"
 msgstr "{day, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:75
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:73
 #: app/features/billing/components/billing-account-dashboard/billing-account-health-cards.tsx:134
 msgid "{days, plural, one {# day} other {# days}}"
 msgstr "{days, plural, one {# day} other {# days}}"
@@ -457,7 +457,7 @@ msgstr "{email} can no longer join {orgName} with the invitation they have."
 msgid "{email} gets a new invitation email, and the link in the one they have stops working."
 msgstr "{email} gets a new invitation email, and the link in the one they have stops working."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:328
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:317
 msgid "{failed, plural, one {# check couldn't run} other {# checks couldn't run}}"
 msgstr "{failed, plural, one {# check couldn't run} other {# checks couldn't run}}"
 
@@ -571,7 +571,7 @@ msgstr "{name} has no card on file, so the invoice for {amount} plus tax stays u
 msgid "{name} invoices"
 msgstr "{name} invoices"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:90
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:88
 msgid "{name} is past due."
 msgstr "{name} is past due."
 
@@ -587,11 +587,11 @@ msgstr "{name} is sent an invoice for {amount} plus tax."
 msgid "{name} offer"
 msgstr "{name} offer"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:81
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:79
 msgid "{name} was due <0/> and is {overdue} overdue."
 msgstr "{name} was due <0/> and is {overdue} overdue."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:86
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:84
 msgid "{name} was due <0/>."
 msgstr "{name} was due <0/>."
 
@@ -615,7 +615,7 @@ msgstr "{oneTimeTotal} · charged when the offer starts"
 msgid "{organizationCount, plural, one {from # organization} other {from # organizations}}"
 msgstr "{organizationCount, plural, one {from # organization} other {from # organizations}}"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:128
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:126
 msgid "{outstanding} across {count} unpaid invoices will be charged to the card on file. Charges this size are likely to be declined."
 msgstr "{outstanding} across {count} unpaid invoices will be charged to the card on file. Charges this size are likely to be declined."
 
@@ -623,7 +623,7 @@ msgstr "{outstanding} across {count} unpaid invoices will be charged to the card
 msgid "{own, plural, one {# at the customer's own rate, the rest at list} other {# at the customer's own rates, the rest at list}}"
 msgstr "{own, plural, one {# at the customer's own rate, the rest at list} other {# at the customer's own rates, the rest at list}}"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:331
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:320
 msgid "{partial, plural, one {# check saw only some invoices} other {# checks saw only some invoices}}"
 msgstr "{partial, plural, one {# check saw only some invoices} other {# checks saw only some invoices}}"
 
@@ -715,7 +715,7 @@ msgstr "{services, plural, one {# service} other {# services}}"
 msgid "{share}% of usage"
 msgstr "{share}% of usage"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:181
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:179
 msgid "{spend} spent so far this cycle against a {limit} per-cycle credit limit."
 msgstr "{spend} spent so far this cycle against a {limit} per-cycle credit limit."
 
@@ -765,7 +765,7 @@ msgstr "{total, plural, one {# project, no compute problems} other {# projects, 
 msgid "{total, plural, one {# quota bucket} other {# quota buckets}}"
 msgstr "{total, plural, one {# quota bucket} other {# quota buckets}}"
 
-#: app/components/attention-banner/index.tsx:85
+#: app/components/attention-banner/index.tsx:86
 msgid "{total, plural, one {# thing needs attention} other {# things need attention}}"
 msgstr "{total, plural, one {# thing needs attention} other {# things need attention}}"
 
@@ -1063,7 +1063,7 @@ msgstr "Account"
 msgid "Account & Risk"
 msgstr "Account & Risk"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:392
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:381
 msgid "Account attention"
 msgstr "Account attention"
 
@@ -1366,7 +1366,7 @@ msgstr "All activity"
 msgid "All applications"
 msgstr "All applications"
 
-#: app/components/attention-banner/index.tsx:68
+#: app/components/attention-banner/index.tsx:69
 msgid "All clear"
 msgstr "All clear"
 
@@ -1859,7 +1859,7 @@ msgstr "Billed by"
 msgid "billed by invoice"
 msgstr "billed by invoice"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-header.tsx:67
+#: app/features/billing/components/billing-account-dashboard/billing-account-header.tsx:58
 msgid "Billed by invoice"
 msgstr "Billed by invoice"
 
@@ -2019,11 +2019,11 @@ msgstr "Blocks saving"
 msgid "Bug"
 msgstr "Bug"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:209
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:207
 msgid "Business account with a billing address in {country} and no tax ID."
 msgstr "Business account with a billing address in {country} and no tax ID."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:211
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:209
 msgid "Business account with no tax ID."
 msgstr "Business account with no tax ID."
 
@@ -2177,31 +2177,31 @@ msgstr "Cancelled"
 msgid "Card"
 msgstr "Card"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:256
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:254
 msgid "Card balance OK"
 msgstr "Card balance OK"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:160
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:158
 msgid "Card expired"
 msgstr "Card expired"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:160
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:158
 msgid "Card expires soon"
 msgstr "Card expires soon"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:236
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:234
 msgid "card expiry"
 msgstr "card expiry"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:159
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:157
 msgid "Card expiry"
 msgstr "Card expiry"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:125
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:123
 msgid "Card limit"
 msgstr "Card limit"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:260
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:258
 msgid "Card not expiring"
 msgstr "Card not expiring"
 
@@ -3053,7 +3053,7 @@ msgstr "Create Policy"
 msgid "Created"
 msgstr "Created"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-header.tsx:123
+#: app/features/billing/components/billing-account-dashboard/billing-account-header.tsx:110
 msgid "Created <0/>"
 msgstr "Created <0/>"
 
@@ -3074,7 +3074,7 @@ msgstr "Credit"
 msgid "Credit given. It comes off {name}'s next invoice."
 msgstr "Credit given. It comes off {name}'s next invoice."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:178
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:176
 #: app/features/billing/components/payment-terms.tsx:371
 msgid "Credit limit"
 msgstr "Credit limit"
@@ -3311,7 +3311,7 @@ msgstr "Default Offer updated"
 msgid "Default Offer updated; accounts on the previous default will be migrated"
 msgstr "Default Offer updated; accounts on the previous default will be migrated"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:140
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:138
 msgid "Default payment method failed"
 msgstr "Default payment method failed"
 
@@ -4874,7 +4874,7 @@ msgstr "Hidden"
 msgid "Hidden posts"
 msgstr "Hidden posts"
 
-#: app/components/attention-banner/index.tsx:107
+#: app/components/attention-banner/index.tsx:108
 #: app/features/service-catalog/components/service-pricings-card.tsx:164
 msgid "Hide"
 msgstr "Hide"
@@ -5068,7 +5068,7 @@ msgstr "Inherited"
 msgid "Insights"
 msgstr "Insights"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:58
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:56
 msgid "Inspect usage"
 msgstr "Inspect usage"
 
@@ -5162,7 +5162,7 @@ msgstr "Invoice number"
 msgid "Invoice of {0}"
 msgstr "Invoice of {0}"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:78
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:76
 msgid "Invoice past due — {amount}"
 msgstr "Invoice past due — {amount}"
 
@@ -5175,7 +5175,7 @@ msgstr "Invoice recipients"
 msgid "Invoice services now"
 msgstr "Invoice services now"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:254
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:252
 msgid "Invoice totals normal"
 msgstr "Invoice totals normal"
 
@@ -5377,11 +5377,11 @@ msgstr "Keep the unit to {MAX_CHARGE_PRICING_UNIT} characters."
 msgid "Kind"
 msgstr "Kind"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:232
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:230
 msgid "large card balance"
 msgstr "large card balance"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:126
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:124
 msgid "Large open balance on a card-billed account"
 msgstr "Large open balance on a card-billed account"
 
@@ -5851,7 +5851,7 @@ msgstr "Metric"
 msgid "MetricsQL"
 msgstr "MetricsQL"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:242
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:240
 msgid "missing tax ID"
 msgstr "missing tax ID"
 
@@ -5881,7 +5881,7 @@ msgstr "Monthly"
 msgid "months"
 msgstr "months"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-header.tsx:159
+#: app/features/billing/components/billing-account-dashboard/billing-account-header.tsx:146
 msgid "More"
 msgstr "More"
 
@@ -6175,7 +6175,7 @@ msgstr "No active billing account with a payment method"
 msgid "No active configuration."
 msgstr "No active configuration."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:218
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:216
 msgid "No active offer"
 msgstr "No active offer"
 
@@ -6475,7 +6475,7 @@ msgstr "No notes found."
 msgid "No notes yet"
 msgstr "No notes yet"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:244
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:242
 msgid "no offer"
 msgstr "no offer"
 
@@ -6508,7 +6508,7 @@ msgstr "No organizations found."
 msgid "No other published Offers are available to switch to."
 msgstr "No other published Offers are available to switch to."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:148
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:146
 msgid "No payment method"
 msgstr "No payment method"
 
@@ -6688,7 +6688,7 @@ msgstr "No start date yet"
 msgid "No status"
 msgstr "No status"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:207
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:205
 msgid "No tax ID on file"
 msgstr "No tax ID on file"
 
@@ -6997,7 +6997,7 @@ msgstr "Nothing on the price list matches “{0}”."
 msgid "Nothing owed"
 msgstr "Nothing owed"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:252
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:250
 msgid "Nothing past due"
 msgstr "Nothing past due"
 
@@ -7026,7 +7026,7 @@ msgstr "of"
 msgid "of {0}"
 msgstr "of {0}"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:217
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:215
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:123
 #: app/features/billing/components/billing-account-dashboard/billing-account-offer-card.tsx:92
 #: app/features/billing/components/billing-account-dashboard/billing-account-offer-card.tsx:381
@@ -7040,7 +7040,7 @@ msgstr "of {0}"
 msgid "Offer"
 msgstr "Offer"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:268
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:266
 msgid "Offer active"
 msgstr "Offer active"
 
@@ -7195,8 +7195,8 @@ msgstr "Open DNS zone"
 msgid "Open domain"
 msgstr "Open domain"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:54
-#: app/features/billing/components/billing-account-dashboard/billing-account-header.tsx:180
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:52
+#: app/features/billing/components/billing-account-dashboard/billing-account-header.tsx:167
 msgid "Open in Cloud Portal"
 msgstr "Open in Cloud Portal"
 
@@ -7357,7 +7357,7 @@ msgstr "Outstanding balance"
 msgid "over {over}"
 msgstr "over {over}"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:238
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:236
 msgid "over credit limit"
 msgstr "over credit limit"
 
@@ -7461,7 +7461,7 @@ msgid "Passkeys"
 msgstr "Passkeys"
 
 #: app/features/billing/components/billing-account-dashboard/account-status-badge.tsx:24
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:77
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:75
 #: app/features/billing/utils.ts:72
 msgid "Past due"
 msgstr "Past due"
@@ -7488,8 +7488,8 @@ msgstr "Pay as you go"
 msgid "Pay by invoice"
 msgstr "Pay by invoice"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:139
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:147
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:137
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:145
 #: app/features/billing/components/billing-account-dashboard/billing-account-payment-card.tsx:71
 msgid "Payment"
 msgstr "Payment"
@@ -7499,11 +7499,11 @@ msgstr "Payment"
 msgid "Payment method"
 msgstr "Payment method"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:258
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:256
 msgid "Payment method OK"
 msgstr "Payment method OK"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:234
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:232
 msgid "payment method problem"
 msgstr "payment method problem"
 
@@ -7544,7 +7544,7 @@ msgstr "Payment terms withdrawn"
 msgid "pays by card"
 msgstr "pays by card"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-header.tsx:74
+#: app/features/billing/components/billing-account-dashboard/billing-account-header.tsx:65
 msgid "Pays by card"
 msgstr "Pays by card"
 
@@ -7905,13 +7905,13 @@ msgstr "Preview"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-draft-card.tsx:201
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:202
-#: app/features/billing/components/billing-account-dashboard/billing-account-header.tsx:146
+#: app/features/billing/components/billing-account-dashboard/billing-account-header.tsx:133
 msgid "Preview first invoice"
 msgstr "Preview first invoice"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:200
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:222
-#: app/features/billing/components/billing-account-dashboard/billing-account-header.tsx:148
+#: app/features/billing/components/billing-account-dashboard/billing-account-header.tsx:135
 msgid "Preview next invoice"
 msgstr "Preview next invoice"
 
@@ -8590,7 +8590,7 @@ msgstr "Review application"
 msgid "Review draft"
 msgstr "Review draft"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:63
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:61
 msgid "Review payment terms"
 msgstr "Review payment terms"
 
@@ -9247,7 +9247,7 @@ msgstr "Show"
 msgid "Show {name} at full size"
 msgstr "Show {name} at full size"
 
-#: app/components/attention-banner/index.tsx:107
+#: app/components/attention-banner/index.tsx:108
 msgid "Show all"
 msgstr "Show all"
 
@@ -9371,11 +9371,11 @@ msgstr "Snapshot not written yet — controller may still be reconciling."
 msgid "Solving ACME challenge"
 msgstr "Solving ACME challenge"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:407
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:396
 msgid "Some checks couldn't run"
 msgstr "Some checks couldn't run"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:409
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:398
 msgid "Some checks couldn't see every invoice"
 msgstr "Some checks couldn't see every invoice"
 
@@ -9444,7 +9444,7 @@ msgstr "Spend isn't available"
 msgid "Spend shows for the first {MAX_PROJECT_SPEND_REQUESTS} projects. See the usage dashboard for the other {skipped}."
 msgstr "Spend shows for the first {MAX_PROJECT_SPEND_REQUESTS} projects. See the usage dashboard for the other {skipped}."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:179
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:177
 msgid "Spend this cycle over the credit limit"
 msgstr "Spend this cycle over the credit limit"
 
@@ -9731,7 +9731,7 @@ msgstr "System"
 msgid "Target"
 msgstr "Target"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:206
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:204
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:954
 #: app/features/billing/components/invoice-lines/draft-lines.tsx:194
 msgid "Tax"
@@ -9758,7 +9758,7 @@ msgstr "Tax <0>{code}</0>"
 msgid "Tax code"
 msgstr "Tax code"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:266
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:264
 msgid "Tax details OK"
 msgstr "Tax details OK"
 
@@ -10056,7 +10056,7 @@ msgid "The page you are looking for doesn't exist. It might have been moved, del
 msgstr "The page you are looking for doesn't exist. It might have been moved, deleted, or you entered the wrong URL."
 
 #. placeholder {0}: issue.paymentMethodName
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:142
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:140
 msgid "The payment provider rejected {0}."
 msgstr "The payment provider rejected {0}."
 
@@ -10185,7 +10185,7 @@ msgstr "This account has no custom offer"
 msgid "This account isn't billed yet"
 msgstr "This account isn't billed yet"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:149
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:147
 msgid "This account pays by card but has no payment method on file."
 msgstr "This account pays by card but has no payment method on file."
 
@@ -10554,11 +10554,11 @@ msgstr "Until then the account is billed on the earlier version of the offer, wh
 msgid "Until then the account is billed on the earlier version of the offer, which you can pick from the versions above. Nothing below has been billed yet."
 msgstr "Until then the account is billed on the earlier version of the offer, which you can pick from the versions above. Nothing below has been billed yet."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:104
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:102
 msgid "Unusual"
 msgstr "Unusual"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:230
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:228
 msgid "unusual invoice totals"
 msgstr "unusual invoice totals"
 
@@ -10572,7 +10572,7 @@ msgstr "Unverified"
 msgid "Up to {0} of credit comes off this when it's sent, after tax."
 msgstr "Up to {0} of credit comes off this when it's sent, after tax."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:113
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:111
 msgid "Up to {maxTotal}, over {factor}× the median of this account's other recent invoices ({baseline}). Check usage for a metering or pricing error."
 msgstr "Up to {maxTotal}, over {factor}× the median of this account's other recent invoices ({baseline}). Check usage for a metering or pricing error."
 
@@ -10611,7 +10611,7 @@ msgstr "Updated"
 msgid "Updating email addresses for GitHub identities"
 msgstr "Updating email addresses for GitHub identities"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:193
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:191
 #: app/features/billing/components/contract-editor/contract-summary.tsx:297
 #: app/features/billing/components/contract-editor/price-list-table.tsx:768
 #: app/features/organization/components/org-usage-card.tsx:67
@@ -10640,7 +10640,7 @@ msgstr "Usage isn't available for this account"
 msgid "Usage isn't available."
 msgstr "Usage isn't available."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:219
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:217
 msgid "Usage on this account isn't priced by an offer."
 msgstr "Usage on this account isn't priced by an offer."
 
@@ -10652,15 +10652,15 @@ msgstr "Usage only"
 msgid "Usage rates"
 msgstr "Usage rates"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:194
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:192
 msgid "Usage spend spiking"
 msgstr "Usage spend spiking"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:240
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:238
 msgid "usage spike"
 msgstr "usage spike"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:264
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:262
 msgid "Usage steady"
 msgstr "Usage steady"
 
@@ -10802,7 +10802,7 @@ msgstr "View in Cloud Portal"
 msgid "View in Sentry"
 msgstr "View in Sentry"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:93
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:91
 msgid "View invoices"
 msgstr "View invoices"
 
@@ -10810,7 +10810,7 @@ msgstr "View invoices"
 msgid "View on MaxMind"
 msgstr "View on MaxMind"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-header.tsx:174
+#: app/features/billing/components/billing-account-dashboard/billing-account-header.tsx:161
 msgid "View organization"
 msgstr "View organization"
 
@@ -11025,7 +11025,7 @@ msgstr "Withdraw payment terms"
 msgid "Withdrawn"
 msgstr "Withdrawn"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:262
+#: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:260
 msgid "Within credit limit"
 msgstr "Within credit limit"
 

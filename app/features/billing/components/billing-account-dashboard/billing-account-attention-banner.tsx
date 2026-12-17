@@ -7,8 +7,7 @@ import {
 import { formatMoney, type BillingAccount } from '../../utils';
 import { formatCardLabel } from '../card-brand-icon';
 import { BILLING_ACCOUNT_SECTION_IDS, InlineDate } from './card-parts';
-import { AttentionBannerShell } from '@/components/attention-banner';
-import { BadgeState } from '@/components/badge';
+import { AttentionBannerShell, AttentionIssueRow } from '@/components/attention-banner';
 import { formatCurrency } from '@/features/organization/usage/usage.format';
 import { ACTION_ICONS, STATUS_ICONS } from '@/utils/config/icons.config';
 import { orgRoutes } from '@/utils/config/routes.config';
@@ -16,7 +15,6 @@ import { LinkButton } from '@datum-cloud/datum-ui/button';
 import { Icon } from '@datum-cloud/datum-ui/icons';
 import { Skeleton } from '@datum-cloud/datum-ui/skeleton';
 import { Text } from '@datum-cloud/datum-ui/typography';
-import { cn } from '@datum-cloud/datum-ui/utils';
 import { plural, t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
 import { ArrowRight } from 'lucide-react';
@@ -282,42 +280,33 @@ const groupSummary = (issues: readonly HealthIssue[]): string =>
 function IssueRow({ issue, ctx }: { issue: HealthIssue; ctx: CopyContext }) {
   const copy = describeIssue(issue, ctx);
   return (
-    <li
-      className={cn(
-        'flex flex-col gap-2 rounded-md px-2.5 py-2.5 sm:flex-row sm:items-center sm:gap-3',
-        issue.severity === 'error' && 'bg-destructive/5'
-      )}>
-      <span className="w-24 shrink-0">
-        <BadgeState state={issue.severity} message={copy.badge} />
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <Text size="sm" weight="medium">
-          {copy.title}
-        </Text>
-        <Text size="xs" textColor="muted">
-          {copy.detail}
-        </Text>
-      </div>
-      {copy.action ? (
-        <LinkButton
-          type="secondary"
-          theme="outline"
-          size="small"
-          className="shrink-0 self-start sm:self-center"
-          href={copy.action.href}
-          {...(copy.action.external ? { target: '_blank', rel: 'noreferrer' } : {})}
-          icon={
-            copy.action.external ? (
-              <ACTION_ICONS.externalLink className="size-3.5" />
-            ) : (
-              <Icon icon={ArrowRight} size={14} />
-            )
-          }
-          iconPosition="right">
-          {copy.action.label}
-        </LinkButton>
-      ) : null}
-    </li>
+    <AttentionIssueRow
+      state={issue.severity}
+      badge={copy.badge}
+      title={copy.title}
+      detail={copy.detail}
+      action={
+        copy.action ? (
+          <LinkButton
+            type="secondary"
+            theme="outline"
+            size="small"
+            className="shrink-0 self-start sm:self-center"
+            href={copy.action.href}
+            {...(copy.action.external ? { target: '_blank', rel: 'noreferrer' } : {})}
+            icon={
+              copy.action.external ? (
+                <ACTION_ICONS.externalLink className="size-3.5" />
+              ) : (
+                <Icon icon={ArrowRight} size={14} />
+              )
+            }
+            iconPosition="right">
+            {copy.action.label}
+          </LinkButton>
+        ) : null
+      }
+    />
   );
 }
 
