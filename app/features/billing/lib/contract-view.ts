@@ -19,6 +19,7 @@ import {
   nextBillingDate,
   offerBillsUsage,
   recurringTotals,
+  snapshotServiceKey,
   type ContractFee,
   type ContractState,
   type FeeInterval,
@@ -33,6 +34,7 @@ import {
 import { rateSlots, type RateSlotLabel } from './contract-usage';
 import { resolveOfferServiceDiscounts } from './offer-discounts';
 import type {
+  ComMiloapisBillingV1Alpha1BillingEntitlement,
   ComMiloapisBillingV1Alpha1Offer,
   ComMiloapisBillingV1Alpha1ServicePricing,
 } from '@openapi/billing.miloapis.com/v1alpha1';
@@ -131,6 +133,13 @@ export const accountContractFees = (
   const basedOn = new Map(
     (offer?.spec?.servicePricings ?? []).map((snapshot) => [snapshot.name, snapshot.spec?.basedOn])
   );
+  // Nor its service key, which says what it is across versions of the Offer.
+  const keys = new Map(
+    (offer?.spec?.servicePricings ?? []).map((snapshot) => [
+      contractFeeName(snapshot),
+      snapshotServiceKey(snapshot),
+    ])
+  );
   return published.flatMap((fee): ContractViewFee[] => {
     const amount = Number.parseFloat(fee.amount);
     if (Number.isNaN(amount)) return [];
@@ -141,6 +150,7 @@ export const accountContractFees = (
         ...(endsAt ? { endsAt } : {}),
         name: contractFeeName(fee),
         pricing: fee.name,
+        ...(keys.has(contractFeeName(fee)) ? { key: keys.get(contractFeeName(fee)) } : {}),
         label: feeLabel(fee.displayName || fee.name, fee.location),
         ...(fee.location ? { location: fee.location } : {}),
         chargeType: fee.chargeType,
@@ -695,6 +705,10 @@ export interface ContractFeeRow {
    */
   endReason?: 'periods' | 'contractStop' | 'replaced';
   status: ContractFeeStatus;
+  /** When it starts, for a fee with a start of its own that's still to come. */
+  startsAt?: Date;
+  /** It's been billed, or may have been, but not by anything that says when. */
+  lastBilledUnknown?: boolean;
   /** What it charges across the value window (see contractValueWindow). */
   termValue: number;
 }
@@ -817,6 +831,14 @@ const feeRow = ({
 export const isOpenFeeStatus = (status: ContractFeeStatus) =>
   status === 'active' || status === 'scheduled' || status === 'pending';
 
+/** What the recurring fees still running come to each period, after discounts. */
+const openRecurringTotals = (rows: ContractFeeRow[]) =>
+  recurringTotals(
+    rows
+      .filter((row) => isOpenFeeStatus(row.status))
+      .map((row) => ({ ...row.fee, amount: row.amount, quantity: 1 }))
+  );
+
 /** Everything the Contract page shows that's worked out from the fees. */
 export interface ContractView {
   /** One row per fee, recurring fees first, each kind in the contract's order. */
@@ -913,11 +935,7 @@ export const buildContractView = ({
     rows,
     schedule,
     upcoming: upcomingInvoices(schedule, now),
-    recurring: recurringTotals(
-      rows
-        .filter((row) => isOpenFeeStatus(row.status))
-        .map((row) => ({ ...row.fee, amount: row.amount, quantity: 1 }))
-    ),
+    recurring: openRecurringTotals(rows),
     oneTimeTotal: cents(
       rows
         .filter((row) => row.fee.chargeType === 'OneTime')
@@ -933,6 +951,84 @@ export const buildContractView = ({
     feesFrom,
     amended,
     pending,
+  };
+};
+
+type Entitlement = ComMiloapisBillingV1Alpha1BillingEntitlement;
+
+/** The day billing's own invoices start from. */
+const SWITCH_DATE_ANNOTATION = 'billing.miloapis.com/invoice-run-switch-date';
+/** Set on an account billing has invoiced from the start, so OpenMeter never did. */
+const INVOICED_SINCE_ANNOTATION = 'billing.miloapis.com/invoiced-since';
+
+/**
+ * The view with each recurring fee's dates as billing has them, for an
+ * account billing invoices. Each fee has its own there, so the schedule,
+ * which counts them all from the contract's start, can be wrong. Billing
+ * works these out with the invoice, so they're not estimates.
+ *
+ * A fee billing doesn't report, such as one just published, keeps the
+ * schedule's. A change of fees doesn't wait for the account's next billing
+ * date either: each fee changes from its own renewal.
+ */
+export const withBillingServices = (
+  view: ContractView,
+  entitlement: Entitlement | null | undefined,
+  now: Date
+): ContractView => {
+  const services = new Map(
+    (entitlement?.status?.services ?? []).flatMap((service) =>
+      service.startsAt ? [[service.key, { ...service, startsAt: service.startsAt }] as const] : []
+    )
+  );
+  if (services.size === 0) return view;
+  const annotations = entitlement?.metadata?.annotations ?? {};
+  // OpenMeter billed what started before the switch, and billing doesn't
+  // know its last period.
+  const switchedAt = annotations[INVOICED_SINCE_ANNOTATION]
+    ? undefined
+    : validDate(annotations[SWITCH_DATE_ANNOTATION]);
+  const rows = view.rows.map((row): ContractFeeRow => {
+    const service =
+      row.fee.chargeType === 'Recurring' && row.fee.key ? services.get(row.fee.key) : undefined;
+    if (!service) {
+      return view.amended && !row.lastBilled ? { ...row, lastBilledUnknown: true } : row;
+    }
+    const startsAt = new Date(service.startsAt);
+    const endsAt = validDate(service.endsAt);
+    const renewsAt = validDate(service.nextRenewalAt);
+    const last = service.lastBilledPeriod;
+    const toCome = startsAt.getTime() > now.getTime();
+    return {
+      ...row,
+      startsAt: toCome ? startsAt : undefined,
+      lastBilled: last
+        ? {
+            date: new Date(last.start),
+            period: { from: new Date(last.start), to: new Date(last.end) },
+          }
+        : undefined,
+      lastBilledUnknown: !last && Boolean(switchedAt && startsAt < switchedAt),
+      nextBill: renewsAt ? { date: renewsAt } : undefined,
+      endsAt,
+      endReason: !endsAt
+        ? undefined
+        : row.endReason === 'contractStop' && row.endsAt?.getTime() === endsAt.getTime()
+          ? 'contractStop'
+          : 'periods',
+      status: toCome
+        ? 'scheduled'
+        : endsAt && endsAt.getTime() <= now.getTime()
+          ? 'ended'
+          : 'active',
+    };
+  });
+  return {
+    ...view,
+    rows,
+    recurring: openRecurringTotals(rows),
+    amended: false,
+    pending: false,
   };
 };
 

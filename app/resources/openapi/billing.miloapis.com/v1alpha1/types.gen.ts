@@ -1578,10 +1578,16 @@ export type ComMiloapisBillingV1Alpha1BillingEntitlement = {
     }>;
     /**
      * Services is where billing has got to with each of the account's
-     * services: the last period it billed and the next renewal. Written by
-     * billing's invoice run.
+     * recurring services: when it started, the last period billed, the next
+     * renewal and when it ends. Written by billing's invoice run. A service
+     * that ended more than a year ago is left out.
      */
     services?: Array<{
+      /**
+       * EndsAt is when the last period the service is billed for ends, once
+       * it has an end: it's billed to the end of the period it ends in.
+       */
+      endsAt?: string;
       /**
        * Key is the service's Offer line key.
        */
@@ -1601,10 +1607,14 @@ export type ComMiloapisBillingV1Alpha1BillingEntitlement = {
         start: string;
       };
       /**
-       * NextRenewalAt is when the service's next period starts. Unset once
-       * it has ended.
+       * NextRenewalAt is when the service's next period starts, or its first
+       * for one that hasn't started. Unset when it has no more periods.
        */
       nextRenewalAt?: string;
+      /**
+       * StartsAt is when the customer got the service, at midnight UTC.
+       */
+      startsAt?: string;
     }>;
   };
 };
