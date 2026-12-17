@@ -49,6 +49,7 @@ import { BadgeState } from '@/components/badge';
 import {
   useOfferDetailQuery,
   usePreviewNextInvoiceMutation,
+  type OfferChangePreview,
   useServiceListQuery,
   useServicePricingListQuery,
   type InvoiceRequest,
@@ -455,13 +456,15 @@ export function ContractFees({
 
 /**
  * Asks the invoicing provider for the account's next invoice, and shows its
- * lines. Before a contract starts, that's the contract's first invoice.
+ * lines. Before a contract starts, that's the contract's first invoice. With
+ * `offerChange`, it's as it would be on an offer that isn't published yet.
  */
 export function InvoicePreviewDialog({
   orgName,
   account,
   firstInvoice,
   startedAt,
+  offerChange,
   onClose,
 }: {
   orgName: string;
@@ -469,18 +472,21 @@ export function InvoicePreviewDialog({
   firstInvoice: boolean;
   /** When the contract started, once it has: its first invoice is shown too. */
   startedAt?: Date;
+  /** A draft offer to preview it on. */
+  offerChange?: OfferChangePreview;
   onClose: () => void;
 }) {
-  const preview = usePreviewNextInvoiceMutation(orgName, account.metadata?.name ?? '');
+  const preview = usePreviewNextInvoiceMutation(orgName, account.metadata?.name ?? '', offerChange);
   const { mutate } = preview;
   const [now] = useState(() => new Date());
   // The provider changes the subscription only when a change of fees takes
   // effect, so its preview of an invoice from then leaves the change out.
   const {
     invoice: estimate,
-    changeAt,
+    changeAt: waitingChangeAt,
     isLoading: estimateLoading,
   } = useContractNextInvoice(orgName, account, now);
+  const changeAt = offerChange ? undefined : waitingChangeAt;
   const changeEstimate = changeAt && estimate && estimate.date >= changeAt ? estimate : undefined;
   useEffect(() => {
     mutate();
@@ -490,8 +496,18 @@ export function InvoicePreviewDialog({
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
       <Dialog.Content className="sm:max-w-lg">
         <Dialog.Header
-          title={firstInvoice ? t`First invoice preview` : t`Next invoice preview`}
-          description={t`Nothing is sent to the customer.`}
+          title={
+            offerChange
+              ? t`Next invoice with the draft offer`
+              : firstInvoice
+                ? t`First invoice preview`
+                : t`Next invoice preview`
+          }
+          description={
+            offerChange
+              ? t`As if the draft were published, with usage so far. Nothing is published or sent to the customer.`
+              : t`Nothing is sent to the customer.`
+          }
         />
         <Dialog.Body className="px-5">
           {changeEstimate && changeAt ? (
@@ -521,7 +537,11 @@ export function InvoicePreviewDialog({
             <>
               <PreviewResult request={preview.data} />
               {preview.data.status?.tax ? (
-                <StripeDraft orgName={orgName} accountName={account.metadata?.name ?? ''} />
+                <StripeDraft
+                  orgName={orgName}
+                  accountName={account.metadata?.name ?? ''}
+                  offerChange={offerChange}
+                />
               ) : null}
             </>
           ) : null}
@@ -641,8 +661,16 @@ function ContractFirstInvoice({
  * the Stripe dashboard and see exactly what the customer will get. The draft
  * is never finalized or sent, and it's deleted after a day.
  */
-function StripeDraft({ orgName, accountName }: { orgName: string; accountName: string }) {
-  const draft = usePreviewNextInvoiceMutation(orgName, accountName);
+function StripeDraft({
+  orgName,
+  accountName,
+  offerChange,
+}: {
+  orgName: string;
+  accountName: string;
+  offerChange?: OfferChangePreview;
+}) {
+  const draft = usePreviewNextInvoiceMutation(orgName, accountName, offerChange);
   const url = draft.data?.status?.draft?.url;
   const message = draft.data?.status?.conditions?.find(
     (condition) => condition.type === 'Completed'

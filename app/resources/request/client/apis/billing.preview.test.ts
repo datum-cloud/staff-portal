@@ -53,4 +53,28 @@ describe('invoice previews', () => {
     });
     expect(request.status?.draft?.url).toBe('https://dashboard.stripe.com/test/invoices/in_1');
   });
+
+  it('previews a draft offer on the next invoice, from a day or straight away', async () => {
+    vi.mocked(readBillingMiloapisComV1Alpha1NamespacedInvoiceRequest).mockResolvedValue({
+      data: { data: { metadata: { name: 'acme-ops-preview-x1' }, status: { phase: 'Succeeded' } } },
+    } as never);
+    const sent = async (from?: Date) => {
+      await previewNextInvoice('acme', 'acme-ops', {
+        intervalMs: 0,
+        offerChange: { offerName: 'contract-acme-ops-1', from },
+      });
+      return vi
+        .mocked(createBillingMiloapisComV1Alpha1NamespacedInvoiceRequest)
+        .mock.calls.at(-1)?.[0].body.spec;
+    };
+    expect(await sent(new Date('2027-01-10T00:00:00Z'))).toEqual({
+      billingAccountRef: { name: 'acme-ops' },
+      mode: 'Preview',
+      offerChange: {
+        offerRef: { name: 'contract-acme-ops-1' },
+        from: '2027-01-10T00:00:00Z',
+      },
+    });
+    expect((await sent())?.offerChange).toEqual({ offerRef: { name: 'contract-acme-ops-1' } });
+  });
 });
