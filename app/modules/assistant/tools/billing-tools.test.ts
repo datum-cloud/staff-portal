@@ -316,8 +316,8 @@ describe('getBillingAccountContract', () => {
     expect(result.contract).toBeNull();
     expect(result.draft).toMatchObject({
       name: 'newer-draft',
-      kind: 'NewContract',
-      startsAt: '2027-01-01T00:00:00.000Z',
+      kind: 'NewOffer',
+      appliesFrom: '2027-01-01T00:00:00.000Z',
       publishProblem: null,
       recurring: { monthly: 1500 },
       fees: [{ name: 'Rack', quantity: 3, total: 1500 }],

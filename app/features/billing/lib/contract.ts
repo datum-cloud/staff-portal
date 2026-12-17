@@ -53,14 +53,8 @@ export const intervalMonths = (interval: FeeInterval | undefined) =>
 /** Contract fees are USD only, like every ServicePricing. */
 export const CONTRACT_CURRENCY = 'USD';
 
-/** How far ahead billing lets a contract start (its MaxContractLeadTime). */
-export const MAX_CONTRACT_LEAD_DAYS = 366;
-
-/**
- * How many days back billing lets a contract start, counted from midnight
- * UTC today. The billing provider charges it from its start anyway.
- */
-export const MAX_CONTRACT_BACKDATE_DAYS = 31;
+/** How far ahead billing lets an Offer apply from (its MaxContractLeadTime). */
+export const MAX_OFFER_LEAD_DAYS = 366;
 
 /** A discount as typed ("25"), as the whole percent an Offer ref takes, or undefined for none. */
 export const parseDiscount = (value: string): number | undefined => {
@@ -99,21 +93,18 @@ export const isContractResource = (resource: {
   metadata?: { name?: string; labels?: Record<string, string> };
 }) =>
   Boolean(resource.metadata?.labels?.[CONTRACT_BILLING_ACCOUNT_LABEL]) ||
-  (resource.metadata?.name ?? '').startsWith(CONTRACT_NAME_PREFIX);
+  isCustomOfferName(resource.metadata?.name);
+
+/** Whether an Offer is one account's own, by its name: the account refers to it by that. */
+export const isCustomOfferName = (name: string | undefined) =>
+  (name ?? '').startsWith(CONTRACT_NAME_PREFIX);
 
 /**
- * A draft contract is its Offer left at launchStage Draft, with the contract
- * labels and, for a new contract, its start date here (midnight UTC, RFC
- * 3339). It isn't on the entitlement until it's published.
+ * A draft is an Offer left at launchStage Draft, with the contract labels
+ * and, when staff picked one, the day it's to apply from here (midnight UTC,
+ * RFC 3339). It isn't on the entitlement until it's published.
  */
 export const CONTRACT_STARTS_AT_ANNOTATION = 'billing.miloapis.com/contract-starts-at';
-
-/** A new draft contract's billing day, when it isn't its start day. */
-export const CONTRACT_BILLING_DAY_ANNOTATION = 'billing.miloapis.com/contract-billing-day';
-
-/** A new draft contract's own day of the month, when it bills on one (DayOfMonth). */
-export const CONTRACT_BILLING_DAY_OF_MONTH_ANNOTATION =
-  'billing.miloapis.com/contract-billing-day-of-month';
 
 /**
  * The day of the month a contract bills on: the day it starts, so every
@@ -150,17 +141,6 @@ export const toBillingDayChoice = (
       : { billingDay: 'StartDate' }
     : { billingDay: billingDay === 'InvoiceDay' ? 'InvoiceDay' : 'StartDate' };
 
-/** A draft contract's billing day. */
-export const getDraftBillingDay = (
-  offer: ComMiloapisBillingV1Alpha1Offer | null | undefined
-): ContractBillingDayChoice => {
-  const annotations = offer?.metadata?.annotations ?? {};
-  return toBillingDayChoice(
-    annotations[CONTRACT_BILLING_DAY_ANNOTATION] as ContractBillingDay | undefined,
-    Number(annotations[CONTRACT_BILLING_DAY_OF_MONTH_ANNOTATION])
-  );
-};
-
 /** The day of the month an account is invoiced on: its terms', or the 1st. */
 export const accountInvoiceDay = (terms: { invoiceDayOfMonth?: number } | undefined) =>
   terms?.invoiceDayOfMonth && terms.invoiceDayOfMonth > 0 ? terms.invoiceDayOfMonth : 1;
@@ -172,7 +152,7 @@ export const isContractDraft = (offer: ComMiloapisBillingV1Alpha1Offer | null | 
   Boolean(offer.metadata?.labels?.[CONTRACT_BILLING_ACCOUNT_LABEL]) &&
   !offer.metadata?.deletionTimestamp;
 
-/** A draft contract's start date, if it has a valid one. */
+/** The day a draft is to apply from, if it has a valid one: else the day it's published. */
 export const getDraftStartsAt = (
   offer: ComMiloapisBillingV1Alpha1Offer | null | undefined
 ): Date | undefined => {
@@ -234,21 +214,75 @@ export const localDateForUtcDay = (date: Date): Date =>
 export const startOfUtcDay = (now: Date): Date =>
   new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 
-/** The earliest day a contract set now can start: 31 days before today, UTC. */
-export const earliestContractStart = (now: Date): Date =>
-  new Date(startOfUtcDay(now).getTime() - MAX_CONTRACT_BACKDATE_DAYS * 24 * 60 * 60 * 1000);
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** An Offer the account moves onto, and when. */
+export interface NextOffer {
+  name: string;
+  from: Date;
+}
+
+/** The Offer the account is due to move onto, or null when it's staying on the one it has. */
+export const getNextOffer = (
+  entitlement: ComMiloapisBillingV1Alpha1BillingEntitlement | null | undefined
+): NextOffer | null => {
+  const next = entitlement?.spec?.nextOffer;
+  const from = new Date(next?.from ?? '');
+  return next && !Number.isNaN(from.getTime()) ? { name: next.name, from } : null;
+};
+
+/** Set by billing with the Offer it moved the account onto: "<RFC 3339 time>/<Offer>". */
+export const OFFER_APPLIES_FROM_ANNOTATION = 'billing.miloapis.com/offer-applies-from';
 
 /**
- * Why billing would refuse a contract starting then, or null. It must be no
- * more than 31 days ago and no more than a year ahead; startsAt is midnight
- * UTC.
+ * The day the account's Offer started applying, in UTC: what billing
+ * recorded, or else when the entitlement was made.
  */
-export const contractStartProblem = (startsAt: Date, now: Date): 'past' | 'too-far' | null => {
-  if (startsAt < earliestContractStart(now)) return 'past';
-  if (startsAt.getTime() > now.getTime() + MAX_CONTRACT_LEAD_DAYS * 24 * 60 * 60 * 1000) {
-    return 'too-far';
-  }
-  return null;
+const offerAppliedFrom = (
+  entitlement: ComMiloapisBillingV1Alpha1BillingEntitlement
+): Date | undefined => {
+  const name = entitlement.spec?.offerRef?.name;
+  const [time, of] = (
+    entitlement.metadata?.annotations?.[OFFER_APPLIES_FROM_ANNOTATION] ?? ''
+  ).split('/');
+  const since = [...(entitlement.status?.offers ?? [])]
+    .reverse()
+    .find((offer) => offer.name === name)?.from;
+  const from = new Date(
+    (of === name ? time : undefined) ?? since ?? entitlement.metadata?.creationTimestamp ?? ''
+  );
+  return Number.isNaN(from.getTime()) ? undefined : startOfUtcDay(from);
+};
+
+/**
+ * The earliest day a new Offer can apply from: today, or, where billing
+ * invoices the account, back to the start of the period it hasn't invoiced
+ * yet, or the day the account's Offer started applying if that's later.
+ */
+export const earliestOfferFrom = (
+  entitlement: ComMiloapisBillingV1Alpha1BillingEntitlement | null | undefined,
+  now: Date
+): Date => {
+  const today = startOfUtcDay(now);
+  const periodStart = new Date(entitlement?.status?.invoiceSchedule?.periodStart ?? '');
+  if (!entitlement?.status?.offers?.length || Number.isNaN(periodStart.getTime())) return today;
+  const applied = offerAppliedFrom(entitlement) ?? today;
+  const earliest = periodStart > applied ? startOfUtcDay(periodStart) : applied;
+  return earliest < today ? earliest : today;
+};
+
+/** The last day a new Offer can apply from. */
+export const latestOfferFrom = (now: Date): Date =>
+  new Date(startOfUtcDay(now).getTime() + (MAX_OFFER_LEAD_DAYS - 1) * DAY_MS);
+
+/** Why billing would refuse an Offer applying from then, or null. */
+export const offerFromProblem = (
+  from: Date,
+  entitlement: ComMiloapisBillingV1Alpha1BillingEntitlement | null | undefined,
+  now: Date
+): 'past' | 'too-far' | null => {
+  if (from < earliestOfferFrom(entitlement, now)) return 'past';
+  return from > latestOfferFrom(now) ? 'too-far' : null;
 };
 
 export interface ContractState {
@@ -263,14 +297,61 @@ export interface ContractState {
   stopped?: boolean;
   /** When an amendment takes effect, while one is waiting. */
   changeAt?: Date;
+  /**
+   * The account's own offers since it was last on a catalog one, oldest
+   * first, and the day each applied from, as billing recorded them. Unset
+   * where it hasn't: then they're worked out from when each was published.
+   */
+  versions?: { name: string; from: Date }[];
 }
 
-/** The entitlement's contract, or null when it has none. */
+/**
+ * The account's own offers up to the one it's on, from billing's record of
+ * them: each once, at its latest, without any replaced the day it applied.
+ */
+const customOfferVersions = (
+  entitlement: ComMiloapisBillingV1Alpha1BillingEntitlement
+): { name: string; from: Date }[] => {
+  const offers = entitlement.status?.offers ?? [];
+  if (offers.at(-1)?.name !== entitlement.spec?.offerRef?.name) return [];
+  const catalog = offers.map(({ name }) => !isCustomOfferName(name)).lastIndexOf(true);
+  const run = offers.slice(catalog + 1).map(({ name, from }) => ({ name, from: new Date(from) }));
+  return run.filter(
+    ({ name, from }, index) =>
+      !run.slice(index + 1).some((later) => later.name === name || later.from <= from)
+  );
+};
+
+/**
+ * The account's custom offer: one of its own, rather than one from the
+ * catalog. Null when it's on a catalog Offer.
+ *
+ * An entitlement can also have a contract around its Offer, from when staff
+ * set offers up that way. It says when the offer starts and stops, and the
+ * account is on it from before it starts.
+ */
 export const getContractState = (
   entitlement: ComMiloapisBillingV1Alpha1BillingEntitlement | null | undefined,
   now: Date
 ): ContractState | null => {
   const raw = entitlement?.spec?.contract?.startsAt;
+  const offerName = entitlement?.spec?.offerRef?.name;
+  const stopped = Boolean(entitlement?.metadata?.annotations?.[CONTRACT_STOPPED_ANNOTATION]);
+  if (entitlement && isCustomOfferName(offerName) && (!raw || stopped)) {
+    const versions = customOfferVersions(entitlement);
+    const from = versions[0]?.from ?? offerAppliedFrom(entitlement);
+    const day = entitlement.spec?.invoiceDay;
+    return from
+      ? {
+          startsAt: from,
+          ...(day
+            ? { billingDay: 'DayOfMonth', billingDayOfMonth: day }
+            : { billingDay: 'InvoiceDay' }),
+          started: from <= now,
+          ...(versions.length > 0 ? { versions } : {}),
+        }
+      : null;
+  }
   if (!raw) return null;
   const startsAt = new Date(raw);
   const annotations = entitlement?.metadata?.annotations ?? {};
@@ -287,22 +368,36 @@ export const getContractState = (
     billingDay,
     ...(billingDayOfMonth ? { billingDayOfMonth } : {}),
     started: Boolean(annotations[CONTRACT_STARTED_ANNOTATION]) || startsAt <= now,
-    ...(annotations[CONTRACT_STOPPED_ANNOTATION] ? { stopped: true } : {}),
+    ...(stopped ? { stopped: true } : {}),
     changeAt: changeAt && !Number.isNaN(changeAt.getTime()) ? changeAt : undefined,
   };
 };
+
+/** Whether the account is on an offer of its own, or due to move onto one. */
+export const hasOwnOffer = (
+  entitlement: ComMiloapisBillingV1Alpha1BillingEntitlement | null | undefined
+): boolean =>
+  Boolean(entitlement?.spec?.contract) ||
+  isCustomOfferName(entitlement?.spec?.offerRef?.name) ||
+  isCustomOfferName(entitlement?.spec?.nextOffer?.name);
 
 /**
  * How an account without a contract is billed, as a contract would be: by
  * its entitlement's Offer, from when the entitlement was created, on the
  * account's invoice day (the 1st under the standard terms). Null for an
- * account on a contract (see getContractState), or without an entitlement.
+ * account on a custom offer (see getContractState), or without an entitlement.
  */
 export const standardOfferState = (
   entitlement: ComMiloapisBillingV1Alpha1BillingEntitlement | null | undefined,
   now: Date
 ): ContractState | null => {
-  if (!entitlement || entitlement.spec?.contract) return null;
+  if (
+    !entitlement ||
+    entitlement.spec?.contract ||
+    isCustomOfferName(entitlement.spec?.offerRef?.name)
+  ) {
+    return null;
+  }
   const created = new Date(entitlement.metadata?.creationTimestamp ?? '');
   if (Number.isNaN(created.getTime())) return null;
   const startsAt = startOfUtcDay(created);
@@ -320,33 +415,22 @@ export const unbilledOfferState = (now: Date): ContractState => ({
 });
 
 /** Why a draft can't be published as it is, so it needs editing first. */
-export type DraftPublishProblem =
-  'no-start' | 'start-passed' | 'start-too-far' | 'contract-exists' | 'one-time-after-start';
+export type DraftPublishProblem = 'from-passed' | 'from-too-far';
 
 /**
  * Whether the account's draft can be published as it is, given its
- * entitlement now: a new contract needs a start date that billing accepts,
- * and a fee change made before the contract started can't charge one-time
- * fees once it has. A draft that sets up a contract (it has a start date)
- * can't be published once the account is on one.
+ * entitlement now: the day it's to apply from, if it has one, still has to
+ * be one billing accepts.
  */
 export const draftPublishProblem = (
   draft: ComMiloapisBillingV1Alpha1Offer,
   entitlement: ComMiloapisBillingV1Alpha1BillingEntitlement | null | undefined,
   now: Date
 ): DraftPublishProblem | null => {
-  const contract = getContractState(entitlement, now);
-  if (contract) {
-    if (draft.metadata?.annotations?.[CONTRACT_STARTS_AT_ANNOTATION]) return 'contract-exists';
-    if (contract.started && (draft.spec?.chargeTypes ?? []).includes('OneTime')) {
-      return 'one-time-after-start';
-    }
-    return null;
-  }
-  const startsAt = getDraftStartsAt(draft);
-  if (!startsAt) return 'no-start';
-  const problem = contractStartProblem(startsAt, now);
-  return problem === 'past' ? 'start-passed' : problem === 'too-far' ? 'start-too-far' : null;
+  const from = getDraftStartsAt(draft);
+  if (!from) return null;
+  const problem = offerFromProblem(from, entitlement, now);
+  return problem === 'past' ? 'from-passed' : problem === 'too-far' ? 'from-too-far' : null;
 };
 
 export interface ContractFee {
@@ -426,6 +510,30 @@ export const snapshotServiceKey = (line: OfferLine) =>
 /** What tells a contract's fees apart: see ContractFee.name. */
 export const contractFeeName = (line: OfferLine) =>
   line.location ? snapshotServiceKey(line) : line.name;
+
+/**
+ * An Offer without its one-time fees, for a new version of the one an
+ * account is on: those have been charged, and stay charged without it.
+ */
+export const withoutOneTimeFees = (
+  offer: ComMiloapisBillingV1Alpha1Offer
+): ComMiloapisBillingV1Alpha1Offer => {
+  const snapshots = offer.spec?.servicePricings ?? [];
+  const once = new Set(
+    snapshots.filter((s) => s.spec?.chargeType === 'OneTime').map(snapshotServiceKey)
+  );
+  if (once.size === 0) return offer;
+  return {
+    ...offer,
+    spec: {
+      ...offer.spec,
+      servicePricings: snapshots.filter((s) => !once.has(snapshotServiceKey(s))),
+      servicePricingRefs: (offer.spec?.servicePricingRefs ?? []).filter(
+        (ref) => !once.has(snapshotServiceKey(ref))
+      ),
+    } as OfferSpec,
+  };
+};
 
 /** A fee's name with where it's supplied, e.g. "Colocation Rack · us-central-1". */
 export const feeLabel = (label: string, location: string | undefined) =>

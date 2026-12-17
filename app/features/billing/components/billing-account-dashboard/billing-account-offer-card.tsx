@@ -1,4 +1,4 @@
-import { CONTRACT_CURRENCY, isContractResource } from '../../lib/contract';
+import { CONTRACT_CURRENCY, isContractResource, isCustomOfferName } from '../../lib/contract';
 import { getOfferOverrides, type PriceOverride } from '../../lib/offer-overrides';
 import {
   getEntitlementActiveSince,
@@ -81,10 +81,12 @@ export function BillingAccountOfferCard({
     />
   ) : null;
 
-  // A contract's offer is the contract itself, which its own section shows:
+  // The account's own offer has its own section:
   // repeating it here by its resource name adds nothing. The header's menu
   // still switches the account off it.
-  if (entitlement?.spec?.contract) return switchDialog;
+  if (entitlement?.spec?.contract || isCustomOfferName(entitlement?.spec?.offerRef?.name)) {
+    return switchDialog;
+  }
 
   return (
     <SectionAnchor id={BILLING_ACCOUNT_SECTION_IDS.offer}>

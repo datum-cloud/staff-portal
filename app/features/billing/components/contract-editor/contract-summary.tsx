@@ -1,11 +1,7 @@
 import {
   CONTRACT_CURRENCY,
-  contractFirstInvoiceTotal,
-  contractInvoiceDay,
-  contractStartFromDate,
   feeLabel,
   feeTotal,
-  firstInvoiceTotal,
   hasFeesInArrears,
   MAX_CONTRACT_FEES,
   parseDiscount,
@@ -13,7 +9,6 @@ import {
   feeEndsAt,
   parseAmount,
   recurringTotals,
-  startOfUtcDay,
   type FeeBillingTiming,
   type FeeInterval,
 } from '../../lib/contract';
@@ -142,12 +137,9 @@ export function ContractSummary({
   /** Each changed fee waits for its own renewal, rather than the account's next billing date. */
   changesAtRenewal: boolean;
   feeOptions: ListFeeOption[];
-  /** The contract's start, for a change to one; a new contract's is picked. */
+  /** When the account's own offer started, for a change to it. */
   contractStartsAt?: Date;
-  /**
-   * The account's invoice day, for a new contract that may bill on it; for a
-   * change, the set day the contract bills on, if it bills on one.
-   */
+  /** The set day the account's own offer bills on, if it bills on one. */
   invoiceDay?: number;
   /** The account's payment terms, for when invoices are due. */
   netDays?: number;
@@ -156,16 +148,6 @@ export function ContractSummary({
   const rows = (Form.useWatch('fees') as ContractFeeRow[] | undefined) ?? [];
   const listRows = (Form.useWatch('listFees') as ListFeeRowValues[] | undefined) ?? [];
   const usageRows = (Form.useWatch('usage') as UsageRowValues[] | undefined) ?? [];
-  const picked = Form.useWatch('startsAt') as Date | undefined;
-  const billingDay = Form.useWatch('billingDay') as ContractFormValues['billingDay'] | undefined;
-  const billingDayOfMonth = Form.useWatch('billingDayOfMonth') as string | undefined;
-  // The set day it bills on, the invoice day or its own, rather than its start's.
-  const billedOnDay = isSetup
-    ? contractInvoiceDay(
-        { billingDay, billingDayOfMonth: Number.parseInt(billingDayOfMonth ?? '', 10) },
-        { invoiceDayOfMonth: invoiceDay }
-      )
-    : invoiceDay;
   // The contract's fees as a whole: none at all, or too many. Worked out
   // from the form as it is, since the form only re-checks the rule when the
   // contract's own fees change, not when the price list's are ticked, and
@@ -186,7 +168,6 @@ export function ContractSummary({
   const customMeters = meters.filter((row) => row.amounts.some((a) => a.trim() !== '')).length;
 
   const priced = fees.filter((fee) => fee.amount > 0);
-  const hasOneTime = priced.some((fee) => fee.chargeType === 'OneTime');
   const totals = recurringTotals(priced);
   const recurring = recurringTotalsText({
     monthly: totals.monthly > 0 ? formatMoney(totals.monthly, CONTRACT_CURRENCY) : undefined,
@@ -194,34 +175,15 @@ export function ContractSummary({
     annual: totals.annual > 0 ? formatMoney(totals.annual, CONTRACT_CURRENCY) : undefined,
   });
   const inArrears = hasFeesInArrears(priced);
-  const startsAt = picked ? contractStartFromDate(picked) : null;
-  // A contract is charged from its start, however late it's saved. Saved on
-  // or after its start, the account moves onto it then, and each fee billed
-  // in advance is charged from the start to its first billing date after
-  // that, which can take in a period that has already ended.
   const now = new Date();
-  const today = startOfUtcDay(now);
-  const startsToday = isSetup && startsAt?.getTime() === today.getTime();
-  const startedBefore = isSetup && startsAt !== null && startsAt < today;
-  const fullFirst = firstInvoiceTotal(priced);
-  const firstInvoice =
-    isSetup && startsAt ? contractFirstInvoiceTotal(priced, startsAt, now, billedOnDay) : fullFirst;
-  const total = formatMoney(firstInvoice, CONTRACT_CURRENCY);
-  // A first invoice on the start date only when something's billed in advance.
-  // Not shown with a fee on its own dates: it's charged from those, not the
-  // contract's start, and the estimates count every fee from there.
-  const ownDates = priced.some((fee) => fee.datesText);
-  const showFirstInvoice = (isSetup || hasOneTime) && fullFirst > 0 && !ownDates;
-
-  // When the contract's charges will be invoiced: a new contract's from its
-  // first invoice, a change's from today, as if it applied now. The estimate
-  // counts every fee from the contract's start, so it isn't shown when a
-  // changed fee counts from its own renewal and an added one from today.
-  const scheduleStart = isSetup ? startsAt : contractStartsAt;
+  // When a change made by OpenMeter will be invoiced, as if it applied now.
+  // It counts every fee from the offer's start. Billing's own invoices don't:
+  // each fee has its own dates there, and the upcoming invoice shows them.
+  const estimates = !isSetup && !changesAtRenewal;
   const schedule =
-    scheduleStart && !changesAtRenewal && !ownDates
+    estimates && contractStartsAt
       ? contractInvoiceSchedule({
-          startsAt: scheduleStart,
+          startsAt: contractStartsAt,
           fees: priced.map((fee) => ({
             ...fee,
             name: fee.key,
@@ -229,12 +191,10 @@ export function ContractSummary({
           })),
           billsUsage: meters.length > 0,
           netDays,
-          invoiceDay: billedOnDay,
-          // A new contract saved after it starts is invoiced when it's saved.
-          movedAt: isSetup ? now : undefined,
+          invoiceDay,
         })
       : [];
-  const upcoming = isSetup ? schedule : upcomingInvoices(schedule, now);
+  const upcoming = upcomingInvoices(schedule, now);
 
   return (
     <div className="flex flex-col gap-4">
@@ -280,16 +240,16 @@ export function ContractSummary({
                         {fee.datesText}
                       </Text>
                     ) : null}
-                    {fee.periods && scheduleStart && !fee.datesText ? (
+                    {fee.periods && estimates && contractStartsAt ? (
                       <Text size="xs" textColor="muted">
                         <Trans>
                           until{' '}
                           <InlineDate
                             date={feeEndsAt(
-                              scheduleStart,
+                              contractStartsAt,
                               fee.interval,
                               fee.periods,
-                              billedOnDay
+                              invoiceDay
                             ).toISOString()}
                             variant="absolute"
                             format="MMM d, yyyy"
@@ -344,64 +304,15 @@ export function ContractSummary({
 
       {priced.length > 0 ? (
         <div className="bg-muted/40 flex flex-col gap-1 rounded-md border px-3 py-2">
-          {showFirstInvoice ? (
-            <Text as="p" size="sm" weight="medium">
-              {startsToday ? (
-                <Trans>First invoice today: {total}.</Trans>
-              ) : startedBefore && startsAt ? (
-                <Trans>
-                  First invoice today, charged from{' '}
-                  <InlineDate
-                    date={startsAt.toISOString()}
-                    variant="absolute"
-                    format="MMM d, yyyy"
-                    timezone="UTC"
-                  />
-                  : {total}.
-                </Trans>
-              ) : isSetup && startsAt ? (
-                <Trans>
-                  First invoice on{' '}
-                  <InlineDate
-                    date={startsAt.toISOString()}
-                    variant="absolute"
-                    format="MMM d, yyyy"
-                    timezone="UTC"
-                  />
-                  : {total}.
-                </Trans>
-              ) : (
-                <Trans>First invoice: {total}.</Trans>
-              )}
-            </Text>
-          ) : null}
           {recurring ? (
             <Text as="p" size="sm" weight="medium">
-              {showFirstInvoice ? (
-                <Trans>Then {recurring}.</Trans>
-              ) : isSetup ? (
+              {isSetup ? (
                 <Trans>{recurring}.</Trans>
               ) : changesAtRenewal ? (
                 <Trans>{recurring} once each fee renews.</Trans>
               ) : (
                 <Trans>{recurring} from the next billing date.</Trans>
               )}
-            </Text>
-          ) : null}
-          {billedOnDay && isSetup ? (
-            <Text as="p" size="xs" textColor="muted">
-              <Trans>
-                Billed on day {billedOnDay} of each month, so the first period runs from the start
-                date to the next day {billedOnDay} and its recurring fees are prorated.
-              </Trans>
-            </Text>
-          ) : null}
-          {startedBefore ? (
-            <Text as="p" size="xs" textColor="muted">
-              <Trans>
-                The start date has passed, so fees billed in advance are charged from it to their
-                first billing date after you save. That can include a period that has already ended.
-              </Trans>
             </Text>
           ) : null}
           {inArrears ? (
@@ -413,9 +324,16 @@ export function ContractSummary({
             </Text>
           ) : null}
           <Text as="p" size="xs" textColor="muted">
-            <Trans>
-              Before discounts and tax, plus any usage. Check it with a preview once saved.
-            </Trans>
+            {estimates ? (
+              <Trans>
+                Before discounts and tax, plus any usage. Check it with a preview once saved.
+              </Trans>
+            ) : (
+              <Trans>
+                Before discounts and tax, plus any usage. Once it&apos;s published, the upcoming
+                invoice shows what this comes to.
+              </Trans>
+            )}
           </Text>
         </div>
       ) : null}

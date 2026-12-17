@@ -13,6 +13,7 @@ import {
   summarizeInvoiceDrafts,
   summarizeContract,
   summarizeContractDraft,
+  summarizeNextOffer,
   summarizeCreditGrants,
   summarizeEntitlement,
   summarizeFleetAttention,
@@ -941,7 +942,9 @@ export function createBillingTools({ accessToken }: BillingToolDeps) {
                 url: offerRoutes.detail(offerName),
               }
             : null,
-          // Null when the account has no contract.
+          // The offer it moves onto next, when it's due to.
+          nextOffer: summarizeNextOffer(entitlement),
+          // Null when the account isn't on an offer of its own.
           contract: summarizeContract({ account, entitlement, offer, now }),
           // Without its offer the contract has no fees or invoices to show,
           // which mustn't read as a contract that bills nothing.

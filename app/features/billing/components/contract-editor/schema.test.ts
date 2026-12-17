@@ -103,13 +103,12 @@ describe('list fee rows', () => {
 
 describe('buildContractSchema', () => {
   const now = new Date('2026-11-06T12:00:00Z');
+  const anyDay = { earliest: now, problem: () => null };
   const empty: ContractFormValues = {
     fees: [],
     usage: [],
     listFees: [],
     startsAt: undefined,
-    billingDay: 'StartDate',
-    billingDayOfMonth: '',
   };
   const listFee = {
     name: 'cross-connect-v1',
@@ -144,7 +143,7 @@ describe('buildContractSchema', () => {
   };
 
   it('takes renewals as a whole number from 1, or blank for no end', () => {
-    const schema = buildContractSchema(false, true, now);
+    const schema = buildContractSchema(true, now, anyDay);
     expect(schema.safeParse({ ...empty, fees: [{ ...fee, periods: '36' }] }).success).toBe(true);
     expect(schema.safeParse({ ...empty, fees: [{ ...fee, periods: '' }] }).success).toBe(true);
     const result = schema.safeParse({
@@ -159,7 +158,7 @@ describe('buildContractSchema', () => {
   });
 
   it('takes a SKU of letters, numbers, dots, dashes and underscores', () => {
-    const schema = buildContractSchema(false, true, now);
+    const schema = buildContractSchema(true, now, anyDay);
     const parse = (sku: string) => schema.safeParse({ ...empty, fees: [{ ...fee, sku }] });
     expect(parse('').success).toBe(true);
     expect(parse('DC-CAB_01.v2').success).toBe(true);
@@ -168,7 +167,7 @@ describe('buildContractSchema', () => {
   });
 
   it('takes a tax code as billing does: letters, numbers, dots, dashes and underscores', () => {
-    const schema = buildContractSchema(false, true, now);
+    const schema = buildContractSchema(true, now, anyDay);
     const parse = (taxCode: string) => schema.safeParse({ ...empty, fees: [{ ...fee, taxCode }] });
     expect(parse('').success).toBe(true);
     expect(parse('txcd_10103001').success).toBe(true);
@@ -182,7 +181,7 @@ describe('buildContractSchema', () => {
   });
 
   it("takes a recurring fee's interval and timing, and refuses others", () => {
-    const schema = buildContractSchema(false, true, now);
+    const schema = buildContractSchema(true, now, anyDay);
     expect(schema.safeParse({ ...empty, fees: [fee] }).success).toBe(true);
     const result = schema.safeParse({
       ...empty,
@@ -195,7 +194,7 @@ describe('buildContractSchema', () => {
   });
 
   it('needs something to bill: a fee of its own, or one or usage from the price list', () => {
-    const schema = buildContractSchema(false, true, now);
+    const schema = buildContractSchema(true, now, anyDay);
     expect(schema.safeParse(empty).success).toBe(false);
     expect(schema.safeParse({ ...empty, listFees: [listFee] }).success).toBe(true);
     const meter = {
@@ -212,7 +211,7 @@ describe('buildContractSchema', () => {
   });
 
   it("checks a list fee's quantity, discount and customer amount", () => {
-    const schema = buildContractSchema(false, true, now);
+    const schema = buildContractSchema(true, now, anyDay);
     const result = schema.safeParse({
       ...empty,
       listFees: [{ ...listFee, quantity: '0', discount: '120', amount: 'abc' }],
@@ -225,78 +224,31 @@ describe('buildContractSchema', () => {
     ]);
   });
 
-  it('lets a draft leave the start date for later, but not a published contract', () => {
-    let draft = false;
-    const schema = buildContractSchema(true, true, now, () => draft);
-    const values = { ...empty, listFees: [listFee] };
-    expect(schema.safeParse(values).error?.issues.map((i) => i.path.join('.'))).toEqual([
-      'startsAt',
-    ]);
-    draft = true;
-    expect(schema.safeParse(values).success).toBe(true);
-    // A date it does have is still checked.
-    expect(schema.safeParse({ ...values, startsAt: new Date('2000-01-01') }).success).toBe(false);
-  });
-
-  it('takes a start up to 31 days back, in UTC, and up to a year ahead', () => {
-    const schema = buildContractSchema(true, true, now);
-    const values = { ...empty, listFees: [listFee] };
-    const startsOn = (year: number, month: number, day: number) =>
-      schema.safeParse({ ...values, startsAt: new Date(year, month, day) });
-    // 31 days before 6 November 2026 is 6 October.
-    expect(startsOn(2026, 9, 6).success).toBe(true);
-    expect(startsOn(2026, 9, 5).error?.issues.map((i) => i.message)).toEqual([
-      'An offer can start at most 31 days ago.',
-    ]);
-    expect(startsOn(2026, 10, 6).success).toBe(true);
-    expect(startsOn(2027, 10, 6).success).toBe(true);
-  });
-
-  it("refuses a past start by which a fee's renewals would have ended", () => {
-    // 6 October to 6 November is one month: a fee charged for one has ended.
-    const schema = buildContractSchema(true, true, now, undefined, undefined, {
-      invoiceDay: 1,
-      listFeeIntervals: new Map([['cross-connect-v1', 'monthly' as const]]),
+  it('applies from the day picked, when billing takes it, or straight away', () => {
+    const schema = buildContractSchema(true, now, {
+      earliest: new Date('2026-11-01T00:00:00Z'),
+      problem: (from) =>
+        from < new Date('2026-11-01T00:00:00Z')
+          ? 'past'
+          : from > new Date('2027-11-06T00:00:00Z')
+            ? 'too-far'
+            : null,
     });
-    const monthly = { ...fee, interval: 'monthly' as const, periods: '1' };
-    const values = {
-      ...empty,
-      fees: [monthly],
-      listFees: [{ ...listFee, periods: '1' }],
-      startsAt: new Date(2026, 9, 6),
-    };
-    const result = schema.safeParse(values);
-    expect(result.error?.issues.map((i) => i.path.join('.'))).toEqual([
-      'fees.0.periods',
-      'listFees.0.periods',
+    const values = { ...empty, listFees: [listFee] };
+    const messages = (startsAt?: Date) =>
+      schema.safeParse({ ...values, startsAt }).error?.issues.map((i) => i.message) ?? [];
+    expect(messages()).toEqual([]);
+    expect(messages(new Date(2026, 10, 1))).toEqual([]);
+    expect(messages(new Date(2026, 9, 31))).toEqual([
+      'Pick Nov 1, 2026 or later: the account has been invoiced for before then, or was on another offer.',
     ]);
-    expect(result.error?.issues[0].message).toMatch(
-      /^From this start date, the fee's last period ends on Nov 6, 2026, before the offer is set\./
-    );
-    // Two periods, or no end, are still charged.
-    expect(
-      schema.safeParse({ ...values, fees: [{ ...monthly, periods: '2' }], listFees: [] }).success
-    ).toBe(true);
-    // Billed on the 1st, the first period runs to 1 November and one more to 1 December.
-    expect(
-      schema.safeParse({ ...values, listFees: [], billingDay: 'InvoiceDay' as const }).success
-    ).toBe(true);
+    expect(messages(new Date(2028, 0, 1))).toEqual([
+      'An offer can apply from at most 366 days ahead.',
+    ]);
   });
 
-  it('needs a day from the 1st to the 28th for a contract billed on a day of its own', () => {
-    const schema = buildContractSchema(true, true, now, () => true);
-    const values = { ...empty, listFees: [listFee], billingDay: 'DayOfMonth' as const };
-    expect(schema.safeParse(values).error?.issues.map((i) => i.path.join('.'))).toEqual([
-      'billingDayOfMonth',
-    ]);
-    expect(schema.safeParse({ ...values, billingDayOfMonth: '29' }).success).toBe(false);
-    expect(schema.safeParse({ ...values, billingDayOfMonth: '15' }).success).toBe(true);
-    // Another billing day ignores it.
-    expect(schema.safeParse({ ...values, billingDay: 'InvoiceDay' }).success).toBe(true);
-  });
-
-  it("needs the customer's amount for a list fee priced per contract, even in a draft", () => {
-    const schema = buildContractSchema(false, true, now, () => true, new Set(['cage-build-v1']));
+  it("needs the customer's amount for a list fee priced per contract", () => {
+    const schema = buildContractSchema(true, now, anyDay, new Set(['cage-build-v1']));
     const cageBuild = { ...listFee, name: 'cage-build-v1' };
     const result = schema.safeParse({ ...empty, listFees: [cageBuild] });
     expect(result.error?.issues.map((i) => i.path.join('.'))).toEqual(['listFees.0.amount']);
@@ -311,7 +263,7 @@ describe('buildContractSchema', () => {
     const setup = { ...fee, label: 'Cage install', chargeType: 'OneTime' as const };
     const install = { ...listFee, name: 'rack-install-v1' };
     const paths = (values: Partial<ContractFormValues>) =>
-      buildContractSchema(false, true, now)
+      buildContractSchema(true, now, anyDay)
         .safeParse({ ...empty, ...values })
         .error?.issues.map((i) => `${i.path.join('.')}: ${i.message}`) ?? [];
 
@@ -360,7 +312,7 @@ describe('buildContractSchema', () => {
   });
 
   it("ignores rows that aren't ticked", () => {
-    const schema = buildContractSchema(false, true, now);
+    const schema = buildContractSchema(true, now, anyDay);
     expect(
       schema.safeParse({
         ...empty,

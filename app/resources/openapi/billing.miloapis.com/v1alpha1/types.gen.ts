@@ -1458,6 +1458,27 @@ export type ComMiloapisBillingV1Alpha1BillingEntitlement = {
      */
     invoiceDay?: number;
     /**
+     * NextOffer moves the account onto another Offer from a date. Billing
+     * sets offerRef to it then, and clears this. Until it has, it can be
+     * changed or removed, and the upcoming invoice already shows what it
+     * will bill.
+     */
+    nextOffer?: {
+      /**
+       * From is when the Offer applies from, at midnight UTC: usage from then
+       * is priced on it, and its services start then unless they give their
+       * own dates. It can be up to a year ahead. For an account billing
+       * invoices it can also be in the past, back to the start of the current
+       * billing period or when the account's Offer started applying,
+       * whichever is later: usage before that has been invoiced.
+       */
+      from: string;
+      /**
+       * Name of the Offer. It has to be published (GA).
+       */
+      name: string;
+    };
+    /**
      * OfferRef references a cluster-scoped published (GA) Offer.
      */
     offerRef: {

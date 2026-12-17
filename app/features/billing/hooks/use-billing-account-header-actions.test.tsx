@@ -113,7 +113,7 @@ describe('useBillingAccountHeaderActions', () => {
       data: entitlement({ startsAt: '2026-12-01T00:00:00Z' }),
       isSuccess: true,
     });
-    expect(labelText(useActions().contract)).toBe('Edit draft fee change');
+    expect(labelText(useActions().contract)).toBe('Edit draft change');
   });
 
   it('names the action for what it does without a draft', () => {
@@ -124,6 +124,6 @@ describe('useBillingAccountHeaderActions', () => {
       data: entitlement({ startsAt: '2026-12-01T00:00:00Z' }),
       isSuccess: true,
     });
-    expect(labelText(useActions().contract)).toBe('Change offer fees');
+    expect(labelText(useActions().contract)).toBe('Change offer');
   });
 });

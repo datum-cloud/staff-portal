@@ -32,6 +32,7 @@ import { InvoicePreviewDialog } from './billing-account-contract-card';
 import { InlineDate, TableRowsSkeleton } from './card-parts';
 import { ContractFeesCard } from './contract-fees-card';
 import { ContractUsageRatesCard } from './contract-usage-rates-card';
+import { NextOfferNotice } from './next-offer-notice';
 import { OfferVersionSelect } from './offer-version-select';
 import { BadgeState } from '@/components/badge';
 import { EmptyState } from '@/components/empty-state';
@@ -237,6 +238,8 @@ export function BillingAccountContractPage({
           ) : undefined
         }
       />
+
+      <NextOfferNotice orgName={orgName} accountName={accountName} entitlement={entitlement} />
 
       {draft ? (
         <ContractDraftBanner
