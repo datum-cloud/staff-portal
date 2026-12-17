@@ -6,10 +6,12 @@ export const emailQueryKeys = {
 };
 
 /**
- * Reads the EmailTemplates the given emails were sent with, one request per distinct
- * name, cached for the session: templates rarely change, and a page of emails names
- * only a few. A template that can't be read (staff may lack access) is left out, so
- * callers fall back to the template's name. Returns templates keyed by name.
+ * Reads the EmailTemplates the given emails were sent with: one request per distinct
+ * template name, however many rows or cards name it, cached for the session. Templates
+ * rarely change, and a page of emails names only a few. A template staff can't read
+ * (403) or that is gone (404) resolves to null without a toast and is cached like any
+ * other answer, so it isn't asked for again; callers fall back to the template's name.
+ * Returns the templates that could be read, keyed by name.
  */
 export const useEmailTemplatesQuery = (
   names: readonly (string | undefined)[]

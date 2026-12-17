@@ -68,14 +68,21 @@ export type EmailTemplateWithProviderRef = ComMiloapisNotificationV1Alpha1EmailT
   spec?: { providerTemplateRef?: { provider: string; id: string } };
 };
 
-/** Reads one EmailTemplate (cluster-scoped) by name. */
+/**
+ * Reads one EmailTemplate (cluster-scoped) by name, or null when staff can't read it (403)
+ * or it is gone (404). The template only names a row, so those answers fall back quietly:
+ * accepting them as responses keeps them out of the error toast and Sentry. Other
+ * failures still reach the caller and the toast.
+ */
 export const emailTemplateQuery = async (
   name: string,
   signal?: AbortSignal
-): Promise<EmailTemplateWithProviderRef> => {
+): Promise<EmailTemplateWithProviderRef | null> => {
   const response = await readNotificationMiloapisComV1Alpha1EmailTemplate({
     signal,
     path: { name },
+    validateStatus: (status) => (status >= 200 && status < 300) || status === 403 || status === 404,
   });
-  return response.data.data as EmailTemplateWithProviderRef;
+  if (response.status === 403 || response.status === 404) return null;
+  return (response.data?.data ?? null) as EmailTemplateWithProviderRef | null;
 };
