@@ -11,6 +11,7 @@ import {
   type FilterOperator,
   type FilterRule,
   type FilterRuleSet,
+  type FilterScope,
 } from '../../lib/filter-rules';
 import { FilterOptionRow, optionSearchText } from './rich-filter-panel';
 import { ACTION_ICONS } from '@/utils/config/icons.config';
@@ -52,12 +53,17 @@ import { useEffect, useMemo, useState } from 'react';
 const controlClassName =
   'border-input-border h-8 min-h-8 rounded-md bg-transparent px-2.5 py-0 text-sm font-normal shadow-none';
 
-/** Toolbar control: `Filter (n)` opens the rule editor; `×` clears every rule. */
+/**
+ * Toolbar control: `Filter (n)` opens the rule editor; `×` clears every rule.
+ * With a `scope`, the editor starts with the choice of which rows to load,
+ * and `×` puts that back to its default too.
+ */
 export function RuleFilterButton<TData>({
   fields,
   data,
   value,
   onChange,
+  scope,
   disabled = false,
 }: {
   fields: FilterField<TData>[];
@@ -65,11 +71,18 @@ export function RuleFilterButton<TData>({
   data: TData[];
   value: FilterRuleSet;
   onChange: (next: FilterRuleSet) => void;
+  scope?: FilterScope;
   disabled?: boolean;
 }) {
   const { t } = useLingui();
   const [open, setOpen] = useState(false);
-  const activeCount = value.rules.filter(isRuleComplete).length;
+  const scoped = scope !== undefined && scope.value !== scope.defaultValue;
+  const activeCount = value.rules.filter(isRuleComplete).length + (scoped ? 1 : 0);
+
+  const clearAll = () => {
+    onChange({ ...value, rules: [] });
+    if (scoped) scope.onChange(scope.defaultValue);
+  };
 
   const onOpenChange = (next: boolean) => {
     setOpen(next);
@@ -119,6 +132,7 @@ export function RuleFilterButton<TData>({
           // Don't land focus (and its ring) on the first select every open.
           onOpenAutoFocus={(e) => e.preventDefault()}>
           <div className="flex flex-col gap-2">
+            {scope && <ScopeRow scope={scope} />}
             {value.rules.map((rule, index) => (
               <RuleRow
                 key={rule.id}
@@ -151,13 +165,13 @@ export function RuleFilterButton<TData>({
               }>
               {t`Add filter`}
             </Button>
-            {value.rules.length > 0 && (
+            {(value.rules.length > 0 || scoped) && (
               <Button
                 htmlType="button"
                 type="secondary"
                 theme="borderless"
                 size="xs"
-                onClick={() => onChange({ ...value, rules: [] })}>
+                onClick={clearAll}>
                 {t`Clear all filters`}
               </Button>
             )}
@@ -173,9 +187,34 @@ export function RuleFilterButton<TData>({
           aria-label={t`Clear filters`}
           className="border-background size-7 rounded-l-none border-l"
           icon={<ACTION_ICONS.close className="size-3.5" />}
-          onClick={() => onChange({ ...value, rules: [] })}
+          onClick={clearAll}
         />
       )}
+    </div>
+  );
+}
+
+/** The scope's row, lined up with the rule rows under it. */
+function ScopeRow({ scope }: { scope: FilterScope }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="w-16 shrink-0">
+        <Text size="sm" textColor="muted" className="pl-2">
+          {scope.label}
+        </Text>
+      </div>
+      <Select value={scope.value} onValueChange={scope.onChange}>
+        <SelectTrigger className={cn(controlClassName, 'w-40')} aria-label={scope.label}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {scope.options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   );
 }

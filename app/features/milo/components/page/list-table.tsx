@@ -13,6 +13,7 @@ import {
   EMPTY_RULE_SET,
   type FilterField,
   type FilterRuleSet,
+  type FilterScope,
 } from '../../lib/filter-rules';
 import { useActiveNav } from '../../lib/use-active-section';
 import { useEntityNav } from '../../lib/use-entity-nav';
@@ -192,6 +193,8 @@ interface ListTableProps<TData extends RowData> {
   readonly filterLayout?: 'sidebar' | 'inline';
   /** Rule-based filtering (`Where field op value`, AND/OR) behind a Filter button in the search bar. Use instead of `filters`. */
   readonly filterFields?: FilterField<TData>[];
+  /** Which rows the list loads, chosen at the top of the `filterFields` editor (e.g. open or closed posts). */
+  readonly filterScope?: FilterScope;
   /** Sibling views of this section page (e.g. Fraud → Evaluations / Providers / Policy), as segmented tabs in the search bar. */
   readonly views?: ViewTab[];
   /** Horizontal inset: `page` (px-6, main lists) or `tab` (px-4, aligns with a detail page's EntityHeader). Default `page`. */
@@ -227,6 +230,7 @@ export function ListTable<TData extends RowData>({
   loading = false,
   layout = 'card',
   filterFields,
+  filterScope,
   views,
   ...options
 }: ListTableProps<TData>) {
@@ -404,6 +408,7 @@ export function ListTable<TData extends RowData>({
                   data={options.data}
                   value={ruleSet}
                   onChange={setRuleSet}
+                  scope={filterScope}
                   disabled={loading}
                 />
               )}
