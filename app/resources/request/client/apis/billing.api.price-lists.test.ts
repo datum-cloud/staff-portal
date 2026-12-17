@@ -127,6 +127,36 @@ describe('savePriceListDraft', () => {
 });
 
 describe('publishPriceListDraft', () => {
+  it("keeps the public list's labels and annotations, not the draft's", async () => {
+    const publicList = priceList(PUBLIC_PRICE_LIST_NAME, '7', 'Networking');
+    const draft = priceList(PRICE_LIST_DRAFT_NAME, '3', 'Network');
+    withPriceLists([
+      {
+        ...publicList,
+        metadata: {
+          ...publicList.metadata,
+          labels: { 'billing.miloapis.com/audience': 'public' },
+          annotations: { 'example.com/owner': 'pricing' },
+        },
+      },
+      { ...draft, metadata: { ...draft.metadata, labels: { scratch: 'true' } } },
+    ]);
+    vi.mocked(replaceBillingMiloapisComV1Alpha1PriceList).mockResolvedValue(
+      saved(priceList(PUBLIC_PRICE_LIST_NAME, '8', 'Network'))
+    );
+
+    await publishPriceListDraft('3');
+
+    expect(
+      vi.mocked(replaceBillingMiloapisComV1Alpha1PriceList).mock.calls[0][0].body.metadata
+    ).toEqual({
+      name: PUBLIC_PRICE_LIST_NAME,
+      resourceVersion: '7',
+      labels: { 'billing.miloapis.com/audience': 'public' },
+      annotations: { 'example.com/owner': 'pricing' },
+    });
+  });
+
   it("gives the public list the draft's layout, then discards the draft", async () => {
     withPriceLists([
       priceList(PUBLIC_PRICE_LIST_NAME, '7', 'Networking'),

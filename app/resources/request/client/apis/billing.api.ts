@@ -425,10 +425,23 @@ export const priceListDetailQuery = async (name: string): Promise<PriceList | nu
   return response.status === 404 ? null : (response.data?.data ?? null);
 };
 
-const priceListBody = (name: string, spec: PriceListSpec, resourceVersion?: string): PriceList => ({
+/** What a replace keeps from the list it replaces, besides the layout. */
+type KeptMetadata = Pick<NonNullable<PriceList['metadata']>, 'labels' | 'annotations'>;
+
+const priceListBody = (
+  name: string,
+  spec: PriceListSpec,
+  resourceVersion?: string,
+  kept: KeptMetadata = {}
+): PriceList => ({
   apiVersion: 'billing.miloapis.com/v1alpha1',
   kind: 'PriceList',
-  metadata: { name, ...(resourceVersion ? { resourceVersion } : {}) },
+  metadata: {
+    name,
+    ...(resourceVersion ? { resourceVersion } : {}),
+    ...(kept.labels ? { labels: kept.labels } : {}),
+    ...(kept.annotations ? { annotations: kept.annotations } : {}),
+  },
   spec,
 });
 
@@ -441,14 +454,15 @@ const writePriceList = async (
   name: string,
   spec: PriceListSpec,
   resourceVersion: string | undefined,
-  conflictMessage: string
+  conflictMessage: string,
+  kept?: KeptMetadata
 ): Promise<PriceList | undefined> => {
   try {
     const response = resourceVersion
       ? await replaceBillingMiloapisComV1Alpha1PriceList({
           path: { name },
           query: { fieldManager: FIELD_MANAGER },
-          body: priceListBody(name, spec, resourceVersion),
+          body: priceListBody(name, spec, resourceVersion, kept),
         })
       : await createBillingMiloapisComV1Alpha1PriceList({
           query: { fieldManager: FIELD_MANAGER },
@@ -509,7 +523,10 @@ export const publishPriceListDraft = async (draftResourceVersion: string): Promi
     PUBLIC_PRICE_LIST_NAME,
     draft.spec ?? {},
     publicList?.metadata?.resourceVersion,
-    'The public price list changed meanwhile. Reload and publish again.'
+    'The public price list changed meanwhile. Reload and publish again.',
+    // A replace drops what the body leaves out: keep anything that selects or
+    // describes the public list.
+    { labels: publicList?.metadata?.labels, annotations: publicList?.metadata?.annotations }
   );
   // Shown as a leftover draft on the page, to discard by hand.
   await discardPriceListDraft().catch(() => undefined);
