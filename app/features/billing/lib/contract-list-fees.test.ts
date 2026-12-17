@@ -121,6 +121,16 @@ describe('listFeeOptions', () => {
       ['bare-metal.datumapis.com', 'cross-connect-v1', '300.00'],
     ]);
   });
+
+  it('lists only the latest version of each', () => {
+    const versions = ['rack-v9', 'rack-v10', 'rack-v1', 'rack-setup-v1', 'custom'].map((name) =>
+      pricing(name, install)
+    );
+    expect(listFeeOptions(versions).map((o) => o.name)).toEqual(
+      expect.arrayContaining(['rack-v10', 'rack-setup-v1', 'custom'])
+    );
+    expect(listFeeOptions(versions)).toHaveLength(3);
+  });
 });
 
 describe('list fee rows', () => {

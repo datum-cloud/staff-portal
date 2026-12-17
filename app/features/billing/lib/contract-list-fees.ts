@@ -173,15 +173,33 @@ export const withFeeCopies = (
       .map((_, index) => ({ ...option, copy: index + 1 })),
   ]);
 
+/** A pricing's name without its version, and the version: "rack-v2" is rack, 2. */
+const pricingVersion = (pricing: ServicePricing): [string, number] => {
+  const name = pricing.metadata?.name ?? '';
+  const match = /^(.+)-v(\d+)$/.exec(name);
+  return match ? [match[1], Number(match[2])] : [name, 0];
+};
+
 /**
  * The price list's fees, by service, one-time first: list pricings only,
  * leaving out customer fees (with a `basedOn`) and anything made for a
  * contract.
+ *
+ * Pricings can't be changed, so a new price or tax code is a new version
+ * (rack-v2), and the one before stays for the Offers that have it. Only the
+ * latest is offered; an Offer's fee on an earlier one stays among its own.
  */
-export const listFeeOptions = (pricings: ServicePricing[]): ListFeeOption[] =>
-  pricings
+export const listFeeOptions = (pricings: ServicePricing[]): ListFeeOption[] => {
+  const latest = new Map<string, number>();
+  for (const pricing of pricings) {
+    const [name, version] = pricingVersion(pricing);
+    latest.set(name, Math.max(version, latest.get(name) ?? 0));
+  }
+  return pricings
     .flatMap((pricing): ListFeeOption[] => {
       if (pricing.spec?.basedOn || isContractResource(pricing)) return [];
+      const [name, version] = pricingVersion(pricing);
+      if (version !== latest.get(name)) return [];
       const option = feeOptionFromPricing(pricing);
       return option ? [option] : [];
     })
@@ -191,6 +209,7 @@ export const listFeeOptions = (pricings: ServicePricing[]): ListFeeOption[] =>
         (a.chargeType === b.chargeType ? 0 : a.chargeType === 'OneTime' ? -1 : 1) ||
         a.label.localeCompare(b.label)
     );
+};
 
 /** A list fee's row in the contract form. */
 export interface ListFeeRow extends ServiceDatesRow {
