@@ -1,4 +1,5 @@
 import { useEnhancedBreadcrumbs } from './breadcrumb-provider';
+import { type PortalFeature, useFeatureCheck } from '@/hooks/use-features';
 import { ACTION_ICONS } from '@/utils/config/icons.config';
 import {
   BreadcrumbEllipsis,
@@ -23,6 +24,8 @@ import { Link, useLocation } from 'react-router';
 export interface BreadcrumbSwitcherOption {
   label: React.ReactNode;
   path: string;
+  /** Left out of the dropdown where this feature is off. */
+  feature?: PortalFeature;
 }
 
 export interface BreadcrumbItem {
@@ -173,6 +176,8 @@ export function Breadcrumb({
  */
 function BreadcrumbSwitcher({ item }: { item: BreadcrumbItem }) {
   const { pathname } = useLocation();
+  const isEnabled = useFeatureCheck();
+  const options = item.switcher?.filter((opt) => isEnabled(opt.feature));
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className="hover:bg-accent hover:text-foreground flex items-center gap-0.5 rounded-sm px-1 transition-colors">
@@ -185,7 +190,7 @@ function BreadcrumbSwitcher({ item }: { item: BreadcrumbItem }) {
         // Don't restore focus to the trigger on close — the returned focus shows
         // its focus-visible outline, which reads as a stray border after a click.
         onCloseAutoFocus={(e) => e.preventDefault()}>
-        {item.switcher?.map((opt) => {
+        {options?.map((opt) => {
           const active = pathname === opt.path || pathname.startsWith(opt.path + '/');
           return (
             <DropdownMenuItem key={opt.path} asChild>
