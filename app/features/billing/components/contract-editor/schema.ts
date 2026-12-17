@@ -164,6 +164,7 @@ const serviceDatesFields = {
 const listFeeRowSchema = z.object({
   name: z.string(),
   location: z.string().optional(),
+  copy: z.number().optional(),
   selected: z.boolean(),
   quantity: z.string(),
   discount: z.string(),
@@ -453,6 +454,7 @@ export const fromUsageRowValues = (row: UsageRowValues, listAmounts: string[]): 
 export const toListFeeRowValues = (row: ListFeeRow): ListFeeRowValues => ({
   name: row.name,
   location: row.location,
+  copy: row.copy,
   selected: row.selected,
   quantity: row.quantity,
   discount: row.discount,
