@@ -1,3 +1,4 @@
+import type { ListFeeOption } from '../../lib/contract-list-fees';
 import { emptyLineFormValues, type LineFormValues } from '../../lib/invoice-drafts';
 import { buildLineSchema } from './schema';
 import { describe, expect, it, vi } from 'vitest';
@@ -19,8 +20,8 @@ const valid: LineFormValues = {
 };
 
 /** The form's errors, by field. */
-const errors = (overrides: Partial<LineFormValues>) => {
-  const result = buildLineSchema(now).safeParse({ ...valid, ...overrides });
+const errors = (overrides: Partial<LineFormValues>, item?: ListFeeOption) => {
+  const result = buildLineSchema(now, () => item).safeParse({ ...valid, ...overrides });
   if (result.success) return {};
   return Object.fromEntries(result.error.issues.map((issue) => [issue.path[0], issue.message]));
 };
@@ -36,6 +37,20 @@ describe('buildLineSchema', () => {
       description: 'Describe the line, as the invoice will show it.',
       unitAmount: 'Enter a price per unit, such as 250.00.',
     });
+  });
+
+  it('needs a location for an item sold by location', () => {
+    const rack = { locations: ['east', 'west'] } as ListFeeOption;
+    expect(errors({}, rack)).toEqual({ location: "Pick where it's supplied." });
+    expect(errors({ location: 'east' }, rack)).toEqual({});
+  });
+
+  it('asks why a line is not taxed, unless its item never is', () => {
+    const item = (tax: ListFeeOption['tax']) =>
+      ({ locations: [] as string[], tax }) as ListFeeOption;
+    expect(errors({ notTaxable: true }, item({ code: 'txcd_20030000' }))).toHaveProperty('note');
+    expect(errors({ notTaxable: true }, item({ code: 'txcd_00000000' }))).toEqual({});
+    expect(errors({ notTaxable: true }, item({ taxable: false }))).toEqual({});
   });
 
   it('takes quantities with up to two decimal places', () => {

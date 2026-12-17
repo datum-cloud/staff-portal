@@ -1,4 +1,5 @@
 import type { BillingEntitlement } from '../utils';
+import type { ListFeeOption } from './contract-list-fees';
 import {
   addDays,
   billingPeriodContaining,
@@ -31,6 +32,14 @@ export const NONTAXABLE_TAX_CODE = 'txcd_00000000';
 
 /** Set on an entitlement once billing, not OpenMeter, builds the account's invoices. */
 export const INVOICE_RUN_CONDITION = 'InvoiceRun';
+
+/** Whether a catalog item is never taxed, by its price's own tax settings. */
+export const isNeverTaxed = (item: ListFeeOption | undefined): boolean =>
+  item?.tax?.taxable === false || item?.tax?.code === NONTAXABLE_TAX_CODE;
+
+/** Whether a catalog item is taxed where it's supplied, which its own tax code goes with. */
+export const isTaxedAtFacility = (item: ListFeeOption | undefined): boolean =>
+  item?.tax?.location === 'Facility';
 
 /** Whether billing builds the account's invoices, so it has an upcoming one to add lines to. */
 export const isInvoicedByBilling = (entitlement: BillingEntitlement | null | undefined): boolean =>
@@ -162,6 +171,8 @@ export interface LineFormValues {
    * name; empty until one is picked.
    */
   item: string;
+  /** The Location it's supplied at, for an item sold by location. */
+  location: string;
   description: string;
   quantity: string;
   unitAmount: string;
@@ -179,6 +190,7 @@ export interface LineFormValues {
 
 export const emptyLineFormValues = (): LineFormValues => ({
   item: '',
+  location: '',
   description: '',
   quantity: '1',
   unitAmount: '',
@@ -205,20 +217,25 @@ export const linePeriod = (line: InvoiceDraftLine): ServicePeriod | undefined =>
 /**
  * The staff line to send from the form. Billing works out its amount and
  * discount, sets its SKU and who added it, and stores the account's current
- * billing period when no dates are chosen.
+ * billing period when no dates are chosen. It names a line supplied
+ * somewhere after its item and the city, unless staff wrote their own
+ * description.
  */
-export const lineFromForm = (values: LineFormValues): InvoiceDraftLine => {
+export const lineFromForm = (values: LineFormValues, item?: ListFeeOption): InvoiceDraftLine => {
   const servicePricing = catalogPricingName(values.item);
   const unit = values.pricingUnit.trim();
   const discountPercent = values.discountPercent.trim();
   const taxCode = values.notTaxable ? NONTAXABLE_TAX_CODE : values.taxCode.trim();
   const note = values.note.trim();
-  const line: Omit<InvoiceDraftLine, 'amount'> = {
+  const { location } = values;
+  const description = values.description.trim();
+  const line: Omit<InvoiceDraftLine, 'amount' | 'description'> & { description?: string } = {
     source: 'Staff',
-    description: values.description.trim(),
+    ...(location && description === item?.label ? {} : { description }),
     quantity: decimalText(values.quantity),
     unitAmount: priceText(values.unitAmount),
     ...(servicePricing ? { servicePricing } : {}),
+    ...(location ? { location } : {}),
     ...(unit ? { unit } : {}),
     ...(discountPercent ? { discountPercent: decimalText(discountPercent) } : {}),
     ...(taxCode ? { taxCode } : {}),
@@ -244,6 +261,7 @@ export const formFromLine = (line: InvoiceDraftLine): LineFormValues => {
     item: line.servicePricing
       ? `${CATALOG_ITEM_PREFIX}${line.servicePricing}`
       : (line.description ?? ''),
+    location: line.location ?? '',
     description: line.description ?? '',
     quantity: line.quantity ?? '',
     unitAmount: line.unitAmount ?? '',
