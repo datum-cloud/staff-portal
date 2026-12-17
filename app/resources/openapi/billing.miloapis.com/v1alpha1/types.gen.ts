@@ -2231,6 +2231,14 @@ export type ComMiloapisBillingV1Alpha1InvoiceDraft = {
        */
       rate?: string;
       /**
+       * Location is the Milo Location the line's service is supplied at, when
+       * it's at one. The description says where that is. A line whose
+       * servicePricing is taxed at the facility is taxed there. On a Staff
+       * line it's one of those the servicePricing is sold at, and required
+       * when it lists any.
+       */
+      location?: string;
+      /**
        * ServiceKey is the key of the Offer line the line bills, or the
        * service its usage was under.
        */
@@ -3575,6 +3583,15 @@ export type ComMiloapisBillingV1Alpha1Offer = {
            * chooses it. Omitted, the billing profile's default code applies.
            */
           code?: string;
+          /**
+           * Location is whose address the charge is taxed at. Customer, the
+           * default, suits what's used from anywhere. Facility is for what's
+           * delivered at a place, such as rack space and power: each line is
+           * taxed at the facility behind its Location, whatever the customer's
+           * address. A fee taxed there has to list its locations. The facility's
+           * address is the invoicing provider's, and nobody else sees it.
+           */
+          location?: 'Customer' | 'Facility';
           /**
            * Taxable is false for a charge that's never taxed, wherever the
            * customer is. Omitted, the charge is taxable.
@@ -5006,6 +5023,15 @@ export type ComMiloapisBillingV1Alpha1ServicePricing = {
        * chooses it. Omitted, the billing profile's default code applies.
        */
       code?: string;
+      /**
+       * Location is whose address the charge is taxed at. Customer, the
+       * default, suits what's used from anywhere. Facility is for what's
+       * delivered at a place, such as rack space and power: each line is
+       * taxed at the facility behind its Location, whatever the customer's
+       * address. A fee taxed there has to list its locations. The facility's
+       * address is the invoicing provider's, and nobody else sees it.
+       */
+      location?: 'Customer' | 'Facility';
       /**
        * Taxable is false for a charge that's never taxed, wherever the
        * customer is. Omitted, the charge is taxable.
