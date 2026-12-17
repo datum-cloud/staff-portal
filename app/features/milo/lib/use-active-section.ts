@@ -1,5 +1,6 @@
 import { NAV_SECTIONS, type NavSection, type NavSubItem } from './nav-config';
 import { usePluginNavItems } from './use-plugin-nav-items';
+import { type FeatureCheck, useFeatureCheck } from '@/hooks/use-features';
 import { useMemo } from 'react';
 import { useLocation } from 'react-router';
 
@@ -44,12 +45,36 @@ export interface ActiveNav {
  * lands under Operations rather than minting its own top-level section, so
  * the navbar stays bounded regardless of plugin count. The one place both
  * regions (`MiloMainNav`, `MiloMobileMenu`) and `useActiveNav` read the
- * section list from, so plugin nav entries stay in sync everywhere.
+ * section list from, so plugin nav entries stay in sync everywhere. Entries
+ * for a feature this deployment doesn't have are left out.
  */
 export function useNavSections(): NavSection[] {
   const pluginItems = usePluginNavItems();
+  const isEnabled = useFeatureCheck();
 
-  return useMemo(() => withPluginNavItems(NAV_SECTIONS, pluginItems), [pluginItems]);
+  return useMemo(
+    () => withPluginNavItems(withEnabledFeatures(NAV_SECTIONS, isEnabled), pluginItems),
+    [pluginItems, isEnabled]
+  );
+}
+
+/** `sections` without the sub-nav items whose `feature` is off (pure; see {@link useNavSections}). */
+export function withEnabledFeatures(sections: NavSection[], isEnabled: FeatureCheck): NavSection[] {
+  const keep = (items: NavSubItem[]): NavSubItem[] =>
+    items
+      .filter((item) => isEnabled(item.feature))
+      .map((item) => (item.children ? { ...item, children: keep(item.children) } : item));
+
+  return sections.map((section) => {
+    if (!section.subNav) return section;
+    return {
+      ...section,
+      subNav: {
+        ...section.subNav,
+        groups: section.subNav.groups.map((group) => ({ ...group, items: keep(group.items) })),
+      },
+    };
+  });
 }
 
 /** `sections` with `pluginItems` appended to Operations' first group (pure; see {@link useNavSections}). */

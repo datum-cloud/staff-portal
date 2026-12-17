@@ -11,6 +11,7 @@ import { createSentryTools } from './sentry-tools';
 import { createSpendTools } from './spend-tools';
 import { createUtilityTools } from './utility-tools';
 import { createWikiTools } from './wiki-tools';
+import { env } from '@/utils/config/env.server';
 
 interface ToolDeps {
   accessToken: string;
@@ -24,7 +25,8 @@ export function createAssistantTools({ accessToken }: ToolDeps) {
     ...createResourceTools({ accessToken }),
     ...createActivityTools({ accessToken }),
     ...createFraudTools({ accessToken }),
-    ...createFeedbackTools({ accessToken }),
+    // Only where the feedback service is deployed (see FEEDBACK_ENABLED).
+    ...(env.feedbackEnabled ? createFeedbackTools({ accessToken }) : {}),
     ...createMetricsTools({ accessToken }),
     ...createSentryTools(),
     ...createClusterTools(),

@@ -4391,7 +4391,7 @@ msgstr "Feed"
 #: app/features/feedback/components/submission-list.tsx:77
 #: app/routes/customer/breadcrumb-switchers.tsx:20
 #: app/routes/customer/feedback/index.tsx:7
-#: app/routes/customer/feedback/layout.tsx:8
+#: app/routes/customer/feedback/layout.tsx:11
 msgid "Feedback"
 msgstr "Feedback"
 
@@ -4407,6 +4407,10 @@ msgstr "Feedback by Organization"
 #: app/features/feedback/components/submission-review.tsx:427
 msgid "Feedback deleted"
 msgstr "Feedback deleted"
+
+#: app/routes/customer/feedback/layout.tsx:28
+msgid "Feedback isn't available here"
+msgstr "Feedback isn't available here"
 
 #: app/features/feedback/components/submission-review.tsx:118
 msgid "Feedback not found. It may have been moved to security or deleted."
@@ -9940,6 +9944,10 @@ msgstr "The end can't be before the start."
 #: app/features/feedback/components/submission-review.tsx:203
 msgid "The feedback service hasn't set up this feedback's review yet. It can be decided once it has, usually within seconds."
 msgstr "The feedback service hasn't set up this feedback's review yet. It can be decided once it has, usually within seconds."
+
+#: app/routes/customer/feedback/layout.tsx:29
+msgid "The feedback service isn't running in this environment."
+msgstr "The feedback service isn't running in this environment."
 
 #: app/features/billing/components/contract-editor/billing-day-field.tsx:46
 msgid "The first invoice covers the <0/> to the <1/>. After that, every invoice covers a whole month, the <2/> to the <3/>."

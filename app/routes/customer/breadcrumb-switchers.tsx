@@ -17,5 +17,5 @@ export const customerSectionSwitcher: BreadcrumbSwitcherOption[] = [
   { label: <Trans>Resources</Trans>, path: resourceRoutes.root() },
   { label: <Trans>Billing Accounts</Trans>, path: billingAccountRoutes.list() },
   { label: <Trans>Fraud &amp; Abuse</Trans>, path: fraudRoutes.root() },
-  { label: <Trans>Feedback</Trans>, path: feedbackRoutes.root() },
+  { label: <Trans>Feedback</Trans>, path: feedbackRoutes.root(), feature: 'feedback' },
 ];
