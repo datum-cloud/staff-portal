@@ -11936,7 +11936,7 @@ msgstr "You can lower this to {floor}. The rest comes from the platform or GitOp
 msgid "You do not have permission to view service configurations."
 msgstr "You do not have permission to view service configurations."
 
-#: app/features/milo/components/context-bar/milo-context-bar.tsx:15
+#: app/features/milo/components/context-bar/milo-context-bar.tsx:20
 msgid "You're here:"
 msgstr "You're here:"
 
