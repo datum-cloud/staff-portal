@@ -3,7 +3,12 @@ import { Breadcrumb, useEnhancedBreadcrumbs } from '@/components/breadcrumb';
 import { Text } from '@datum-cloud/datum-ui/typography';
 import { Trans } from '@lingui/react/macro';
 
-export function MiloContextBar() {
+/**
+ * The breadcrumb row under the navbar. `slotRef` receives the empty element
+ * at its right end, which pages fill through `useContextBarSlot` (see
+ * `MiloShell`).
+ */
+export function MiloContextBar({ slotRef }: { slotRef?: (el: HTMLDivElement | null) => void }) {
   const items = useEnhancedBreadcrumbs();
 
   return (
@@ -19,6 +24,11 @@ export function MiloContextBar() {
         listClassName="text-xs font-normal [&_*]:font-normal [&_a]:text-muted-foreground [&_[aria-current=page]]:text-muted-foreground"
         separator="/"
       />
+      {/* Right-hand slot: one muted line that truncates. The ref'd element is
+          `contents`, so what a page portals in lays out as this Text's own line. */}
+      <Text as="div" size="xs" textColor="muted" ellipsis className="ml-auto min-w-0">
+        <div ref={slotRef} data-context-bar-slot="" className="contents" />
+      </Text>
     </div>
   );
 }

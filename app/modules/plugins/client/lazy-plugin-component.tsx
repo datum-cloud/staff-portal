@@ -12,8 +12,9 @@
  * a render-created `React.lazy`, so component identity is stable and no
  * component is constructed during render.
  */
-import { toPluginCurrentUser } from './current-user';
+import { toPluginComponentProps } from './component-props';
 import { loadPluginComponent, type PluginRemoteRef } from './federation-host';
+import { useContextBarSlot } from '@/features/milo/lib/context-bar-slot';
 import type { PluginComponentProps } from '@/modules/plugins/types';
 import { useApp } from '@/providers/app.provider';
 import {
@@ -91,7 +92,8 @@ function ResolvedPluginComponent({
  *
  * Every plugin component is rendered with {@link PluginComponentProps}: the
  * signed-in staff member as `currentUser`, in the same shape and with the same
- * values the host's own Activity UI uses.
+ * values the host's own Activity UI uses, and the context bar's right-hand
+ * slot as `contextBarSlot`.
  */
 export function LazyPluginComponent({
   pluginRef,
@@ -104,9 +106,10 @@ export function LazyPluginComponent({
 }) {
   const mounted = useHasMounted();
   const { user } = useApp();
+  const contextBarSlot = useContextBarSlot();
   const props = useMemo<PluginComponentProps>(
-    () => ({ currentUser: toPluginCurrentUser(user) }),
-    [user]
+    () => toPluginComponentProps(user, contextBarSlot),
+    [user, contextBarSlot]
   );
 
   if (!mounted) return <>{fallback}</>;

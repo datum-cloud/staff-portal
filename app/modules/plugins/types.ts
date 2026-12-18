@@ -329,10 +329,18 @@ export interface PluginCurrentUser {
  * measuring. The marker may also sit deeper inside the page, as long as
  * everything between it and the page root is a growing flex column too.
  * Pages without it render at their natural height, as before.
+ *
+ * **Context bar status.** `contextBarSlot` is an empty element at the right
+ * end of the breadcrumb row. A page may `createPortal` one short line into it
+ * (a count, a sync time); the host styles it as one muted `text-xs` line that
+ * truncates. It is `null` before the bar mounts, outside the Milo shell, and
+ * on an older host, so render nothing then.
  */
 export interface PluginComponentProps {
   /** The signed-in staff member; `undefined` when unknown (or on an older host). */
   currentUser?: PluginCurrentUser;
+  /** The context bar's right-hand slot, a portal target; see above. */
+  contextBarSlot?: HTMLElement | null;
 }
 
 /**
