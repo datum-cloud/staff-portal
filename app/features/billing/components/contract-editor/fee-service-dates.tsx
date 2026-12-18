@@ -15,8 +15,6 @@ import { createContext, useContext } from 'react';
 export const ServiceDatesContext = createContext<{
   /** The account's invoice day, once it has one. */
   invoiceDay?: number;
-  /** A new contract's fees start with it, and a changed one's when it's published. */
-  isSetup: boolean;
 } | null>(null);
 
 export const useServiceDates = () => useContext(ServiceDatesContext);
@@ -56,7 +54,7 @@ export function FeeServiceDates({ prefix }: { prefix: string }) {
   const lastDay = Form.useWatch(`${prefix}lastDay`) as string | undefined;
   if (!context) return null;
 
-  const { invoiceDay, isSetup } = context;
+  const { invoiceDay } = context;
   const start = day(startDate);
   const first =
     renewsOn === 'date' ? day(firstPeriodDate) : start ? defaultFirstPeriod(start) : undefined;
@@ -95,7 +93,7 @@ export function FeeServiceDates({ prefix }: { prefix: string }) {
               name={`${prefix}startDate`}
               label={t`Starts`}
               tooltip={t`The day the customer gets it, in UTC. It can be up to a year ago.`}>
-              <UtcDayPicker placeholder={isSetup ? t`With the offer` : t`When published`} />
+              <UtcDayPicker placeholder={t`With the offer`} />
             </Form.Field>
             <Form.Field name={`${prefix}renewsOn`} label={t`Renews on`}>
               <Form.Select>

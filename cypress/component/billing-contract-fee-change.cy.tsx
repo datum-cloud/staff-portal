@@ -13,6 +13,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 // An account three months into a contract, with two fees of its own and one
 // from the price list. All of it is made up.
 const OFFER = 'contract-halcyon-billing-20260901000000';
+const NEXT = 'contract-halcyon-billing-20261203000000';
 
 const ok = (data: unknown, statusCode = 200) => ({
   statusCode,
@@ -59,15 +60,37 @@ const pricing = (name: string, spec: Record<string, unknown>) => ({
   spec,
 });
 
-const entitlement = (invoicedByBilling: boolean, offerName = OFFER) => ({
-  metadata: { name: 'halcyon-default', namespace: 'organization-halcyon' },
+interface Plan {
+  /** The Offer the account is on; its own one by default. */
+  offerName?: string;
+  nextOffer?: { name: string; from: string };
+  /** A contract around its offer, from before offers had none. */
+  contract?: boolean;
+}
+
+const entitlement = (
+  invoicedByBilling: boolean,
+  { offerName = OFFER, nextOffer, contract = false }: Plan = {}
+) => ({
+  metadata: {
+    name: 'halcyon-default',
+    namespace: 'organization-halcyon',
+    creationTimestamp: '2026-09-01T00:00:00Z',
+  },
   spec: {
     billingAccountRef: { name: 'halcyon-billing' },
     offerRef: { name: offerName },
-    ...(offerName === OFFER ? { contract: { startsAt: '2026-09-01T00:00:00Z' } } : {}),
+    ...(nextOffer ? { nextOffer } : {}),
+    ...(contract ? { contract: { startsAt: '2026-09-01T00:00:00Z' } } : {}),
   },
   status: {
     conditions: [{ type: 'InvoiceRun', status: invoicedByBilling ? 'True' : 'False' }],
+    offers: [{ name: offerName, from: '2026-09-01T00:00:00Z' }],
+    invoiceSchedule: {
+      day: 1,
+      periodStart: '2026-12-01T00:00:00Z',
+      nextInvoiceDate: '2027-01-01T00:00:00Z',
+    },
   },
 });
 
@@ -76,7 +99,7 @@ const openEditor = (
   invoicedByBilling: boolean,
   current: ReturnType<typeof line>[],
   pricings: ReturnType<typeof pricing>[],
-  offerName = OFFER
+  plan: Plan = {}
 ) => {
   const offer = {
     metadata: { name: OFFER },
@@ -93,7 +116,7 @@ const openEditor = (
   cy.intercept(
     'GET',
     '**/billingentitlements*',
-    ok({ items: [entitlement(invoicedByBilling, offerName)] })
+    ok({ items: [entitlement(invoicedByBilling, plan)] })
   );
   cy.intercept('GET', '**/servicepricings*', ok({ items: pricings }));
   cy.intercept('GET', '**/services*', ok({ items: [] }));
@@ -101,7 +124,7 @@ const openEditor = (
   cy.intercept('GET', /\/offers\/[^?]+/, (req) =>
     req.reply(
       ok(
-        req.url.includes(OFFER) || !saved
+        req.url.includes(OFFER) || req.url.includes(NEXT) || !saved
           ? offer
           : { ...saved, spec: { ...saved.spec, servicePricings: saved.spec.servicePricingRefs } }
       )
@@ -113,7 +136,7 @@ const openEditor = (
     req.reply(ok(req.body, 201));
   }).as('offer');
   cy.intercept('PATCH', '**/offers/*', (req) => req.reply(ok(saved)));
-  cy.intercept('PATCH', '**/billingentitlements/*', ok(entitlement(invoicedByBilling)));
+  cy.intercept('PATCH', '**/billingentitlements/*', ok(entitlement(invoicedByBilling))).as('move');
 
   client.setConfig({ axios: httpClient });
   const router = createMemoryRouter(
@@ -304,8 +327,7 @@ describe('Changing a contract’s fees', () => {
 
   it('says a one-time fee is charged on its date', () => {
     const install = { ...monthly('Rack install', '500.00'), chargeType: 'OneTime' };
-    // Not offered on a change yet, so from an account without its own offer.
-    openEditor(true, [], [pricing('install-v1', install)], 'payg-v7');
+    openEditor(true, [], [pricing('install-v1', install)]);
     cy.contains('label', 'Rack install').click();
     cy.contains('button', 'Item options').click();
     cy.contains('so it goes on the next invoice').should('be.visible');
@@ -319,6 +341,77 @@ describe('Changing a contract’s fees', () => {
     cy.contains('Dec 4, 2026').should('be.visible');
     cy.contains('so it goes on the next invoice').should('not.exist');
     cy.screenshot('one-time-supply-date', { capture: 'viewport' });
+  });
+
+  describe('moving the account onto its offer', () => {
+    const rack = monthly('Rack', '900.00');
+    const pickFrom = (day: string) => {
+      cy.contains('button', 'Today').click();
+      cy.get('[role="gridcell"]:not([data-outside]) button')
+        .contains(new RegExp(`^${day}$`))
+        .click();
+      cy.get('[role="grid"]').should('not.exist');
+    };
+    const moved = () => cy.get('@move').its('request.body');
+    const offerMade = () => cy.get('@offer').its('request.body.metadata.name');
+
+    it('gives an account on the default offer its own from a day, without a contract', () => {
+      openEditor(true, [], [pricing('rack-v1', rack)], { offerName: 'payg-v7' });
+      cy.contains('Set up offer').should('be.visible');
+      cy.contains('Bills on').should('not.exist');
+      cy.contains('label', 'Rack').click();
+      pickFrom('10');
+      cy.screenshot('offer-applies-from', { capture: 'viewport' });
+      publish();
+      offerMade().then((name) => {
+        moved().should('deep.equal', {
+          spec: { nextOffer: { name, from: '2026-12-10T00:00:00Z' } },
+        });
+      });
+    });
+
+    it('moves it straight away without one', () => {
+      openEditor(true, [], [pricing('rack-v1', rack)], { offerName: 'payg-v7' });
+      cy.contains('label', 'Rack').click();
+      publish();
+      offerMade().then((name) => {
+        moved().should('deep.equal', { spec: { offerRef: { name }, nextOffer: null } });
+      });
+    });
+
+    it('adds a one-time fee to it, without the ones it has charged', () => {
+      const once = (name: string) => ({ ...monthly(name, '500.00'), chargeType: 'OneTime' });
+      openEditor(
+        true,
+        [line('rack-v1', rack), line('install-v1', once('Rack install'))],
+        [
+          pricing('rack-v1', rack),
+          pricing('install-v1', once('Rack install')),
+          pricing('cage-v1', once('Cage build')),
+        ]
+      );
+      cy.contains('1 of 3 ticked').should('be.visible');
+      // The same install again is another charge, so it's the customer's own.
+      cy.contains('label', 'Rack install').click();
+      publish().should((refs) => {
+        const names = (refs as { name: string }[]).map(({ name }) => name);
+        expect(names).to.have.length(2);
+        expect(names).to.include('rack-v1');
+        expect(names).not.to.include('install-v1');
+      });
+      cy.get('@price').its('request.body.spec').should('include', { basedOn: 'install-v1' });
+    });
+
+    it('starts a change from the offer still to come, on its day', () => {
+      openEditor(true, [line('rack-v1', rack)], [pricing('rack-v1', rack)], {
+        offerName: 'payg-v7',
+        nextOffer: { name: NEXT, from: '2026-12-20T00:00:00Z' },
+      });
+      cy.contains('Change offer').should('be.visible');
+      cy.contains('1 of 1 ticked').should('be.visible');
+      cy.contains('button', 'Dec 20, 2026').should('be.visible');
+      cy.contains('button', 'Publish').should('be.disabled');
+    });
   });
 
   describe('charging the same list fee more than once', () => {

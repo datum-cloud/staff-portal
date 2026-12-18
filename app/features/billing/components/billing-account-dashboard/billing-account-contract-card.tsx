@@ -18,6 +18,7 @@ import {
   type ScheduledInvoice,
 } from '../../lib/contract-schedule';
 import { invoiceForBillingDate } from '../../lib/contract-view';
+import { isInvoicedByBilling } from '../../lib/invoice-drafts';
 import { formatUnitPrice, parseUnitPrice } from '../../lib/invoice-line-values';
 import {
   DEFAULT_SERVICE_PRICING_NAMESPACE,
@@ -50,7 +51,6 @@ import {
   usePreviewNextInvoiceMutation,
   useServiceListQuery,
   useServicePricingListQuery,
-  type ContractDraftPreview,
   type InvoiceRequest,
 } from '@/resources/request/client';
 import { ACTION_ICONS } from '@/utils/config/icons.config';
@@ -113,6 +113,7 @@ export function BillingAccountContractCard({
   const accountName = account.metadata?.name ?? '';
   const contract = getContractState(entitlement, now);
   const invoiceDay = contractInvoiceDay(contract, account.spec?.paymentTerms);
+  const invoicedByBilling = isInvoicedByBilling(entitlement);
   const offerQuery = useOfferDetailQuery(entitlement?.spec?.offerRef?.name ?? '');
 
   return (
@@ -130,12 +131,16 @@ export function BillingAccountContractCard({
                   href={billingAccountRoutes.contract.edit(orgName, accountName)}
                   icon={<Icon icon={ACTION_ICONS.edit} size={14} />}
                   iconPosition="right">
-                  <Trans>Change fees</Trans>
+                  <Trans>Change offer</Trans>
                 </LinkButton>
               )
             }>
             <div className="flex flex-col gap-3">
-              <ContractDates contract={contract} invoiceDay={invoiceDay} />
+              <ContractDates
+                contract={contract}
+                invoiceDay={invoiceDay}
+                invoicedByBilling={invoicedByBilling}
+              />
               {offerQuery.isLoading ? (
                 <Skeleton className="h-10 w-full rounded" />
               ) : offerQuery.data ? (
@@ -147,20 +152,24 @@ export function BillingAccountContractCard({
                     summarize
                     chargedOneTime={contract.started}
                   />
-                  <div className="border-t pt-3">
-                    <ContractScheduleList
-                      upcoming={upcomingInvoices(
-                        contractInvoiceSchedule({
-                          startsAt: contract.startsAt,
-                          fees: getContractFees(offerQuery.data),
-                          billsUsage: offerBillsUsage(offerQuery.data),
-                          netDays: getEffectiveNetDays(account),
-                          invoiceDay,
-                        }),
-                        now
-                      )}
-                    />
-                  </div>
+                  {/* Each fee has its own dates where billing invoices: the
+                  upcoming invoice shows what it comes to. */}
+                  {invoicedByBilling ? null : (
+                    <div className="border-t pt-3">
+                      <ContractScheduleList
+                        upcoming={upcomingInvoices(
+                          contractInvoiceSchedule({
+                            startsAt: contract.startsAt,
+                            fees: getContractFees(offerQuery.data),
+                            billsUsage: offerBillsUsage(offerQuery.data),
+                            netDays: getEffectiveNetDays(account),
+                            invoiceDay,
+                          }),
+                          now
+                        )}
+                      />
+                    </div>
+                  )}
                 </>
               ) : (
                 <CardMessage className="py-0">
@@ -185,8 +194,16 @@ export function BillingAccountContractCard({
   );
 }
 
-function BillingDay({ contract, invoiceDay }: { contract: ContractState; invoiceDay?: number }) {
+interface ContractDatesProps {
+  contract: ContractState;
+  invoiceDay?: number;
+  /** Billing invoices the account, each fee for its own periods. */
+  invoicedByBilling: boolean;
+}
+
+function BillingDay({ contract, invoiceDay, invoicedByBilling }: ContractDatesProps) {
   const day = contractBillingDay(contract.startsAt, invoiceDay);
+  if (invoicedByBilling) return <Trans>Invoiced on day {day} of each month.</Trans>;
   if (invoiceDay && contract.billingDay === 'DayOfMonth') {
     return <Trans>Bills on day {day} of each month; the first month is prorated.</Trans>;
   }
@@ -205,7 +222,8 @@ function BillingDay({ contract, invoiceDay }: { contract: ContractState; invoice
   );
 }
 
-function ContractDates({ contract, invoiceDay }: { contract: ContractState; invoiceDay?: number }) {
+function ContractDates(props: ContractDatesProps) {
+  const { contract } = props;
   const start = contract.startsAt.toISOString();
   return (
     <div className="flex flex-col gap-1">
@@ -223,7 +241,7 @@ function ContractDates({ contract, invoiceDay }: { contract: ContractState; invo
         )}
       </Text>
       <Text size="xs" textColor="muted">
-        <BillingDay contract={contract} invoiceDay={invoiceDay} />
+        <BillingDay {...props} />
         {contract.started ? null : (
           <>
             {' '}
@@ -437,15 +455,13 @@ export function ContractFees({
 
 /**
  * Asks the invoicing provider for the account's next invoice, and shows its
- * lines. Before a contract starts, that's the contract's first invoice; for
- * a draft contract, the first invoice it would have once published.
+ * lines. Before a contract starts, that's the contract's first invoice.
  */
 export function InvoicePreviewDialog({
   orgName,
   account,
   firstInvoice,
   startedAt,
-  contractDraft,
   onClose,
 }: {
   orgName: string;
@@ -453,25 +469,18 @@ export function InvoicePreviewDialog({
   firstInvoice: boolean;
   /** When the contract started, once it has: its first invoice is shown too. */
   startedAt?: Date;
-  /** A draft contract to preview instead of the account's billing. */
-  contractDraft?: ContractDraftPreview;
   onClose: () => void;
 }) {
-  const preview = usePreviewNextInvoiceMutation(
-    orgName,
-    account.metadata?.name ?? '',
-    contractDraft
-  );
+  const preview = usePreviewNextInvoiceMutation(orgName, account.metadata?.name ?? '');
   const { mutate } = preview;
   const [now] = useState(() => new Date());
   // The provider changes the subscription only when a change of fees takes
   // effect, so its preview of an invoice from then leaves the change out.
   const {
     invoice: estimate,
-    changeAt: waitingChangeAt,
+    changeAt,
     isLoading: estimateLoading,
   } = useContractNextInvoice(orgName, account, now);
-  const changeAt = contractDraft ? undefined : waitingChangeAt;
   const changeEstimate = changeAt && estimate && estimate.date >= changeAt ? estimate : undefined;
   useEffect(() => {
     mutate();
@@ -481,18 +490,8 @@ export function InvoicePreviewDialog({
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
       <Dialog.Content className="sm:max-w-lg">
         <Dialog.Header
-          title={
-            contractDraft
-              ? t`Draft offer's first invoice`
-              : firstInvoice
-                ? t`First invoice preview`
-                : t`Next invoice preview`
-          }
-          description={
-            contractDraft
-              ? t`As if the draft were published. Nothing is published or sent to the customer.`
-              : t`Nothing is sent to the customer.`
-          }
+          title={firstInvoice ? t`First invoice preview` : t`Next invoice preview`}
+          description={t`Nothing is sent to the customer.`}
         />
         <Dialog.Body className="px-5">
           {changeEstimate && changeAt ? (
@@ -522,11 +521,7 @@ export function InvoicePreviewDialog({
             <>
               <PreviewResult request={preview.data} />
               {preview.data.status?.tax ? (
-                <StripeDraft
-                  orgName={orgName}
-                  accountName={account.metadata?.name ?? ''}
-                  contractDraft={contractDraft}
-                />
+                <StripeDraft orgName={orgName} accountName={account.metadata?.name ?? ''} />
               ) : null}
             </>
           ) : null}
@@ -646,16 +641,8 @@ function ContractFirstInvoice({
  * the Stripe dashboard and see exactly what the customer will get. The draft
  * is never finalized or sent, and it's deleted after a day.
  */
-function StripeDraft({
-  orgName,
-  accountName,
-  contractDraft,
-}: {
-  orgName: string;
-  accountName: string;
-  contractDraft?: ContractDraftPreview;
-}) {
-  const draft = usePreviewNextInvoiceMutation(orgName, accountName, contractDraft);
+function StripeDraft({ orgName, accountName }: { orgName: string; accountName: string }) {
+  const draft = usePreviewNextInvoiceMutation(orgName, accountName);
   const url = draft.data?.status?.draft?.url;
   const message = draft.data?.status?.conditions?.find(
     (condition) => condition.type === 'Completed'

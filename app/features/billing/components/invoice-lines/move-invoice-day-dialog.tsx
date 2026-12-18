@@ -6,7 +6,6 @@ import {
   type BillingAccount,
   type BillingEntitlement,
 } from '../../utils';
-import { Day } from '../contract-editor/billing-day-field';
 import { useMoveInvoiceDayMutation } from '@/resources/request/client';
 import { Alert, AlertDescription } from '@datum-cloud/datum-ui/alert';
 import { Button } from '@datum-cloud/datum-ui/button';
@@ -15,12 +14,17 @@ import { Form } from '@datum-cloud/datum-ui/form';
 import { toast } from '@datum-cloud/datum-ui/toast';
 import { Text } from '@datum-cloud/datum-ui/typography';
 import { t } from '@lingui/core/macro';
-import { Trans } from '@lingui/react/macro';
+import { SelectOrdinal, Trans } from '@lingui/react/macro';
 import { useRef, useState } from 'react';
 import { z } from 'zod';
 
 const DAYS = Array.from({ length: MAX_INVOICE_DAY }, (_, index) => index + 1);
 const schema = z.object({ day: z.string() });
+
+/** A day of the month as an ordinal: 1st, 2nd, 18th. */
+function Day({ day }: { day: number }) {
+  return <SelectOrdinal value={day} one="#st" two="#nd" few="#rd" other="#th" />;
+}
 
 /**
  * Moves the day of the month an account is invoiced on, once staff have

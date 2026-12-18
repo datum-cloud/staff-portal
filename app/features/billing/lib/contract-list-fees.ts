@@ -381,12 +381,15 @@ export const listFeeRowAmount = (row: ListFeeRow, option: ListFeeOption) =>
  *
  * A contract charges the list fee itself once at a place: billing and the
  * portal tell a contract's fees apart by their pricing. Another one of it is
- * a customer fee based on it, at the same amount.
+ * a customer fee based on it, at the same amount. With `oneTimeAnew`, so is
+ * a one-time fee that's added: billing charges a fee once, however many
+ * Offers have it, and the account may have had the list fee before.
  */
 export const buildListFeePlan = (
   rows: ListFeeRow[],
   options: ListFeeOption[],
-  current?: ComMiloapisBillingV1Alpha1Offer | null
+  current?: ComMiloapisBillingV1Alpha1Offer | null,
+  { oneTimeAnew = false } = {}
 ): PlannedListFee[] => {
   const optionByKey = new Map(options.map((option) => [feeOptionKey(option), option]));
   const snapshots = new Map((current?.spec?.servicePricings ?? []).map((s) => [s.name, s]));
@@ -399,6 +402,7 @@ export const buildListFeePlan = (
     return (
       row.selected &&
       option !== undefined &&
+      !(oneTimeAnew && option.chargeType === 'OneTime' && !row.currentKey) &&
       listFeeRowAmount(row, option) === Number.parseFloat(option.amount)
     );
   };

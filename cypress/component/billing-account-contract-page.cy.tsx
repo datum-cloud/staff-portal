@@ -330,6 +330,7 @@ const stubApi = ({
   currency = 'USD',
   offersFail = false,
   services = undefined as Record<string, unknown>[] | undefined,
+  nextOffer = undefined as { name: string; from: string } | undefined,
 } = {}) => {
   cy.intercept('GET', '**/billingaccounts/*', proxy(account(contract, currency)));
   cy.intercept('GET', '**/offers/payg*', proxy(payg));
@@ -349,6 +350,15 @@ const stubApi = ({
         },
       ])
     );
+  }
+  if (nextOffer) {
+    const moving = entitlement(contract);
+    cy.intercept(
+      'GET',
+      '**/billingentitlements*',
+      proxyList([{ ...moving, spec: { ...moving.spec, nextOffer } }])
+    );
+    cy.intercept('PATCH', '**/billingentitlements/*', proxy(moving)).as('move');
   }
   cy.intercept('GET', `**/offers/${OFFER}*`, proxy(offer));
   // The account's contract offers: a draft is found here, and the versions
@@ -868,6 +878,23 @@ describe('BillingAccountContractPage', () => {
       'href',
       `/customers/billing-accounts/${ORG}/${ACCOUNT}/contract/edit`
     );
+  });
+
+  it('says when the account moves onto another offer, and lets staff cancel it', () => {
+    stubApi({
+      contract: false,
+      nextOffer: { name: 'contract-halcyon-billing-20261204', from: '2027-01-10T00:00:00Z' },
+    });
+    mountPage(false);
+    cy.contains('Moves onto its own offer on Jan 10, 2027').should('be.visible');
+    cy.contains('a', 'Edit change').should('be.visible');
+    cy.screenshot('contract-page-next-offer', { capture: 'viewport' });
+    cy.contains('button', 'Cancel change').click();
+    cy.contains('The account stays on the offer it has.').should('be.visible');
+    cy.get('[role="dialog"], [role="alertdialog"]').contains('button', 'Cancel change').click();
+    cy.wait('@move')
+      .its('request.body')
+      .should('deep.equal', { spec: { nextOffer: null } });
   });
 
   it('shows the dates billing has for each service, on an account it invoices', () => {

@@ -1,5 +1,6 @@
 import type { BillingAccountHeaderAction } from '../components/billing-account-dashboard/billing-account-header';
 import type { PaymentTermsState } from '../components/payment-terms';
+import { hasOwnOffer } from '../lib/contract';
 import type { BillingAccount } from '../utils';
 import {
   useBillingEntitlementForAccountQuery,
@@ -12,7 +13,7 @@ import { useNavigate } from 'react-router';
 /**
  * The billing account header's Actions menu: grant or change terms (or
  * review the customer's pending application instead), switch offer, and set
- * up a contract or change its fees, or edit the draft of either.
+ * up the account's own offer or change it, or edit the draft of either.
  */
 export function useBillingAccountHeaderActions({
   orgName,
@@ -63,16 +64,16 @@ export function useBillingAccountHeaderActions({
       disabled: !entitlementQuery.data,
       onSelect: onSwitchOffer,
     },
-    entitlementQuery.data?.spec?.contract
+    hasOwnOffer(entitlementQuery.data)
       ? {
           key: 'contract',
-          label: hasDraft ? <Trans>Edit draft fee change</Trans> : <Trans>Change offer fees</Trans>,
+          label: hasDraft ? <Trans>Edit draft change</Trans> : <Trans>Change offer</Trans>,
           onSelect: () => navigate(billingAccountRoutes.contract.edit(orgName, accountName)),
         }
       : {
           key: 'contract',
           label: hasDraft ? <Trans>Edit draft offer</Trans> : <Trans>Set up offer</Trans>,
-          // The contract goes on the account's entitlement, or creates one
+          // The offer goes on the account's entitlement, or creates one
           // for an account without (the query's null), so it waits to know
           // which: undefined while loading or if loading failed.
           disabled: entitlementQuery.data === undefined,

@@ -1,7 +1,9 @@
+import { getNextOffer } from '../../lib/contract';
 import type { BillingAccount } from '../../utils';
 import { BillingAccountContractCard } from './billing-account-contract-card';
 import { BillingAccountContractDraftCard } from './billing-account-contract-draft-card';
 import { BillingAccountOfferCard } from './billing-account-offer-card';
+import { NextOfferNotice } from './next-offer-notice';
 import { SectionCard } from '@/features/milo';
 import { useBillingEntitlementForAccountQuery } from '@/resources/request/client';
 import { Trans } from '@lingui/react/macro';
@@ -38,10 +40,19 @@ export function BillingAccountPlanCard({
     account.metadata?.name ?? ''
   );
   const entitlement = entitlementQuery.data ?? null;
+  const moving = getNextOffer(entitlement) !== null;
   return (
     <SectionCard
       title={<Trans>Plan</Trans>}
       contentClassName="flex flex-col divide-y pt-1 [&>*]:py-3 [&>*:last-child]:pb-0">
+      {moving ? (
+        <NextOfferNotice
+          orgName={orgName}
+          accountName={account.metadata?.name ?? ''}
+          entitlement={entitlement}
+          readOnly={readOnly}
+        />
+      ) : null}
       <BillingAccountContractCard
         orgName={orgName}
         account={account}

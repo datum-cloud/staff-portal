@@ -3,21 +3,23 @@ import {
   DEFAULT_FEE_BILLING_TIMING,
   getContractFees,
   getContractState,
-  accountInvoiceDay,
   contractInvoiceDay,
-  earliestContractStart,
-  getDraftBillingDay,
+  earliestOfferFrom,
   getDraftStartsAt,
+  getNextOffer,
+  isCustomOfferName,
+  latestOfferFrom,
   localDateForUtcDay,
   lineKeyFor,
   parsePeriods,
-  MAX_CONTRACT_BACKDATE_DAYS,
-  MAX_CONTRACT_LEAD_DAYS,
+  offerFromProblem,
   parseAmount,
   startOfUtcDay,
   toPricingAmount,
   withDraftSnapshot,
+  withoutOneTimeFees,
   type ContractState,
+  type NextOffer,
 } from '../../lib/contract';
 import {
   buildListFeePlan,
@@ -45,7 +47,6 @@ import {
   getBillingAccountDisplayName,
   getEffectiveNetDays,
 } from '../../utils';
-import { BillingDayField } from './billing-day-field';
 import { ContractFeeList, type ServiceOption } from './contract-fee-list';
 import { ContractSummary } from './contract-summary';
 import { ServiceDatesContext } from './fee-service-dates';
@@ -71,13 +72,12 @@ import { SectionCard } from '@/features/milo';
 import { HEADER_STACK_H } from '@/features/milo/lib/dimensions';
 import {
   useBillingEntitlementForAccountQuery,
-  useChangeContractFeesMutation,
   useContractDraftQuery,
   useOfferDetailQuery,
+  usePublishCustomOfferMutation,
   useSaveContractDraftMutation,
   useServiceListQuery,
   useServicePricingListQuery,
-  useSetUpContractMutation,
   type ServicePricing,
 } from '@/resources/request/client';
 import { billingAccountRoutes } from '@/utils/config/routes.config';
@@ -98,10 +98,9 @@ import { useMemo, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router';
 
 /**
- * Sets up a contract on a billing account, or changes its fees: the fees made
- * for it, what it bills from the price list, and, for a new contract, its
- * start date, with the first invoice worked out alongside. Saving creates the
- * contract's pricings and Offer and moves the account onto it.
+ * Gives an account its own offer, or changes the one it has: the fees made
+ * for it, what it bills from the price list, and the day it applies from.
+ * Publishing creates its pricings and Offer and moves the account onto it.
  */
 export function ContractEditor({
   orgName,
@@ -110,16 +109,20 @@ export function ContractEditor({
   orgName: string;
   account: ComMiloapisBillingV1Alpha1BillingAccount;
 }) {
-  // Fixed for the page's life, so the start date checks don't drift.
+  // Fixed for the page's life, so the date checks don't drift.
   const [now] = useState(() => new Date());
   const accountName = account.metadata?.name ?? '';
   const entitlementQuery = useBillingEntitlementForAccountQuery(orgName, accountName);
   const entitlement = entitlementQuery.data ?? null;
   const contract = getContractState(entitlement, now);
-  const isSetup = !contract;
+  // Its own offer still to come is the one a change is to.
+  const next = getNextOffer(entitlement);
+  const ownNext = next && isCustomOfferName(next.name) ? next : null;
+  const isSetup = !contract && !ownNext;
   const currentOfferQuery = useOfferDetailQuery(
     contract ? (entitlement?.spec?.offerRef?.name ?? '') : ''
   );
+  const nextOfferQuery = useOfferDetailQuery(ownNext?.name ?? '');
   const pricingsQuery = useServicePricingListQuery(DEFAULT_SERVICE_PRICING_NAMESPACE);
   // A saved draft is where the form starts, and what publishing replaces.
   const draftQuery = useContractDraftQuery(orgName, accountName);
@@ -142,8 +145,8 @@ export function ContractEditor({
     (fee) => fee.billingTiming === 'InAdvance' && fee.interval && fee.interval !== 'monthly'
   );
   const description = isSetup
-    ? t`Bill ${getBillingAccountDisplayName(account)} negotiated fees from a start date, with or without usage. Save a draft to finish later; nothing is billed until it's published, which moves the account onto it.`
-    : contract.started
+    ? t`Bill ${getBillingAccountDisplayName(account)} for its own services and prices, with or without usage. Save a draft to finish later; nothing is billed until it's published, which moves the account onto it.`
+    : contract?.started
       ? isInvoicedByBilling(entitlement)
         ? t`Each fee changes from its next renewal, so a period that has started is billed as agreed. A fee you add starts today, unless you give it a date. One-time fees aren't charged again.`
         : heldForLongFee
@@ -157,7 +160,8 @@ export function ContractEditor({
     entitlementQuery.isLoading ||
     pricingsQuery.isLoading ||
     draftQuery.isLoading ||
-    (!isSetup && currentOfferQuery.isLoading);
+    currentOfferQuery.isLoading ||
+    nextOfferQuery.isLoading;
 
   // Saving replaces the contract's fees and usage with the form's, so the
   // form isn't shown on anything less than what it starts from.
@@ -167,8 +171,11 @@ export function ContractEditor({
       : null,
     pricingsQuery.isError ? { label: t`the price list`, query: pricingsQuery } : null,
     draftQuery.isError ? { label: t`the account's draft offer`, query: draftQuery } : null,
-    !isSetup && (currentOfferQuery.isError || !currentOfferQuery.data)
+    contract && (currentOfferQuery.isError || !currentOfferQuery.data)
       ? { label: t`the account's current offer`, query: currentOfferQuery }
+      : null,
+    ownNext && (nextOfferQuery.isError || !nextOfferQuery.data)
+      ? { label: t`the account's next offer`, query: nextOfferQuery }
       : null,
   ].filter((failure) => failure !== null);
 
@@ -203,7 +210,9 @@ export function ContractEditor({
           account={account}
           entitlement={entitlement}
           contract={contract}
-          currentOffer={currentOfferQuery.data ?? null}
+          inForce={currentOfferQuery.data ?? null}
+          next={ownNext}
+          nextOffer={nextOfferQuery.data ?? null}
           draft={draft}
           pricings={pricingsQuery.data?.items ?? []}
           now={now}
@@ -218,17 +227,23 @@ function ContractEditorForm({
   account,
   entitlement,
   contract,
-  currentOffer,
+  inForce,
+  next,
+  nextOffer,
   draft,
   pricings,
   now,
 }: {
   orgName: string;
   account: ComMiloapisBillingV1Alpha1BillingAccount;
-  /** None when the account has no entitlement: setting up a contract creates it. */
+  /** None when the account has no entitlement: publishing creates it. */
   entitlement: ComMiloapisBillingV1Alpha1BillingEntitlement | null;
+  /** The account's own offer, when it's on one, and what it bills now. */
   contract: ContractState | null;
-  currentOffer: ComMiloapisBillingV1Alpha1Offer | null;
+  inForce: ComMiloapisBillingV1Alpha1Offer | null;
+  /** Its own offer still to come, which a change replaces. */
+  next: NextOffer | null;
+  nextOffer: ComMiloapisBillingV1Alpha1Offer | null;
   /** The account's draft, with the snapshot it would have once published. */
   draft: ComMiloapisBillingV1Alpha1Offer | null;
   pricings: ServicePricing[];
@@ -238,13 +253,10 @@ function ContractEditorForm({
   const accountName = account.metadata?.name ?? '';
   const entitlementName = entitlement?.metadata?.name;
   const detailUrl = billingAccountRoutes.detail(orgName, accountName);
-  const setUp = useSetUpContractMutation(orgName, accountName);
-  const changeFees = useChangeContractFeesMutation(orgName, accountName);
+  const publishOffer = usePublishCustomOfferMutation(orgName, accountName);
   const saveDraft = useSaveContractDraftMutation(orgName, accountName);
   const draftName = draft?.metadata?.name;
-  // Which button submitted the form. The schema asks at validation, after
-  // the click, to let a draft leave its start date for later; the state is
-  // for the buttons' spinners.
+  // Which button submitted the form; the state is for the buttons' spinners.
   const [intent, setIntent] = useState<SubmitIntent>('publish');
   const [submitIntent] = useState(() => createSubmitIntent());
   const submitAs = (next: SubmitIntent) => {
@@ -253,28 +265,34 @@ function ContractEditorForm({
   };
   const servicesQuery = useServiceListQuery();
 
-  const isSetup = !contract;
+  const isSetup = !contract && !next;
+  // A contract around the offer, from before offers had none: billing takes
+  // no one-time fees on a change to one that has started.
+  const started = Boolean(contract?.started);
+  const allowOneTime = !(entitlement?.spec?.contract && started);
+  // What a change starts from. The offer in force has charged its one-time
+  // fees, so a new version of it leaves them out.
+  const currentOffer = useMemo(
+    () => nextOffer ?? (inForce && started ? withoutOneTimeFees(inForce) : inForce),
+    [nextOffer, inForce, started]
+  );
   // A change to a contract billing invoices: each fee stays the same service.
   const takesDates = isInvoicedByBilling(entitlement);
   const keepsKeys = !isSetup && takesDates;
   const invoicedOn = entitlement?.spec?.invoiceDay;
   const serviceDates = useMemo(
-    () => (takesDates ? { invoiceDay: invoicedOn, isSetup } : null),
-    [takesDates, invoicedOn, isSetup]
+    () => (takesDates ? { invoiceDay: invoicedOn } : null),
+    [takesDates, invoicedOn]
   );
   // The fees the contract has now, whose starts billing won't change, with
   // the last day each has.
   const publishedFees = new Map(
-    (isSetup ? [] : getContractFees(currentOffer)).flatMap((fee) =>
+    getContractFees(inForce).flatMap((fee) =>
       fee.key && fee.chargeType === 'Recurring'
         ? [[fee.key, { lastDay: serviceDateFields(fee.dates).lastDay }] as const]
         : []
     )
   );
-  // A one-time fee is charged whenever the account moves onto an Offer that
-  // has one, so a contract that has started is amended without them.
-  const allowOneTime = isSetup || !contract.started;
-
   // The form's rows are built once, from the price list as it was when the
   // page opened, and matched to these options by position. The pricing list
   // refetches in the background, so the options are kept as they were too:
@@ -288,7 +306,7 @@ function ContractEditorForm({
     const options = feeOptionsByLocation(
       listFeeOptions(pricings).filter((option) => allowOneTime || option.chargeType === 'Recurring')
     );
-    return takesDates ? withFeeCopies(options, draft ?? (isSetup ? null : currentOffer)) : options;
+    return takesDates ? withFeeCopies(options, draft ?? currentOffer) : options;
   });
   const services = useMemo<ServiceOption[]>(
     () =>
@@ -303,12 +321,11 @@ function ContractEditorForm({
   );
 
   // What the form starts from and what saving can reuse pricings from: the
-  // draft, else the contract's current offer. A new contract without a draft
-  // starts with nothing ticked and nothing to reuse.
+  // draft, else the account's own offer. A new one without a draft starts
+  // with nothing ticked and nothing to reuse.
   const base = draft ?? currentOffer;
-  const pickFrom = draft ?? (isSetup ? null : currentOffer);
-  const usageRows = usageRowsFromOffer(usageOptions, pickFrom);
-  const listFeeRows = listFeeRowsFromOffer(feeOptions, pickFrom);
+  const usageRows = usageRowsFromOffer(usageOptions, base);
+  const listFeeRows = listFeeRowsFromOffer(feeOptions, base);
   // Fees the price list's rows show stay there; the rest are the contract's
   // own, including any whose list fee has gone, so saving keeps them.
   const listedFees = base ? listFeeKeys(listFeeRows) : new Set<string>();
@@ -349,32 +366,25 @@ function ContractEditorForm({
       }))
     : [];
 
-  const draftStartsAt = isSetup ? getDraftStartsAt(draft) : undefined;
+  const appliesFrom = draft ? getDraftStartsAt(draft) : next?.from;
+  const earliestFrom = earliestOfferFrom(entitlement, now);
   const pricedPerContract = useMemo(
     () => new Set(feeOptions.filter(isPricedPerContract).map((option) => option.name)),
     [feeOptions]
   );
-  const invoiceDay = accountInvoiceDay(account.spec?.paymentTerms);
-  const listFeeIntervals = useMemo(
-    () =>
-      new Map(
-        feeOptions.flatMap((option) =>
-          option.chargeType === 'Recurring'
-            ? [[option.name, option.interval ?? ('monthly' as const)] as const]
-            : []
-        )
-      ),
-    [feeOptions]
-  );
   const schema = useMemo(
     () =>
-      buildContractSchema(isSetup, allowOneTime, now, submitIntent.isDraft, pricedPerContract, {
-        invoiceDay,
-        listFeeIntervals,
-      }),
-    [isSetup, allowOneTime, now, submitIntent, pricedPerContract, invoiceDay, listFeeIntervals]
+      buildContractSchema(
+        allowOneTime,
+        now,
+        {
+          earliest: earliestOfferFrom(entitlement, now),
+          problem: (from) => offerFromProblem(from, entitlement, now),
+        },
+        pricedPerContract
+      ),
+    [allowOneTime, entitlement, now, pricedPerContract]
   );
-  const draftBillingDay = getDraftBillingDay(isSetup ? draft : null);
   const defaultValues: ContractFormValues = {
     fees: defaultFees,
     usage: usageRows.map(toUsageRowValues),
@@ -382,11 +392,7 @@ function ContractEditorForm({
       ...toListFeeRowValues(row),
       published: row.currentKey ? publishedFees.get(row.currentKey) : undefined,
     })),
-    startsAt: draftStartsAt ? localDateForUtcDay(draftStartsAt) : undefined,
-    billingDay: draftBillingDay.billingDay,
-    billingDayOfMonth: draftBillingDay.billingDayOfMonth
-      ? String(draftBillingDay.billingDayOfMonth)
-      : '',
+    startsAt: appliesFrom ? localDateForUtcDay(appliesFrom) : undefined,
   };
 
   const handleSubmit = async (values: ContractFormValues) => {
@@ -431,7 +437,9 @@ function ContractEditorForm({
               : { servicePeriod: rowServicePeriod(fee), dates: undefined }),
           };
         }),
-        ...buildListFeePlan(values.listFees.map(fromListFeeRowValues), feeOptions, base),
+        ...buildListFeePlan(values.listFees.map(fromListFeeRowValues), feeOptions, base, {
+          oneTimeAnew: takesDates,
+        }),
         // Only billing's own invoices read keys and dates; it refuses them otherwise.
       ].map((fee) => ({
         ...fee,
@@ -443,39 +451,21 @@ function ContractEditorForm({
         keptUsageRefs
       ),
     };
-    const startsAt = values.startsAt
-      ? toRfc3339(contractStartFromDate(values.startsAt))
-      : undefined;
-    // Its own day of the month only goes with DayOfMonth.
-    const billingDayOfMonth =
-      values.billingDay === 'DayOfMonth'
-        ? Number.parseInt(values.billingDayOfMonth, 10)
-        : undefined;
+    const from = values.startsAt ? contractStartFromDate(values.startsAt) : undefined;
     try {
       if (submitIntent.isDraft()) {
-        // A fee change takes effect when it's published, so only a new
-        // contract's draft keeps a start date.
-        await saveDraft.mutateAsync({
-          offer,
-          startsAt: isSetup ? startsAt : undefined,
-          billingDay: isSetup ? values.billingDay : undefined,
-          billingDayOfMonth: isSetup ? billingDayOfMonth : undefined,
-        });
+        await saveDraft.mutateAsync({ offer, startsAt: from ? toRfc3339(from) : undefined });
         toast.success(t`Draft saved. Nothing is billed until it's published.`);
-      } else if (isSetup) {
-        await setUp.mutateAsync({
+      } else {
+        await publishOffer.mutateAsync({
           entitlementName,
-          startsAt: startsAt as string,
-          billingDay: values.billingDay,
-          billingDayOfMonth,
+          // Today is straight away.
+          from:
+            from && from.getTime() !== startOfUtcDay(now).getTime() ? toRfc3339(from) : undefined,
           offer,
           draftName,
         });
-        toast.success(t`Offer set up`);
-      } else if (entitlementName) {
-        // A contract is only ever on an entitlement.
-        await changeFees.mutateAsync({ entitlementName, offer, draftName });
-        toast.success(t`Offer fees changed`);
+        toast.success(isSetup ? t`Offer set up` : t`Offer changed`);
       }
       navigate(detailUrl);
     } catch (err) {
@@ -535,30 +525,24 @@ function ContractEditorForm({
               <aside
                 className="flex flex-col gap-4 @5xl/main:sticky @5xl/main:top-(--contract-aside-top) @5xl/main:max-h-[calc(100vh-var(--contract-aside-top)-1rem)] @5xl/main:overflow-y-auto"
                 style={{ '--contract-aside-top': `${HEADER_STACK_H + 16}px` } as CSSProperties}>
-                {isSetup ? (
-                  <SectionCard title={<Trans>Start date</Trans>}>
-                    <div className="flex flex-col gap-4">
-                      <Form.Field
-                        name="startsAt"
-                        description={t`Charges start on this day, in UTC: up to ${MAX_CONTRACT_BACKDATE_DAYS} days back, or up to a year ahead. A start that has passed is charged from that day on the first invoice.`}
-                        required>
-                        <ContractStartPicker now={now} />
-                      </Form.Field>
-                      <BillingDayField invoiceDay={invoiceDay} />
-                    </div>
-                  </SectionCard>
-                ) : null}
+                <SectionCard title={<Trans>Applies from</Trans>}>
+                  <Form.Field
+                    name="startsAt"
+                    description={
+                      isSetup
+                        ? t`The day usage starts being priced on this offer, in UTC, and fees without dates of their own start. Leave it empty for today.`
+                        : t`The day usage moves to these prices, in UTC, and fees you add start. A fee the account already has changes from its next renewal after that. Leave it empty for today.`
+                    }>
+                    <AppliesFromPicker earliest={earliestFrom} now={now} />
+                  </Form.Field>
+                </SectionCard>
                 <SectionCard title={<Trans>Summary</Trans>}>
                   <ContractSummary
                     isSetup={isSetup}
                     changesAtRenewal={keepsKeys}
                     feeOptions={feeOptions}
                     contractStartsAt={contract?.startsAt}
-                    invoiceDay={
-                      isSetup
-                        ? invoiceDay
-                        : contractInvoiceDay(contract, account.spec?.paymentTerms)
-                    }
+                    invoiceDay={contractInvoiceDay(contract, account.spec?.paymentTerms)}
                     netDays={getEffectiveNetDays(account)}>
                     <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
                       <Button
@@ -623,13 +607,13 @@ const withKeptRefs = (plan: UsagePlan, kept: UsagePlan['refs']): UsagePlan =>
   kept.length > 0 ? { ...plan, refs: [...plan.refs, ...kept] } : plan;
 
 /**
- * A single day, 31 days back (UTC) to a year ahead. Form.DatePicker picks a range
- * and stores a string, so this wires the single-date picker into the field.
+ * A single day, from the earliest billing takes to a year ahead; none for
+ * today. Form.DatePicker picks a range and stores a string, so this wires the
+ * single-date picker into the field.
  */
-function ContractStartPicker({ now }: { now: Date }) {
+function AppliesFromPicker({ earliest, now }: { earliest: Date; now: Date }) {
   const { id, fieldState } = Form.useFieldContext();
   const value = fieldState?.value instanceof Date ? fieldState.value : null;
-  const today = startOfUtcDay(now);
   return (
     <DatePicker
       id={id}
@@ -638,13 +622,11 @@ function ContractStartPicker({ now }: { now: Date }) {
         fieldState?.change(date ?? undefined);
         fieldState?.blur();
       }}
-      placeholder={t`Pick a date`}
+      placeholder={t`Today`}
       modal
       commit="immediate"
-      minDate={localDateForUtcDay(earliestContractStart(now))}
-      maxDate={localDateForUtcDay(
-        new Date(today.getTime() + (MAX_CONTRACT_LEAD_DAYS - 1) * 24 * 60 * 60 * 1000)
-      )}
+      minDate={localDateForUtcDay(earliest)}
+      maxDate={localDateForUtcDay(latestOfferFrom(now))}
       triggerClassName="w-full"
     />
   );

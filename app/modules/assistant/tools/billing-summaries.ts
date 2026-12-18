@@ -16,8 +16,8 @@ import {
   feeTotal,
   getContractFees,
   getContractState,
-  getDraftBillingDay,
   getDraftStartsAt,
+  getNextOffer,
   OFFER_CHANGE_AT_ANNOTATION,
   offerBillsUsage,
   recurringTotals,
@@ -509,19 +509,17 @@ export function summarizeContractDraft({
   now: Date;
 }) {
   const contract = getContractState(entitlement, now);
-  // A new contract's start; a fee change keeps the contract's.
-  const startsAt = contract ? undefined : getDraftStartsAt(draft);
-  const billing = contract ?? getDraftBillingDay(draft);
-  const invoiceDay = contractInvoiceDay(billing, account.spec?.paymentTerms);
-  const feesFrom = startsAt ?? contract?.startsAt;
+  const from = getDraftStartsAt(draft);
+  const feesFrom = contract?.startsAt ?? from;
+  const invoiceDay =
+    contractInvoiceDay(contract, account.spec?.paymentTerms) ?? entitlement?.spec?.invoiceDay;
   return {
     name: draft.metadata?.name ?? '',
-    // NewContract sets the account's contract up; FeeChange amends the one it has.
-    kind: contract ? ('FeeChange' as const) : ('NewContract' as const),
+    // NewOffer gives the account its own offer; OfferChange changes the one it has.
+    kind: contract ? ('OfferChange' as const) : ('NewOffer' as const),
     savedAt: draft.metadata?.creationTimestamp ?? null,
-    startsAt: startsAt?.toISOString() ?? null,
-    billingDay: feesFrom ? contractBillingDay(feesFrom, invoiceDay) : null,
-    billingDayBasis: invoiceDay ? (billing.billingDay ?? 'StartDate') : ('StartDate' as const),
+    // The day it's to apply from; null for as soon as it's published.
+    appliesFrom: from?.toISOString() ?? null,
     // Why it can't be published as it is, so it needs editing first; null when it can.
     publishProblem: draftPublishProblem(draft, entitlement, now),
     ...(hasPrices ? summarizeContractFees(draft, feesFrom, invoiceDay, now) : { fees: null }),
@@ -530,6 +528,12 @@ export function summarizeContractDraft({
 
 /** Most prices listed per offer before the rest are counted. */
 const MAX_OFFER_PRICES = 25;
+
+/** The offer an account is due to move onto, and when; null when it's staying on the one it has. */
+export function summarizeNextOffer(entitlement: BillingEntitlement | undefined) {
+  const next = getNextOffer(entitlement);
+  return next ? { name: next.name, from: next.from.toISOString() } : null;
+}
 
 /** An offer and what it charges, from its pricing snapshots. */
 export function summarizeOffer(
