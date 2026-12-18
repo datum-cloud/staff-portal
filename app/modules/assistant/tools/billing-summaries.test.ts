@@ -762,7 +762,7 @@ describe('summarizeContractDraft', () => {
       },
     }) as unknown as Offer;
 
-  it('is a new contract for an account without one', () => {
+  it('is a new offer for an account without its own', () => {
     const summary = summarizeContractDraft({
       draft: draft({ 'billing.miloapis.com/contract-starts-at': '2026-12-01T00:00:00Z' }),
       hasPrices: true,
@@ -772,11 +772,9 @@ describe('summarizeContractDraft', () => {
     });
     expect(summary).toMatchObject({
       name: 'contract-acme-draft',
-      kind: 'NewContract',
+      kind: 'NewOffer',
       savedAt: '2026-11-19T09:00:00Z',
-      startsAt: '2026-12-01T00:00:00.000Z',
-      billingDay: 1,
-      billingDayBasis: 'StartDate',
+      appliesFrom: '2026-12-01T00:00:00.000Z',
       publishProblem: null,
       recurring: { monthly: 900, annual: 6000 },
     });
@@ -787,16 +785,16 @@ describe('summarizeContractDraft', () => {
 
   it('says why a draft cannot be published as it is', () => {
     const summary = summarizeContractDraft({
-      draft: draft(),
+      draft: draft({ 'billing.miloapis.com/contract-starts-at': '2026-11-01T00:00:00Z' }),
       hasPrices: true,
       account: contractAccount(),
       entitlement: undefined,
       now,
     });
-    expect(summary).toMatchObject({ startsAt: null, billingDay: null, publishProblem: 'no-start' });
+    expect(summary).toMatchObject({ publishProblem: 'from-passed' });
   });
 
-  it("is a fee change on the contract's own dates once the account has one", () => {
+  it('is a change to the offer once the account has its own, straight away without a day', () => {
     const summary = summarizeContractDraft({
       draft: draft(),
       hasPrices: false,
@@ -805,11 +803,9 @@ describe('summarizeContractDraft', () => {
       now,
     });
     expect(summary).toMatchObject({
-      kind: 'FeeChange',
-      startsAt: null,
-      billingDay: 3,
-      // The contract has started, so its one-time fee would be charged again.
-      publishProblem: 'one-time-after-start',
+      kind: 'OfferChange',
+      appliesFrom: null,
+      publishProblem: null,
       fees: null,
     });
   });

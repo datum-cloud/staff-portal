@@ -43,7 +43,10 @@ export function FeeSupplyDate({
   return (
     <SupplyDateField
       prefix={prefix}
-      defaultPeriod={() => defaultSupplyDate(picked, contractStartsAt)}
+      // A fee added to an offer billing invoices is charged from now.
+      defaultPeriod={() =>
+        defaultSupplyDate(picked, invoicedByBilling ? undefined : contractStartsAt)
+      }
       unsetHint={
         invoicedByBilling ? (
           <Trans>When the offer starts charging it, so it goes on the next invoice.</Trans>

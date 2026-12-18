@@ -1,19 +1,15 @@
+import { getBillingDefaultOffer } from './service-catalog.api';
 import type { ContactMergePatch } from '@/features/billing/lib/contact-details';
 import {
   CONTRACT_BILLING_ACCOUNT_LABEL,
-  CONTRACT_BILLING_DAY_ANNOTATION,
-  CONTRACT_BILLING_DAY_OF_MONTH_ANNOTATION,
   CONTRACT_ORGANIZATION_LABEL,
   CONTRACT_STARTS_AT_ANNOTATION,
   contractOfferPlan,
   contractResourceNames,
   draftPublishProblem,
   getContractState,
-  getDraftBillingDay,
+  getNextOffer,
   isContractDraft,
-  toBillingDayChoice,
-  type ContractBillingDay,
-  type ContractBillingDayChoice,
   type DraftPublishProblem,
   type FeeBillingTiming,
   type FeeInterval,
@@ -875,6 +871,10 @@ export const billingEntitlementForAccountQuery = async (
   return list.items.find((be) => be.spec?.billingAccountRef?.name === accountName) ?? null;
 };
 
+/**
+ * Moves the account onto another Offer straight away. Any change of Offer
+ * still to come goes, or it would undo this one when it's due.
+ */
 export const switchBillingEntitlementOffer = async (
   orgName: string,
   entitlementName: string,
@@ -886,14 +886,30 @@ export const switchBillingEntitlementOffer = async (
     path: { namespace, name: entitlementName },
     query: { fieldManager: FIELD_MANAGER },
     headers: { 'Content-Type': 'application/merge-patch+json' },
-    body: {
-      spec: {
-        offerRef: { name: offerName },
-      },
-    },
+    body: { spec: { offerRef: { name: offerName }, nextOffer: null } },
   });
   return response.data?.data;
 };
+
+/** Moves the account onto another Offer from a day, midnight UTC, RFC 3339. */
+const setNextOffer = async (
+  orgName: string,
+  entitlementName: string,
+  nextOffer: { name: string; from: string } | null
+) => {
+  const response = await patchBillingMiloapisComV1Alpha1NamespacedBillingEntitlement({
+    baseURL: getClientOrgControlPlaneBaseURL(orgName),
+    path: { namespace: buildOrganizationNamespace(orgName), name: entitlementName },
+    query: { fieldManager: FIELD_MANAGER },
+    headers: { 'Content-Type': 'application/merge-patch+json' },
+    body: { spec: { nextOffer } },
+  });
+  return response.data?.data;
+};
+
+/** Keeps the account on the Offer it has, instead of the one it was due to move onto. */
+export const cancelNextOffer = (orgName: string, entitlementName: string) =>
+  setNextOffer(orgName, entitlementName, null);
 
 /** How long to wait for billing to work out the account's invoices on its new day. */
 const INVOICE_DAY_TRIES = 10;
@@ -925,66 +941,31 @@ export const moveInvoiceDay = async (
   }
 };
 
-/**
- * Moves the account onto a contract: its Offer, starting at midnight UTC on
- * startsAt. Until then the account is billed as before. The contract can't
- * be removed or its start moved afterwards.
- */
-export const setBillingEntitlementContract = async (
-  orgName: string,
-  entitlementName: string,
-  offerName: string,
-  startsAt: string,
-  billingDay?: ContractBillingDayChoice
-) => {
-  const namespace = buildOrganizationNamespace(orgName);
-  const response = await patchBillingMiloapisComV1Alpha1NamespacedBillingEntitlement({
-    baseURL: getClientOrgControlPlaneBaseURL(orgName),
-    path: { namespace, name: entitlementName },
-    query: { fieldManager: FIELD_MANAGER },
-    headers: { 'Content-Type': 'application/merge-patch+json' },
-    body: {
-      spec: {
-        offerRef: { name: offerName },
-        contract: contractTerms(startsAt, billingDay),
-      },
-    },
-  });
-  return response.data?.data;
-};
-
-/**
- * A contract's terms: its start, and its billing day when it isn't the
- * start's, with its own day of the month for DayOfMonth.
- */
-const contractTerms = (startsAt: string, billingDay?: ContractBillingDayChoice) => {
-  const choice = toBillingDayChoice(billingDay?.billingDay, billingDay?.billingDayOfMonth);
-  return {
-    startsAt,
-    ...(choice.billingDay === 'StartDate' ? {} : choice),
-  };
-};
-
-/** The entitlement made for an account that has none when it's put on a contract. */
+/** The entitlement made for an account that has none when it's given a custom offer. */
 export const contractEntitlementName = (accountName: string) => `${accountName}-contract`;
 
 /**
- * Puts an account that has no entitlement on a contract: creates its
- * entitlement for the Offer, starting at midnight UTC on startsAt.
+ * Gives an account that has no entitlement one, on a custom offer. From a
+ * later day, it's on the default offer until then, as new accounts are.
  *
  * Billing allows one entitlement per account, so if another appeared since
  * the page loaded (staff on another tab, or the default offer being seeded),
- * creating this one fails. Then the contract goes on that one instead, as
- * long as it isn't on a contract already.
+ * creating this one fails. Then that one is moved onto the offer instead, as
+ * long as it isn't on a custom one already.
  */
-export const createBillingEntitlementWithContract = async (
+const createEntitlementOnOffer = async (
   orgName: string,
   accountName: string,
   offerName: string,
-  startsAt: string,
-  billingDay?: ContractBillingDayChoice
+  from: string | undefined
 ): Promise<BillingEntitlement | undefined> => {
   const namespace = buildOrganizationNamespace(orgName);
+  const until = from ? await getBillingDefaultOffer() : offerName;
+  if (!until) {
+    throw new ReportableError(
+      "There's no default offer for the account to be on until then. Leave out the day the offer applies from."
+    );
+  }
   try {
     const response = await createBillingMiloapisComV1Alpha1NamespacedBillingEntitlement({
       baseURL: getClientOrgControlPlaneBaseURL(orgName),
@@ -996,8 +977,8 @@ export const createBillingEntitlementWithContract = async (
         metadata: { name: contractEntitlementName(accountName), namespace },
         spec: {
           billingAccountRef: { name: accountName },
-          offerRef: { name: offerName },
-          contract: contractTerms(startsAt, billingDay),
+          offerRef: { name: until },
+          ...(from ? { nextOffer: { name: offerName, from } } : {}),
         },
       },
     });
@@ -1011,78 +992,59 @@ export const createBillingEntitlementWithContract = async (
     const existing = await billingEntitlementForAccountQuery(orgName, accountName);
     const existingName = existing?.metadata?.name;
     if (!existingName) throw err;
-    if (existing.spec?.contract) {
+    if (getContractState(existing, new Date()) || getNextOffer(existing)) {
       throw new ReportableError(
         `The account was given a custom offer meanwhile, by entitlement ${existingName}. Reload to see it.`,
         { cause: err }
       );
     }
-    return setBillingEntitlementContract(orgName, existingName, offerName, startsAt, billingDay);
+    return moveOntoOffer(orgName, accountName, existingName, offerName, from);
   }
 };
 
-export type SetUpContractInput = {
+/**
+ * Moves the account onto an Offer: from a day, midnight UTC, or straight
+ * away without one.
+ */
+const moveOntoOffer = (
+  orgName: string,
+  accountName: string,
+  entitlementName: string | undefined,
+  offerName: string,
+  from: string | undefined
+): Promise<BillingEntitlement | undefined> => {
+  if (!entitlementName) return createEntitlementOnOffer(orgName, accountName, offerName, from);
+  return from
+    ? setNextOffer(orgName, entitlementName, { name: offerName, from })
+    : switchBillingEntitlementOffer(orgName, entitlementName, offerName);
+};
+
+export type PublishCustomOfferInput = {
   orgName: string;
   accountName: string;
-  /** The account's entitlement. Without one, the contract creates it. */
+  /** The account's entitlement. Without one, publishing creates it. */
   entitlementName?: string;
-  /** Midnight UTC, RFC 3339. */
-  startsAt: string;
-  /** The day it bills on; its start day when unset. */
-  billingDay?: ContractBillingDay;
-  /** Its own day of the month, 1 to 28, when billingDay is DayOfMonth. */
-  billingDayOfMonth?: number;
+  /** The day the offer applies from, midnight UTC, RFC 3339; straight away when unset. */
+  from?: string;
   offer: CreateContractOfferInput;
-  /** The draft the contract was edited from, discarded once it's set up. */
+  /** The draft the offer was edited from, discarded once it's published. */
   draftName?: string;
 };
 
 /**
- * Puts an account on a contract: creates its fees and Offer, then sets the
- * contract on the account's entitlement, or creates the entitlement with it.
+ * Gives an account its own offer, or a new version of the one it has:
+ * creates its fees and Offer, then moves the account onto it.
  */
-export const setUpContract = async ({
+export const publishCustomOffer = async ({
   orgName,
   accountName,
   entitlementName,
-  startsAt,
-  billingDay,
-  billingDayOfMonth,
+  from,
   offer,
   draftName,
-}: SetUpContractInput) => {
-  const day = toBillingDayChoice(billingDay, billingDayOfMonth);
+}: PublishCustomOfferInput) => {
   const result = await createContractOffer(offer, (offerName) =>
-    entitlementName
-      ? setBillingEntitlementContract(orgName, entitlementName, offerName, startsAt, day)
-      : createBillingEntitlementWithContract(orgName, accountName, offerName, startsAt, day)
-  );
-  if (draftName) await discardPublishedDraft(orgName, accountName, draftName);
-  return result;
-};
-
-export type ChangeContractFeesInput = {
-  orgName: string;
-  accountName: string;
-  entitlementName: string;
-  offer: CreateContractOfferInput;
-  /** The draft the fees were edited from, discarded once they're changed. */
-  draftName?: string;
-};
-
-/**
- * Changes a contract's fees: a new Offer for the entitlement. Once the
- * contract has started, it applies from the next billing date.
- */
-export const changeContractFees = async ({
-  orgName,
-  accountName,
-  entitlementName,
-  offer,
-  draftName,
-}: ChangeContractFeesInput) => {
-  const result = await createContractOffer(offer, (offerName) =>
-    switchBillingEntitlementOffer(orgName, entitlementName, offerName)
+    moveOntoOffer(orgName, accountName, entitlementName, offerName, from)
   );
   if (draftName) await discardPublishedDraft(orgName, accountName, draftName);
   return result;
@@ -1129,12 +1091,8 @@ const refNames = (offer: Offer) => (offer.spec?.servicePricingRefs ?? []).map((r
 
 export type SaveContractDraftInput = {
   offer: CreateContractOfferInput;
-  /** A new contract's start date, if picked: midnight UTC, RFC 3339. */
+  /** The day it's to apply from, if picked: midnight UTC, RFC 3339. */
   startsAt?: string;
-  /** A new contract's billing day; its start day when unset. */
-  billingDay?: ContractBillingDay;
-  /** Its own day of the month, 1 to 28, when billingDay is DayOfMonth. */
-  billingDayOfMonth?: number;
 };
 
 /**
@@ -1148,18 +1106,10 @@ export type SaveContractDraftInput = {
  * bill nothing without an Offer.
  */
 export const saveContractDraft = async (
-  { offer: input, startsAt, billingDay, billingDayOfMonth }: SaveContractDraftInput,
+  { offer: input, startsAt }: SaveContractDraftInput,
   now = new Date()
 ): Promise<Offer | undefined> => {
   const { orgName, accountName } = input;
-  // The billing day is kept only when it isn't the start day's.
-  const day = toBillingDayChoice(billingDay, billingDayOfMonth);
-  const dayAnnotations = {
-    [CONTRACT_BILLING_DAY_ANNOTATION]: day.billingDay === 'StartDate' ? null : day.billingDay,
-    [CONTRACT_BILLING_DAY_OF_MONTH_ANNOTATION]: day.billingDayOfMonth
-      ? String(day.billingDayOfMonth)
-      : null,
-  };
   const names = contractResourceNames(accountName, now);
   const labels = contractLabels(input);
   const created: { pricings: string[] } = { pricings: [] };
@@ -1177,7 +1127,6 @@ export const saveContractDraft = async (
               annotations: {
                 'kubernetes.io/display-name': input.displayName.trim(),
                 [CONTRACT_STARTS_AT_ANNOTATION]: startsAt ?? null,
-                ...dayAnnotations,
               },
             },
             spec: plan,
@@ -1187,14 +1136,7 @@ export const saveContractDraft = async (
           name: names.offer,
           displayName: input.displayName,
           labels,
-          annotations: startsAt
-            ? {
-                [CONTRACT_STARTS_AT_ANNOTATION]: startsAt,
-                ...Object.fromEntries(
-                  Object.entries(dayAnnotations).filter(([, value]) => value !== null)
-                ),
-              }
-            : undefined,
+          annotations: startsAt ? { [CONTRACT_STARTS_AT_ANNOTATION]: startsAt } : undefined,
           ...plan,
         });
   } catch (err) {
@@ -1236,9 +1178,8 @@ const discardPublishedDraft = async (orgName: string, accountName: string, draft
 };
 
 /**
- * Publishes the account's draft contract as it is. For an account without a
- * contract, the draft's start date sets one up, on the entitlement or a new
- * one; for an account on one, the draft changes its fees.
+ * Publishes the account's draft as it is, from the day it was saved with, or
+ * straight away.
  *
  * GA Offers can't change and Draft ones can't be assigned, so the draft is
  * published as a copy: a new GA Offer with the draft's pricings. Only once
@@ -1258,11 +1199,13 @@ export const publishContractDraft = async (
   if (!draft || draft.metadata?.name !== draftName) {
     throw new Error('The draft changed or was discarded meanwhile. Reload to see it.');
   }
-  const assign = draftAssignment(orgName, accountName, draft, entitlement, now);
+  const problem = draftPublishProblem(draft, entitlement, now);
+  if (problem) throw new Error(DRAFT_PUBLISH_PROBLEMS[problem]);
+  const from = draft.metadata?.annotations?.[CONTRACT_STARTS_AT_ANNOTATION];
   const names = contractResourceNames(accountName, now);
   const created: { offer?: string; pricings: string[] } = { pricings: [] };
   const refs = draft.spec?.servicePricingRefs ?? [];
-  let result: Awaited<ReturnType<typeof assign>>;
+  let result: BillingEntitlement | undefined;
   try {
     await createOffer({
       name: names.offer,
@@ -1275,7 +1218,13 @@ export const publishContractDraft = async (
     created.offer = names.offer;
     await publishOffer(names.offer);
     await waitForOfferSnapshot(names.offer, refs.length);
-    result = await assign(names.offer);
+    result = await moveOntoOffer(
+      orgName,
+      accountName,
+      entitlement?.metadata?.name,
+      names.offer,
+      from
+    );
   } catch (err) {
     // The pricings are the draft's, so only the copy goes.
     throw await contractSaveError(err, created, "The draft wasn't published");
@@ -1286,42 +1235,9 @@ export const publishContractDraft = async (
 
 /** What each publish problem asks staff to do. */
 const DRAFT_PUBLISH_PROBLEMS: Record<DraftPublishProblem, string> = {
-  'no-start': 'The draft has no start date. Edit it to pick one.',
-  'start-passed':
-    "The draft's start date is more than 31 days ago, too far back for billing. Edit it to pick another.",
-  'start-too-far': "The draft's start date is too far ahead. Edit it to pick another.",
-  'contract-exists':
-    "The account was given a custom offer after this draft was saved, so the draft can't set one up. Edit it to change the offer's fees instead.",
-  'one-time-after-start':
-    'The offer has started since this draft was saved, so its one-time fees would be charged again. Edit the draft to remove them.',
-};
-
-/**
- * How a draft goes on the account: a new contract from its start date, or
- * new fees for the contract the account is on. Throws when the account has
- * changed since the draft was saved in a way that needs it edited first.
- */
-const draftAssignment = (
-  orgName: string,
-  accountName: string,
-  draft: Offer,
-  entitlement: BillingEntitlement | null,
-  now: Date
-) => {
-  const problem = draftPublishProblem(draft, entitlement, now);
-  if (problem) throw new Error(DRAFT_PUBLISH_PROBLEMS[problem]);
-  const entitlementName = entitlement?.metadata?.name;
-  if (getContractState(entitlement, now) && entitlementName) {
-    return (offerName: string) =>
-      switchBillingEntitlementOffer(orgName, entitlementName, offerName);
-  }
-  // No problem means a valid start date.
-  const startsAt = draft.metadata?.annotations?.[CONTRACT_STARTS_AT_ANNOTATION] ?? '';
-  const billingDay = getDraftBillingDay(draft);
-  return (offerName: string) =>
-    entitlementName
-      ? setBillingEntitlementContract(orgName, entitlementName, offerName, startsAt, billingDay)
-      : createBillingEntitlementWithContract(orgName, accountName, offerName, startsAt, billingDay);
+  'from-passed':
+    'The day the draft applies from has passed, and the account may have been invoiced for it. Edit it to pick another.',
+  'from-too-far': 'The day the draft applies from is too far ahead. Edit it to pick another.',
 };
 
 // ─── InvoiceRequest (org-namespaced, staff-only) ─────────────────────────────
@@ -1331,19 +1247,10 @@ const draftAssignment = (
  * `draft`, the provider also leaves the invoice as a draft in its own system
  * (a Stripe draft invoice) for staff to open there.
  */
-/** A contract not published yet, to preview instead of the account's billing. */
-export interface ContractDraftPreview {
-  offerName: string;
-  startsAt: Date;
-  billingDay: ContractBillingDay;
-  /** Its own day of the month, when billingDay is DayOfMonth. */
-  billingDayOfMonth?: number;
-}
-
 export const createInvoicePreviewRequest = async (
   orgName: string,
   accountName: string,
-  { draft = false, contractDraft }: { draft?: boolean; contractDraft?: ContractDraftPreview } = {}
+  { draft = false }: { draft?: boolean } = {}
 ) => {
   const namespace = buildOrganizationNamespace(orgName);
   const response = await createBillingMiloapisComV1Alpha1NamespacedInvoiceRequest({
@@ -1358,18 +1265,6 @@ export const createInvoicePreviewRequest = async (
         billingAccountRef: { name: accountName },
         mode: 'Preview',
         ...(draft ? { draft: true } : {}),
-        ...(contractDraft
-          ? {
-              contractDraft: {
-                offerRef: { name: contractDraft.offerName },
-                startsAt: contractDraft.startsAt.toISOString().replace('.000Z', 'Z'),
-                billingDay: contractDraft.billingDay,
-                ...(contractDraft.billingDay === 'DayOfMonth' && contractDraft.billingDayOfMonth
-                  ? { billingDayOfMonth: contractDraft.billingDayOfMonth }
-                  : {}),
-              },
-            }
-          : {}),
       },
     },
   });
@@ -1387,17 +1282,14 @@ export const previewNextInvoice = async (
     attempts = 45,
     intervalMs = 2000,
     draft = false,
-    contractDraft,
   }: {
     attempts?: number;
     intervalMs?: number;
     draft?: boolean;
-    contractDraft?: ContractDraftPreview;
   } = {}
 ): Promise<InvoiceRequest> => {
   const created = await createInvoicePreviewRequest(orgName, accountName, {
     draft,
-    contractDraft,
   });
   const name = created?.metadata?.name;
   if (!name) throw new Error('The preview request was not created.');

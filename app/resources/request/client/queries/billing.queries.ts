@@ -1,5 +1,5 @@
 import {
-  type ContractDraftPreview,
+  type PublishCustomOfferInput,
   billingAccountBindingListForOrgQuery,
   billingAccountBindingListQuery,
   billingAccountDetailQuery,
@@ -11,7 +11,7 @@ import {
   billingArrangementDeclineListForOrgQuery,
   billingArrangementListForOrgQuery,
   billingEntitlementForAccountQuery,
-  changeContractFees,
+  cancelNextOffer,
   cancelCredit,
   billingAccountLedgerQuery,
   changeInvoiceDraft,
@@ -44,18 +44,16 @@ import {
   saveContractDraft,
   savePriceListDraft,
   servicePricingListQuery,
-  setUpContract,
+  publishCustomOffer,
   moveInvoiceDay,
   switchBillingEntitlementOffer,
   updateDraftOffer,
   updateOfferDisplayName,
-  type ChangeContractFeesInput,
   type CreateOfferInput,
   type InvoiceDraftChange,
   type PriceList,
   type PriceListSpec,
   type SaveContractDraftInput,
-  type SetUpContractInput,
 } from '../apis/billing.api';
 import type { ContactMergePatch } from '@/features/billing/lib/contact-details';
 import { creditPhase, type CreditGrant } from '@/features/billing/lib/credits';
@@ -431,30 +429,25 @@ const invalidateContractQueries = async (
   ]);
 
 /**
- * Puts the account on a contract: creates its fees and Offer, then points the
- * entitlement at the Offer with the contract's start date (midnight UTC). An
- * account without an entitlement gets one, carrying the contract.
+ * Gives the account its own offer, or a new version of it: creates its fees
+ * and Offer, then moves the account onto it.
  */
-export const useSetUpContractMutation = (orgName: string, accountName: string) => {
+export const usePublishCustomOfferMutation = (orgName: string, accountName: string) => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: Omit<SetUpContractInput, 'orgName' | 'accountName'>) =>
-      setUpContract({ ...input, orgName, accountName }),
+    mutationFn: (input: Omit<PublishCustomOfferInput, 'orgName' | 'accountName'>) =>
+      publishCustomOffer({ ...input, orgName, accountName }),
     onSettled: async () => {
       await invalidateContractQueries(queryClient, orgName, accountName);
     },
   });
 };
 
-/**
- * Changes a contract's fees: a new Offer for the entitlement. Once the
- * contract has started, it applies from the next billing date.
- */
-export const useChangeContractFeesMutation = (orgName: string, accountName: string) => {
+/** Keeps the account on the Offer it has, instead of the one it was due to move onto. */
+export const useCancelNextOfferMutation = (orgName: string, accountName: string) => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: Omit<ChangeContractFeesInput, 'orgName' | 'accountName'>) =>
-      changeContractFees({ ...input, orgName, accountName }),
+    mutationFn: (entitlementName: string) => cancelNextOffer(orgName, entitlementName),
     onSettled: async () => {
       await invalidateContractQueries(queryClient, orgName, accountName);
     },
@@ -518,17 +511,10 @@ export const useDiscardContractDraftMutation = (orgName: string, accountName: st
  * Asks the invoicing provider what the account will be invoiced next.
  * `{ draft: true }` also leaves a draft in the provider's own system.
  */
-export const usePreviewNextInvoiceMutation = (
-  orgName: string,
-  accountName: string,
-  contractDraft?: ContractDraftPreview
-) =>
+export const usePreviewNextInvoiceMutation = (orgName: string, accountName: string) =>
   useMutation({
     mutationFn: (options?: { draft?: boolean }) =>
-      previewNextInvoice(orgName, accountName, {
-        draft: options?.draft,
-        contractDraft,
-      }),
+      previewNextInvoice(orgName, accountName, { draft: options?.draft }),
   });
 
 export const useBillingArrangementListForOrgQuery = (orgName: string) =>

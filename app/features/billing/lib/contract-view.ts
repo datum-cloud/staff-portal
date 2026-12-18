@@ -301,7 +301,7 @@ export const contractFeesVersion = ({
   invoiceDay,
   now,
 }: {
-  contract: Pick<ContractState, 'startsAt' | 'started' | 'changeAt'>;
+  contract: Pick<ContractState, 'startsAt' | 'started' | 'changeAt' | 'versions'>;
   /** The Offer on the entitlement: the contract's current version. */
   offerName: string;
   contractOffers: readonly ComMiloapisBillingV1Alpha1Offer[] | undefined;
@@ -309,6 +309,15 @@ export const contractFeesVersion = ({
   invoiceDay?: number;
   now: Date;
 }): ContractFeesVersion => {
+  const latest = contract.versions?.at(-1);
+  if (latest) {
+    return {
+      feesFrom: latest.from,
+      amended: latest.from > contract.startsAt,
+      pending: false,
+      known: true,
+    };
+  }
   const known = contractOffers !== undefined;
   if (contract.started && contract.changeAt && contract.changeAt > contract.startsAt) {
     return {
@@ -376,12 +385,19 @@ export const contractVersions = ({
   contractOffers,
   invoiceDay,
 }: {
-  contract: Pick<ContractState, 'startsAt' | 'started' | 'changeAt'>;
+  contract: Pick<ContractState, 'startsAt' | 'started' | 'changeAt' | 'versions'>;
   offerName: string;
   contractOffers: readonly ComMiloapisBillingV1Alpha1Offer[] | undefined;
   invoiceDay?: number;
 }): ContractVersion[] | undefined => {
   const { startsAt } = contract;
+  if (contract.versions && contractOffers) {
+    const byName = new Map(contractOffers.map((offer) => [offer.metadata?.name, offer]));
+    return contract.versions.flatMap(({ name, from }) => {
+      const offer = byName.get(name);
+      return offer ? [{ offer, effectiveAt: from }] : [];
+    });
+  }
   const published = (contractOffers ?? [])
     .filter(isPublishedOffer)
     .flatMap((offer) => {

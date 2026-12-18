@@ -1,8 +1,6 @@
 import {
   billingCycleTerms,
   CONTRACT_BILLING_ACCOUNT_LABEL,
-  CONTRACT_BILLING_DAY_ANNOTATION,
-  CONTRACT_BILLING_DAY_OF_MONTH_ANNOTATION,
   CONTRACT_STARTED_ANNOTATION,
   CONTRACT_STARTS_AT_ANNOTATION,
   CONTRACT_STOPPED_ANNOTATION,
@@ -15,7 +13,13 @@ import {
   contractStartFromDate,
   contractFirstInvoiceTotal,
   contractInvoiceDay,
-  contractStartProblem,
+  earliestOfferFrom,
+  getNextOffer,
+  hasOwnOffer,
+  offerFromProblem,
+  OFFER_APPLIES_FROM_ANNOTATION,
+  standardOfferState,
+  withoutOneTimeFees,
   discountedFeeTotal,
   discountText,
   feeEndsAt,
@@ -23,7 +27,6 @@ import {
   firstPeriodCharge,
   firstPeriodEnd,
   feeEndedBefore,
-  getDraftBillingDay,
   hasFeesInArrears,
   getContractFees,
   getContractState,
@@ -213,17 +216,116 @@ describe('localDateForUtcDay', () => {
   });
 });
 
-describe('contractStartProblem', () => {
-  it('accepts up to 31 days back, today and up to a year ahead', () => {
-    expect(contractStartProblem(new Date('2026-10-03T00:00:00Z'), now)).toBeNull();
-    expect(contractStartProblem(new Date('2026-11-02T00:00:00Z'), now)).toBeNull();
-    expect(contractStartProblem(new Date('2026-11-03T00:00:00Z'), now)).toBeNull();
-    expect(contractStartProblem(new Date('2027-11-03T00:00:00Z'), now)).toBeNull();
+/** An account billing invoices on the 1st, on offers of its own since 10 September. */
+const ownOffers = (changes: Partial<ComMiloapisBillingV1Alpha1BillingEntitlement> = {}) =>
+  ({
+    metadata: { name: 'acme', creationTimestamp: '2026-08-04T09:30:00Z', ...changes.metadata },
+    spec: {
+      billingAccountRef: { name: 'acme' },
+      offerRef: { name: 'contract-acme-2' },
+      invoiceDay: 1,
+      ...changes.spec,
+    },
+    status: {
+      invoiceSchedule: {
+        day: 1,
+        periodStart: '2026-11-01T00:00:00Z',
+        nextInvoiceDate: '2026-12-01T00:00:00Z',
+      },
+      offers: [
+        { name: 'payg-v7', from: '2026-08-04T00:00:00Z' },
+        { name: 'contract-acme-1', from: '2026-09-10T00:00:00Z' },
+        { name: 'contract-acme-2', from: '2026-10-20T00:00:00Z' },
+      ],
+      ...changes.status,
+    },
+  }) as ComMiloapisBillingV1Alpha1BillingEntitlement;
+
+describe('the day an offer applies from', () => {
+  const day = (date: string) => new Date(`${date}T00:00:00Z`);
+
+  it('goes back to the start of the period that has not been invoiced', () => {
+    expect(earliestOfferFrom(ownOffers(), now)).toEqual(day('2026-11-01'));
+    expect(offerFromProblem(day('2026-11-01'), ownOffers(), now)).toBeNull();
+    expect(offerFromProblem(day('2026-10-31'), ownOffers(), now)).toBe('past');
   });
 
-  it('refuses more than 31 days back and more than a year ahead', () => {
-    expect(contractStartProblem(new Date('2026-10-02T00:00:00Z'), now)).toBe('past');
-    expect(contractStartProblem(new Date('2027-11-06T00:00:00Z'), now)).toBe('too-far');
+  it('is never before the offer the account is on', () => {
+    const offers = [{ name: 'contract-acme-2', from: '2026-11-02T00:00:00Z' }];
+    expect(earliestOfferFrom(ownOffers({ status: { offers } }), now)).toEqual(day('2026-11-02'));
+  });
+
+  it('is today at the earliest for an account billing does not invoice, and a year ahead at most', () => {
+    expect(earliestOfferFrom(null, now)).toEqual(day('2026-11-03'));
+    expect(earliestOfferFrom(entitlement(undefined), now)).toEqual(day('2026-11-03'));
+    expect(offerFromProblem(day('2027-11-03'), null, now)).toBeNull();
+    expect(offerFromProblem(day('2027-11-06'), null, now)).toBe('too-far');
+  });
+});
+
+describe('an offer of its own, without a contract', () => {
+  it("started when the account left the catalog's, and bills on its invoice day", () => {
+    const state = getContractState(ownOffers(), now);
+    expect(state).toEqual({
+      startsAt: new Date('2026-09-10T00:00:00Z'),
+      billingDay: 'DayOfMonth',
+      billingDayOfMonth: 1,
+      started: true,
+      versions: [
+        { name: 'contract-acme-1', from: new Date('2026-09-10T00:00:00Z') },
+        { name: 'contract-acme-2', from: new Date('2026-10-20T00:00:00Z') },
+      ],
+    });
+    expect(standardOfferState(ownOffers(), now)).toBeNull();
+  });
+
+  it('leaves out a version replaced the day it applied, and lists one gone back to once', () => {
+    const offers = [
+      { name: 'contract-acme-2', from: '2026-09-10T00:00:00Z' },
+      { name: 'contract-acme-1', from: '2026-10-20T00:00:00Z' },
+      { name: 'contract-acme-2', from: '2026-10-20T00:00:00Z' },
+    ];
+    expect(getContractState(ownOffers({ status: { offers } }), now)?.versions).toEqual([
+      { name: 'contract-acme-2', from: new Date('2026-10-20T00:00:00Z') },
+    ]);
+  });
+
+  it('started when billing says it applied, or the entitlement was made, without a record', () => {
+    const annotated = ownOffers({
+      metadata: {
+        creationTimestamp: '2026-08-04T09:30:00Z',
+        annotations: { [OFFER_APPLIES_FROM_ANNOTATION]: '2026-10-05T00:00:00Z/contract-acme-2' },
+      },
+      status: { offers: undefined },
+    });
+    expect(getContractState(annotated, now)?.startsAt).toEqual(new Date('2026-10-05T00:00:00Z'));
+    expect(getContractState(ownOffers({ status: { offers: undefined } }), now)?.startsAt).toEqual(
+      new Date('2026-08-04T00:00:00Z')
+    );
+  });
+
+  it('is not one of the catalog, and the next one is read apart', () => {
+    const spec = {
+      billingAccountRef: { name: 'acme' },
+      offerRef: { name: 'payg-v7' },
+      nextOffer: { name: 'contract-acme-3', from: '2026-12-10T00:00:00Z' },
+    };
+    const moving = ownOffers({ spec });
+    expect(getContractState(moving, now)).toBeNull();
+    expect(getNextOffer(moving)).toEqual({
+      name: 'contract-acme-3',
+      from: new Date('2026-12-10T00:00:00Z'),
+    });
+    expect(hasOwnOffer(moving)).toBe(true);
+    expect(hasOwnOffer(ownOffers({ spec: { ...spec, nextOffer: undefined } }))).toBe(false);
+  });
+
+  it('changes without the one-time fees it has charged', () => {
+    const changed = withoutOneTimeFees(
+      offer([fixed('setup', 'OneTime', '500.00'), fixed('rack', 'Recurring', '900.00')])
+    );
+    expect(changed.spec?.servicePricings?.map(({ name }) => name)).toEqual(['rack']);
+    expect(changed.spec?.servicePricingRefs?.map(({ name }) => name)).toEqual(['rack']);
   });
 });
 
@@ -693,30 +795,13 @@ describe('draft contracts', () => {
     ]);
   });
 
-  it('publishes a new contract only with a start date billing accepts', () => {
+  it('can be published from a day billing accepts, or straight away', () => {
+    expect(draftPublishProblem(draft(), null, now)).toBeNull();
     expect(draftPublishProblem(draft('2026-12-01T00:00:00Z'), null, now)).toBeNull();
-    expect(draftPublishProblem(draft(), null, now)).toBe('no-start');
-    // Up to 31 days back is fine: it's charged from its start.
-    expect(draftPublishProblem(draft('2026-11-01T00:00:00Z'), null, now)).toBeNull();
-    expect(draftPublishProblem(draft('2026-10-01T00:00:00Z'), null, now)).toBe('start-passed');
-    expect(draftPublishProblem(draft('2028-01-01T00:00:00Z'), null, now)).toBe('start-too-far');
-    // An entitlement without a contract gets one the same way.
-    expect(draftPublishProblem(draft('2026-12-01T00:00:00Z'), entitlement(undefined), now)).toBe(
-      null
-    );
-  });
-
-  it('publishes a fee change onto the contract the account is on', () => {
-    const upcoming = entitlement('2026-12-01T00:00:00Z');
-    expect(draftPublishProblem(draft(), upcoming, now)).toBeNull();
-    // A draft that set up a contract can't once the account is on one.
-    expect(draftPublishProblem(draft('2026-12-01T00:00:00Z'), upcoming, now)).toBe(
-      'contract-exists'
-    );
-    // Once started, one-time fees would be charged again.
-    const started = entitlement('2026-10-01T00:00:00Z');
-    expect(draftPublishProblem(draft(), started, now)).toBe('one-time-after-start');
-    expect(draftPublishProblem(draft(undefined, ['Recurring']), started, now)).toBeNull();
+    expect(draftPublishProblem(draft('2026-11-02T00:00:00Z'), null, now)).toBe('from-passed');
+    expect(draftPublishProblem(draft('2028-01-01T00:00:00Z'), null, now)).toBe('from-too-far');
+    // Where billing invoices the account, back to what it hasn't invoiced.
+    expect(draftPublishProblem(draft('2026-11-02T00:00:00Z'), ownOffers(), now)).toBeNull();
   });
 });
 
@@ -819,29 +904,6 @@ describe('billing on the invoice day', () => {
   it('counts renewals from the first billing date on a day of its own', () => {
     expect(day(feeEndsAt(startsAt, 'monthly', 12, 20))).toBe('2027-11-20');
     expect(day(nextBillingDate(startsAt, 20, 3))).toBe('2027-01-20');
-  });
-});
-
-describe('draft billing days', () => {
-  const withAnnotations = (annotations: Record<string, string>) =>
-    ({ metadata: { name: 'draft', annotations } }) as ComMiloapisBillingV1Alpha1Offer;
-
-  it("reads a draft's day of its own, and falls back to the start day without a valid one", () => {
-    expect(
-      getDraftBillingDay(
-        withAnnotations({
-          [CONTRACT_BILLING_DAY_ANNOTATION]: 'DayOfMonth',
-          [CONTRACT_BILLING_DAY_OF_MONTH_ANNOTATION]: '12',
-        })
-      )
-    ).toEqual({ billingDay: 'DayOfMonth', billingDayOfMonth: 12 });
-    expect(
-      getDraftBillingDay(withAnnotations({ [CONTRACT_BILLING_DAY_ANNOTATION]: 'DayOfMonth' }))
-    ).toEqual({ billingDay: 'StartDate' });
-    expect(
-      getDraftBillingDay(withAnnotations({ [CONTRACT_BILLING_DAY_ANNOTATION]: 'InvoiceDay' }))
-    ).toEqual({ billingDay: 'InvoiceDay' });
-    expect(getDraftBillingDay(null)).toEqual({ billingDay: 'StartDate' });
   });
 });
 
