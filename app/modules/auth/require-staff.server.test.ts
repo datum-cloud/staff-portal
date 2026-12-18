@@ -14,6 +14,7 @@ import { createStaticHandler, RouterContextProvider, type MiddlewareFunction } f
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const STAFF_GROUP = 'staff-users';
+const STAFF_NAMESPACE = 'milo-system';
 const TOKEN = 'access-token';
 const USER_ID = 'user-123';
 
@@ -50,8 +51,8 @@ const reauth = vi.mocked(redirectToReauth);
 const memberships = vi.mocked(userGroupMembershipsQuery);
 const userDetail = vi.mocked(userDetailQuery);
 
-const membership = (groupName?: string) =>
-  ({ spec: groupName ? { groupRef: { name: groupName } } : undefined }) as never;
+const membership = (groupName?: string, namespace: string = STAFF_NAMESPACE) =>
+  ({ spec: groupName ? { groupRef: { name: groupName, namespace } } : undefined }) as never;
 
 const user = { metadata: { name: USER_ID } } as never;
 
@@ -89,6 +90,7 @@ describe('staffAccessMiddleware', () => {
     env.isProd = false;
     env.isCypress = false;
     env.staffGroupName = STAFF_GROUP;
+    env.staffGroupNamespace = STAFF_NAMESPACE;
 
     // A signed-in staff user; each test overrides the part it is about.
     isAuthenticated.mockResolvedValue(true);
@@ -168,11 +170,23 @@ describe('staffAccessMiddleware', () => {
       ['is only in other groups', [membership('billing-admins')]],
       ['has a membership without a group reference', [membership()]],
       ['is in a group whose name differs only by case', [membership('Staff-Users')]],
+      [
+        'is in a group with the staff name in another namespace',
+        [membership(STAFF_GROUP, 'organization-acme')],
+      ],
+      ['is in a group with the staff name and no namespace', [membership(STAFF_GROUP, '')]],
     ])('redirects to /error/unauthorized when the user %s', async (_case, list) => {
       memberships.mockResolvedValue(list);
 
       expectRedirect(await thrownBy(), '/error/unauthorized');
       expect(userDetail).not.toHaveBeenCalled();
+    });
+
+    it('denies everyone when no staff group namespace is configured', async () => {
+      env.staffGroupNamespace = '';
+      memberships.mockResolvedValue([membership(STAFF_GROUP, '')]);
+
+      expectRedirect(await thrownBy(), '/error/unauthorized');
     });
 
     it('denies everyone when no staff group name is configured', async () => {
@@ -356,6 +370,7 @@ describe('staff gate on route-data requests', () => {
     env.isCypress = false;
     env.isProd = false;
     env.staffGroupName = STAFF_GROUP;
+    env.staffGroupNamespace = STAFF_NAMESPACE;
     isAuthenticated.mockResolvedValue(true);
     isValidSession.mockResolvedValue(true);
     getSession.mockResolvedValue({ accessToken: TOKEN, sub: USER_ID } as never);
