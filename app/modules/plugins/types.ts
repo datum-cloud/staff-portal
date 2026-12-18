@@ -407,7 +407,7 @@ export interface PluginEntryStatus {
  */
 export interface PluginRegistryEntry {
   spec: PortalPluginSpec;
-  /** True for dev-sourced plugins (relaxed gating + "dev plugin" badge). */
+  /** True for dev-sourced plugins (relaxed gating). */
   devMode: boolean;
   source: PluginRegistrySource;
   /** Resolved + validated manifest. Undefined when discovery failed. */

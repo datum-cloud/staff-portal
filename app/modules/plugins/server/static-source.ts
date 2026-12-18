@@ -14,7 +14,7 @@
  *
  * Synthesized entries run the identical manifest pipeline as any future
  * production source; only discovery is short-circuited. They are `devMode`
- * (relaxed gating + "dev plugin" badge) with `visibility.entitlement = None`
+ * (relaxed gating) with `visibility.entitlement = None`
  * by default.
  */
 import { DEFAULT_MANIFEST_PATH, type PortalPluginSpec } from '../types';

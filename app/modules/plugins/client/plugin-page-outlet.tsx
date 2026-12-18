@@ -3,7 +3,7 @@
  * and `ProjectPluginOutlet` (`portal.page/project`) — the two extension
  * kinds resolve to the same page shape (`{path, component: {$codeRef}}`), so
  * this is the one place that actually builds the nested `<Routes>`, wires MF
- * lazy-loading, and renders the error boundary / dev badge / 404 fallback.
+ * lazy-loading, and renders the error boundary / 404 fallback.
  *
  * Each page lazy-loads its `$codeRef` through Module Federation only when
  * navigated to, inside a Suspense skeleton, and the whole subtree is wrapped
@@ -11,7 +11,6 @@
  * card instead of taking down the portal shell. Unmatched paths render
  * in-app 404 content.
  */
-import { DevPluginBadge } from './dev-plugin-badge';
 import type { PluginRemoteRef } from './federation-host';
 import { LazyPluginComponent } from './lazy-plugin-component';
 import { normalizePagePath } from './match-extension';
@@ -106,19 +105,7 @@ export function PluginPageOutlet({
     <div
       ref={fillRef}
       data-page-fill={fill ? '' : undefined}
-      className={`relative flex flex-1 flex-col ${PAGE_FILL_WRAPPER_CLASSES} ${plugin.devMode ? 'pt-9' : ''}`}>
-      {plugin.devMode && (
-        // A small reserved strip (`pt-9`) rather than overlaying directly on
-        // top of the plugin's own first element: plugins commonly render a
-        // bordered Card flush with their own top padding, which the badge
-        // would otherwise sit on top of/inside. Reserving just enough height
-        // for the badge itself keeps it floating clear of whatever the
-        // plugin renders, without the plugin needing to know this badge
-        // exists.
-        <div className="absolute top-2 right-4 z-10">
-          <DevPluginBadge />
-        </div>
-      )}
+      className={`relative flex flex-1 flex-col ${PAGE_FILL_WRAPPER_CLASSES}`}>
       <PluginErrorBoundary
         slug={plugin.slug}
         displayName={plugin.displayName}

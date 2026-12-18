@@ -1,5 +1,5 @@
 import { NAV_SECTIONS } from './nav-config';
-import { resolveActiveNav, withPluginNavItems } from './use-active-section';
+import { resolveActiveNav, sectionRail, withPluginNavItems } from './use-active-section';
 import { resolveActiveSubNavItem } from './use-active-subnav-item';
 import { toPluginNavItems } from './use-plugin-nav-items';
 import { resolvePluginIcon } from '@/modules/plugins/client/icon-map';
@@ -61,6 +61,7 @@ describe('toPluginNavItems', () => {
         href: mount,
         icon: resolvePluginIcon('server'),
         match: mount,
+        ownsRail: true,
         children: [
           { label: 'Servers', href: mount, icon: resolvePluginIcon('server') },
           { label: 'Machines', href: `${mount}/machines`, icon: resolvePluginIcon('cpu') },
@@ -132,5 +133,49 @@ describe('Operations rail with a nested plugin entry', () => {
     const active = resolveActiveSubNavItem(section!.subNav!.groups, '/operations/email-activity');
     expect(active.item?.label).toBe('Email Activity');
     expect(active.parent).toBeUndefined();
+  });
+});
+
+describe('sectionRail with a nested plugin entry', () => {
+  const sections = withPluginNavItems(NAV_SECTIONS, toPluginNavItems(plugin({ path: '', items })));
+  const railLabels = (pathname: string) =>
+    sectionRail(resolveActiveNav(sections, pathname))?.groups.flatMap((g) =>
+      g.items.map((i) => i.label)
+    );
+
+  it.each([
+    ['the mount', mount],
+    ['an item page', `${mount}/inventory`],
+    ['a page no item covers', `${mount}/unknown`],
+  ])('on %s: lists only Infrastructure', (_name, pathname) => {
+    expect(railLabels(pathname)).toEqual(['Infrastructure']);
+  });
+
+  it('keeps Infrastructure lit and expanded in its own rail', () => {
+    const rail = sectionRail(resolveActiveNav(sections, `${mount}/machines`));
+    const active = resolveActiveSubNavItem(rail!.groups, `${mount}/machines`);
+    expect(active.parent?.label).toBe('Infrastructure');
+    expect(active.item?.label).toBe('Machines');
+  });
+
+  it.each(['/operations/activity', '/operations/email-activity'])(
+    'on %s: lists every Operations entry',
+    (pathname) => {
+      expect(railLabels(pathname)).toEqual(['Activity', 'Email Activity', 'Infrastructure']);
+    }
+  );
+
+  it('keeps a plain plugin link from narrowing the rail', () => {
+    const plain = withPluginNavItems(NAV_SECTIONS, toPluginNavItems(plugin({ path: '' })));
+    const rail = sectionRail(resolveActiveNav(plain, mount));
+    expect(rail?.groups[0].items.map((i) => i.label)).toEqual([
+      'Activity',
+      'Email Activity',
+      'Infrastructure',
+    ]);
+  });
+
+  it('gives toolbar-placed sections no rail', () => {
+    expect(sectionRail(resolveActiveNav(sections, '/customers/users'))).toBeUndefined();
   });
 });
