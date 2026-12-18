@@ -2,7 +2,10 @@ import {
   billingPeriodContaining,
   chargeAmounts,
   chargeBillingDay,
+  chargeItemOptions,
   currentBillingPeriod,
+  CHARGE_PURPOSE_LABEL,
+  CUSTOM_CHARGE_PURPOSE,
   dueDayIn,
   formatServicePeriod,
   formatUnitPrice,
@@ -23,6 +26,7 @@ import {
 } from './invoice-line-values';
 import type {
   ComMiloapisBillingV1Alpha1BillingAccount,
+  ComMiloapisBillingV1Alpha1Offer,
   ComMiloapisBillingV1Alpha1ServicePricing,
 } from '@openapi/billing.miloapis.com/v1alpha1';
 import { describe, expect, it, vi } from 'vitest';
@@ -90,27 +94,13 @@ describe('billing periods', () => {
     });
   });
 
-  it('bills on a started contract’s billing day, else the invoice day, else the 1st', () => {
+  it('bills on the invoice day, else the 1st', () => {
     const now = at('2026-12-20T00:00:00Z');
-    const terms = { spec: { currencyCode: 'USD', paymentTerms: { invoiceDayOfMonth: 5 } } };
-    expect(chargeBillingDay(account(), now)).toBe(1);
-    expect(chargeBillingDay(account(terms), now)).toBe(5);
-    const contract = (startsAt: string) =>
-      account({ ...terms, status: { contract: { billingDayOfMonth: 18, startsAt } } });
-    expect(chargeBillingDay(contract('2026-11-18T00:00:00Z'), now)).toBe(18);
-    // Stopped, or past the day it stops: they apply again.
-    const stopped = contract('2026-11-03T00:00:00Z');
-    stopped.status!.contract!.term = {
-      phase: 'Stopped',
-      atEnd: 'Stop',
-      months: 1,
-      currentTermStartsAt: '2026-11-03T00:00:00Z',
-      endsAt: '2026-12-03T00:00:00Z',
-    };
-    expect(chargeBillingDay(stopped, now)).toBe(5);
-    // Not started yet: the payment terms still apply.
-    expect(chargeBillingDay(contract('2027-01-18T00:00:00Z'), now)).toBe(5);
-    expect(currentBillingPeriod(contract('2026-11-18T00:00:00Z'), now)).toEqual({
+    const terms = (invoiceDayOfMonth: number) =>
+      account({ spec: { currencyCode: 'USD', paymentTerms: { invoiceDayOfMonth } } });
+    expect(chargeBillingDay(account())).toBe(1);
+    expect(chargeBillingDay(terms(5))).toBe(5);
+    expect(currentBillingPeriod(terms(18), now)).toEqual({
       start: '2026-12-18',
       end: '2027-01-17',
     });
@@ -386,5 +376,35 @@ describe('isInvoiceWriterReady', () => {
     expect(isInvoiceWriterReady(withCondition('True'))).toBe(true);
     expect(isInvoiceWriterReady(withCondition('False'))).toBe(false);
     expect(isInvoiceWriterReady(account())).toBe(false);
+  });
+});
+
+describe('chargeItemOptions', () => {
+  const pricing = (
+    name: string,
+    labels: Record<string, string> = {}
+  ): ComMiloapisBillingV1Alpha1ServicePricing => ({
+    metadata: { name, labels },
+    spec: { chargeType: 'OneTime', currency: 'USD', amount: '100.00', displayName: name },
+  });
+  const pricings = [
+    pricing('install-v1'),
+    pricing('rack-v1'),
+    pricing('custom-charge', { [CHARGE_PURPOSE_LABEL]: CUSTOM_CHARGE_PURPOSE }),
+  ];
+
+  it("lists the fees on the account's Offer first, then the catalog", () => {
+    const offer = {
+      spec: { servicePricingRefs: [{ name: 'rack-v1', namespace: 'milo-system' }] },
+    } as unknown as ComMiloapisBillingV1Alpha1Offer;
+    const options = chargeItemOptions(pricings, offer);
+    expect(options.accountPrices.map(({ name }) => name)).toEqual(['rack-v1']);
+    expect(options.catalog.map(({ name }) => name)).toEqual(['install-v1']);
+  });
+
+  it('lists only the catalog without an Offer', () => {
+    const options = chargeItemOptions(pricings, null);
+    expect(options.accountPrices).toEqual([]);
+    expect(options.catalog.map(({ name }) => name)).toEqual(['install-v1', 'rack-v1']);
   });
 });

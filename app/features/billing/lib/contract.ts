@@ -66,18 +66,6 @@ export const parseDiscount = (value: string): number | undefined => {
 export const discountText = (percentage?: number): string => (percentage ? String(percentage) : '');
 
 /**
- * Set by openmeter-provider once the account is on its contract. From then
- * on a change of Offer amends the contract, from the next billing date.
- */
-export const CONTRACT_STARTED_ANNOTATION = 'openmeter.miloapis.com/contractStartedAt';
-
-/**
- * Set by billing once the contract has stopped. From then on the account is
- * billed as one without a contract, though the entitlement keeps it.
- */
-export const CONTRACT_STOPPED_ANNOTATION = 'billing.miloapis.com/contract-stopped-at';
-
-/**
  * Labels on the Offers and ServicePricings the staff portal creates for a
  * contract: the account (and its organization) they're for. Such resources
  * are one customer's, so the catalog lists leave them out.
@@ -107,11 +95,10 @@ export const isCustomOfferName = (name: string | undefined) =>
 export const CONTRACT_STARTS_AT_ANNOTATION = 'billing.miloapis.com/contract-starts-at';
 
 /**
- * The day of the month a contract bills on: the day it starts, so every
- * period is whole, or the account's invoice day or a day of its own
- * (DayOfMonth), with the first period prorated.
+ * The day of the month an account's own offer bills on: the account's
+ * invoice day, or a day of its own (DayOfMonth).
  */
-export type ContractBillingDay = 'StartDate' | 'InvoiceDay' | 'DayOfMonth';
+export type ContractBillingDay = 'InvoiceDay' | 'DayOfMonth';
 
 /** The latest day of the month a contract can bill on with DayOfMonth. */
 export const MAX_BILLING_DAY_OF_MONTH = 28;
@@ -126,20 +113,6 @@ export interface ContractBillingDayChoice {
 /** Whether a day of the month is one a contract can bill on with DayOfMonth. */
 export const isBillingDayOfMonth = (day: number | undefined): day is number =>
   Number.isInteger(day) && (day as number) >= 1 && (day as number) <= MAX_BILLING_DAY_OF_MONTH;
-
-/**
- * A billing day as billing takes it: DayOfMonth only with a day it accepts,
- * else the start day.
- */
-export const toBillingDayChoice = (
-  billingDay: ContractBillingDay | undefined,
-  billingDayOfMonth?: number
-): ContractBillingDayChoice =>
-  billingDay === 'DayOfMonth'
-    ? isBillingDayOfMonth(billingDayOfMonth)
-      ? { billingDay, billingDayOfMonth }
-      : { billingDay: 'StartDate' }
-    : { billingDay: billingDay === 'InvoiceDay' ? 'InvoiceDay' : 'StartDate' };
 
 /** The day of the month an account is invoiced on: its terms', or the 1st. */
 export const accountInvoiceDay = (terms: { invoiceDayOfMonth?: number } | undefined) =>
@@ -192,12 +165,6 @@ export const withDraftSnapshot = (
   });
   return { ...offer, spec: { ...offer.spec, servicePricings } as OfferSpec };
 };
-
-/** Set by openmeter-provider while an amendment waits for the next billing date. */
-export const OFFER_CHANGE_AT_ANNOTATION = 'openmeter.miloapis.com/offerChangeAt';
-
-const SUBSCRIPTION_CONDITION = 'OpenMeterSubscriptionSynced';
-const OFFER_CHANGE_SCHEDULED = 'OfferChangeScheduled';
 
 /** Midnight UTC on the calendar day picked, whatever the browser's zone. */
 export const contractStartFromDate = (date: Date): Date =>
@@ -287,16 +254,12 @@ export const offerFromProblem = (
 
 export interface ContractState {
   startsAt: Date;
-  /** The day it bills on: its start day, the account's invoice day, or its own. */
+  /** The day it bills on: the account's invoice day, or its own. */
   billingDay?: ContractBillingDay;
   /** Its own day of the month, when billingDay is DayOfMonth. */
   billingDayOfMonth?: number;
   /** The contract has started, so a change of fees amends it. */
   started: boolean;
-  /** The contract has stopped, so the account bills on its own terms again. */
-  stopped?: boolean;
-  /** When an amendment takes effect, while one is waiting. */
-  changeAt?: Date;
   /**
    * The account's own offers since it was last on a catalog one, oldest
    * first, and the day each applied from, as billing recorded them. Unset
@@ -325,59 +288,31 @@ const customOfferVersions = (
 /**
  * The account's custom offer: one of its own, rather than one from the
  * catalog. Null when it's on a catalog Offer.
- *
- * An entitlement can also have a contract around its Offer, from when staff
- * set offers up that way. It says when the offer starts and stops, and the
- * account is on it from before it starts.
  */
 export const getContractState = (
   entitlement: ComMiloapisBillingV1Alpha1BillingEntitlement | null | undefined,
   now: Date
 ): ContractState | null => {
-  const raw = entitlement?.spec?.contract?.startsAt;
-  const offerName = entitlement?.spec?.offerRef?.name;
-  const stopped = Boolean(entitlement?.metadata?.annotations?.[CONTRACT_STOPPED_ANNOTATION]);
-  if (entitlement && isCustomOfferName(offerName) && (!raw || stopped)) {
-    const versions = customOfferVersions(entitlement);
-    const from = versions[0]?.from ?? offerAppliedFrom(entitlement);
-    const day = entitlement.spec?.invoiceDay;
-    return from
-      ? {
-          startsAt: from,
-          ...(day
-            ? { billingDay: 'DayOfMonth', billingDayOfMonth: day }
-            : { billingDay: 'InvoiceDay' }),
-          started: from <= now,
-          ...(versions.length > 0 ? { versions } : {}),
-        }
-      : null;
-  }
-  if (!raw) return null;
-  const startsAt = new Date(raw);
-  const annotations = entitlement?.metadata?.annotations ?? {};
-  const condition = entitlement?.status?.conditions?.find((c) => c.type === SUBSCRIPTION_CONDITION);
-  const changeAtRaw = annotations[OFFER_CHANGE_AT_ANNOTATION];
-  const changeAt =
-    changeAtRaw && condition?.reason === OFFER_CHANGE_SCHEDULED ? new Date(changeAtRaw) : undefined;
-  const { billingDay, billingDayOfMonth } = toBillingDayChoice(
-    entitlement?.spec?.contract?.billingDay,
-    entitlement?.spec?.contract?.billingDayOfMonth
-  );
-  return {
-    startsAt,
-    billingDay,
-    ...(billingDayOfMonth ? { billingDayOfMonth } : {}),
-    started: Boolean(annotations[CONTRACT_STARTED_ANNOTATION]) || startsAt <= now,
-    ...(stopped ? { stopped: true } : {}),
-    changeAt: changeAt && !Number.isNaN(changeAt.getTime()) ? changeAt : undefined,
-  };
+  if (!entitlement || !isCustomOfferName(entitlement.spec?.offerRef?.name)) return null;
+  const versions = customOfferVersions(entitlement);
+  const from = versions[0]?.from ?? offerAppliedFrom(entitlement);
+  const day = entitlement.spec?.invoiceDay;
+  return from
+    ? {
+        startsAt: from,
+        ...(day
+          ? { billingDay: 'DayOfMonth', billingDayOfMonth: day }
+          : { billingDay: 'InvoiceDay' }),
+        started: from <= now,
+        ...(versions.length > 0 ? { versions } : {}),
+      }
+    : null;
 };
 
 /** Whether the account is on an offer of its own, or due to move onto one. */
 export const hasOwnOffer = (
   entitlement: ComMiloapisBillingV1Alpha1BillingEntitlement | null | undefined
 ): boolean =>
-  Boolean(entitlement?.spec?.contract) ||
   isCustomOfferName(entitlement?.spec?.offerRef?.name) ||
   isCustomOfferName(entitlement?.spec?.nextOffer?.name);
 
@@ -391,13 +326,7 @@ export const standardOfferState = (
   entitlement: ComMiloapisBillingV1Alpha1BillingEntitlement | null | undefined,
   now: Date
 ): ContractState | null => {
-  if (
-    !entitlement ||
-    entitlement.spec?.contract ||
-    isCustomOfferName(entitlement.spec?.offerRef?.name)
-  ) {
-    return null;
-  }
+  if (!entitlement || isCustomOfferName(entitlement.spec?.offerRef?.name)) return null;
   const created = new Date(entitlement.metadata?.creationTimestamp ?? '');
   if (Number.isNaN(created.getTime())) return null;
   const startsAt = startOfUtcDay(created);
@@ -898,8 +827,7 @@ export const firstPeriodCharge = (
 /**
  * When a recurring fee charged for `periods` periods from a contract's start
  * stops: that many intervals on, on the start's day of the month, or the
- * last day of a shorter month, as billing's status.contract.fees[].endsAt.
- * A contract billed on a set day counts them from the fee's first billing
+ * last day of a shorter month. A contract billed on a set day counts them from the fee's first billing
  * date, after the prorated first period.
  */
 export const feeEndsAt = (
@@ -1000,16 +928,16 @@ export const contractInvoiceDay = (
 
 /**
  * The billing cycle an account is on: the one billing says, once it builds
- * the account's invoices (`accountCycleTerms`). Until then, a contract that has started bills
- * monthly on its start day, whatever the account's payment terms say;
- * before it starts, once it stops, and without one, the account's terms
- * apply.
+ * the account's invoices (`accountCycleTerms`). Until then, an offer of the
+ * account's own that has started bills monthly on its billing day, whatever
+ * the account's payment terms say; before it starts, and without one, the
+ * account's terms apply.
  */
 export const billingCycleTerms = (
   terms: PaymentTermsInput | undefined,
   contract: ContractState | null | undefined
 ): PaymentTermsInput | undefined =>
-  !terms?.period && contract?.started && !contract.stopped
+  !terms?.period && contract?.started
     ? {
         invoiceDayOfMonth: contractBillingDay(
           contract.startsAt,

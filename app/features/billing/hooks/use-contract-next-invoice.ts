@@ -17,18 +17,12 @@ export interface ContractNextInvoice {
   invoice?: ScheduledInvoice;
   /** Still loading what the estimate needs. */
   isLoading: boolean;
-  /**
-   * When a change of the contract's fees takes effect, while it's still to
-   * come. Until then billing's own preview doesn't know about it.
-   */
-  changeAt?: Date;
 }
 
 /**
  * The account's next contract invoice as the Offer page works it out (see
  * contractNextInvoice), sharing its requests. Nothing for an account without
- * a contract. While a change of fees waits for its date, it waits for the
- * contract's versions too, so it never counts half the invoice.
+ * a contract.
  */
 export function useContractNextInvoice(
   orgName: string,
@@ -45,12 +39,9 @@ export function useContractNextInvoice(
   const offerQuery = useOfferDetailQuery(offerName);
   const contractOffersQuery = useContractOffersQuery(orgName, accountName);
   const contractOffers = contractOffersQuery.data;
-  const offersLoading = contractOffersQuery.isLoading;
   const loading = entitlementQuery.isLoading || offerQuery.isLoading;
   return useMemo((): ContractNextInvoice => {
     if (!contract || !offerQuery.data) return { isLoading: loading };
-    const changeAt = contract.changeAt && contract.changeAt > now ? contract.changeAt : undefined;
-    if (changeAt && offersLoading) return { changeAt, isLoading: true };
     // Unreadable offers leave contractOffers unset: while a change waits,
     // that means no estimate, rather than half of one.
     const invoice = contractNextInvoice({
@@ -61,10 +52,6 @@ export function useContractNextInvoice(
       contractOffers,
       now,
     });
-    return {
-      ...(invoice ? { invoice } : {}),
-      ...(changeAt ? { changeAt } : {}),
-      isLoading: false,
-    };
-  }, [contract, offerQuery.data, offerName, contractOffers, offersLoading, loading, account, now]);
+    return { ...(invoice ? { invoice } : {}), isLoading: false };
+  }, [contract, offerQuery.data, offerName, contractOffers, loading, account, now]);
 }

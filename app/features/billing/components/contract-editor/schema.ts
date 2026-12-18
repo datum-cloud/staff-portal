@@ -185,7 +185,6 @@ const isPeriods = (value: string) => {
  * billing accepts them.
  */
 export const buildContractSchema = (
-  allowOneTime: boolean,
   now: Date,
   appliesFrom: {
     /** The earliest, midnight UTC. */
@@ -257,16 +256,6 @@ export const buildContractSchema = (
       const issue = (path: (string | number)[], message: string) =>
         ctx.addIssue({ code: 'custom', path, message });
 
-      if (!allowOneTime) {
-        values.fees.forEach((fee, index) => {
-          if (fee.chargeType === 'OneTime') {
-            issue(
-              ['fees', index, 'chargeType'],
-              t`The offer has started, so a one-time fee would be charged again.`
-            );
-          }
-        });
-      }
       values.fees.forEach((fee, index) => {
         if (fee.chargeType === 'Recurring' && !isPeriods(fee.periods)) {
           issue(['fees', index, 'periods'], t`1 to ${MAX_FEE_PERIODS}, or blank for no end.`);

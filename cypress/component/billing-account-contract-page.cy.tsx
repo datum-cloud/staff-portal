@@ -11,7 +11,7 @@ import { mount } from 'cypress/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
 // The page as staff see it on 4 December 2026, for an account three months
-// into a 12-month contract. All of it is made up.
+// into an offer of its own. All of it is made up.
 const NOW = new Date('2026-12-04T10:00:00Z');
 const ORG = 'halcyon';
 const ACCOUNT = 'halcyon-billing';
@@ -77,13 +77,12 @@ const fees = [
   }),
   fee('fee-migration', 'Migration assistance', '400.00', {
     periods: 3,
-    endsAt: '2026-12-01T00:00:00Z',
     sku: 'SVC-MIG-MO',
     serviceRef: undefined,
   }),
 ];
 
-const account = (contract: boolean, currencyCode = 'USD'): BillingAccount =>
+const account = (currencyCode = 'USD'): BillingAccount =>
   ({
     apiVersion: 'billing.miloapis.com/v1alpha1',
     kind: 'BillingAccount',
@@ -104,69 +103,27 @@ const account = (contract: boolean, currencyCode = 'USD'): BillingAccount =>
         type: 'Invoice',
         invoice: { netDays: 30, creditLimit: '20000' },
       },
-      ...(contract
-        ? {
-            discounts: [{ name: 'fee-ipv4', percentage: 10 }],
-            contract: {
-              startsAt: '2026-09-01T00:00:00Z',
-              billingDay: 'StartDate',
-              billingDayOfMonth: 1,
-              usageBilled: true,
-              fees,
-              term: {
-                phase: 'InTerm',
-                atEnd: 'Renew',
-                months: 12,
-                renewMonths: 12,
-                currentTermStartsAt: '2026-09-01T00:00:00Z',
-                endsAt: '2027-09-01T00:00:00Z',
-                renewalDueAt: '2027-06-03T00:00:00Z',
-              },
-            },
-          }
-        : {}),
     },
   }) as BillingAccount;
 
-// A change of fees made after the contract started waits for the next
-// billing date: openmeter-provider marks the entitlement until then.
-const CHANGE_AT = '2027-01-01T00:00:00Z';
-
-const entitlement = (contract: boolean, pendingChange = false) => ({
+// With `contract`, the account has been on an offer of its own since 1
+// September, as billing recorded when it moved the account onto it.
+const entitlement = (contract: boolean) => ({
   metadata: {
     name: `${ACCOUNT}-default`,
     namespace: `organization-${ORG}`,
     creationTimestamp: '2026-06-10T14:22:00Z',
-    ...(pendingChange
+    ...(contract
       ? {
           annotations: {
-            'openmeter.miloapis.com/contractStartedAt': '2026-09-01T00:00:00Z',
-            'openmeter.miloapis.com/offerChangeAt': CHANGE_AT,
+            'billing.miloapis.com/offer-applies-from': `2026-09-01T00:00:00Z/${OFFER}`,
           },
         }
       : {}),
   },
-  ...(pendingChange
-    ? {
-        status: {
-          conditions: [
-            {
-              type: 'OpenMeterSubscriptionSynced',
-              status: 'True',
-              reason: 'OfferChangeScheduled',
-              message: 'changes to Offer at the end of its billing period, 2027-01-01',
-              lastTransitionTime: '2026-12-02T09:00:00Z',
-            },
-          ],
-        },
-      }
-    : {}),
   spec: {
     billingAccountRef: { name: ACCOUNT },
     offerRef: { name: contract ? OFFER : 'payg' },
-    ...(contract
-      ? { contract: { startsAt: '2026-09-01T00:00:00Z', billingDay: 'StartDate' } }
-      : {}),
   },
 });
 
@@ -203,17 +160,25 @@ const offer = {
     discount: { percentage: 10 },
     servicePricingRefs: [],
     servicePricings: [
-      ...fees.map((item) => ({
-        name: item.name,
-        spec: {
-          chargeType: item.chargeType,
-          currency: 'USD',
-          amount: item.amount,
-          // One fee with a code, one that isn't taxed; the rest take the default.
-          ...(item.name === 'fee-cabinet' ? { tax: { code: 'txcd_10103001' } } : {}),
-          ...(item.name === 'fee-install' ? { tax: { taxable: false } } : {}),
-        },
-      })),
+      ...fees.map((fee) => {
+        const { name, quantity, billingTiming, periods, servicePeriod, interval, ...item } =
+          fee as Record<string, unknown> & { name: string };
+        return {
+          name,
+          ...(quantity ? { quantity } : {}),
+          ...(billingTiming ? { billingTiming } : {}),
+          ...(periods ? { periods } : {}),
+          ...(servicePeriod ? { servicePeriod } : {}),
+          ...(name === 'fee-ipv4' ? { discount: { percentage: 10 } } : {}),
+          spec: {
+            ...item,
+            ...(interval ? { interval } : {}),
+            // One fee with a code, one that isn't taxed; the rest take the default.
+            ...(name === 'fee-cabinet' ? { tax: { code: 'txcd_10103001' } } : {}),
+            ...(name === 'fee-install' ? { tax: { taxable: false } } : {}),
+          },
+        };
+      }),
       usage(
         'contract-vcpu',
         'vCPU hours',
@@ -328,14 +293,13 @@ const stubApi = ({
   draft = false,
   pendingChange = false,
   currency = 'USD',
-  offersFail = false,
   services = undefined as Record<string, unknown>[] | undefined,
   nextOffer = undefined as { name: string; from: string } | undefined,
 } = {}) => {
-  cy.intercept('GET', '**/billingaccounts/*', proxy(account(contract, currency)));
+  cy.intercept('GET', '**/billingaccounts/*', proxy(account(currency)));
   cy.intercept('GET', '**/offers/payg*', proxy(payg));
   cy.intercept('GET', '**/serviceconfigurations/*', proxy({ spec: { defaultOffer: 'free' } }));
-  cy.intercept('GET', '**/billingentitlements*', proxyList([entitlement(contract, pendingChange)]));
+  cy.intercept('GET', '**/billingentitlements*', proxyList([entitlement(contract)]));
   // Where billing invoices the account, it says when each service renews.
   if (services) {
     const billed = entitlement(contract);
@@ -390,13 +354,6 @@ const stubApi = ({
           : []
     )
   );
-  // Registered last, so it wins: the account's contract offers can't be read.
-  if (offersFail) {
-    cy.intercept('GET', '**/offers?*', {
-      statusCode: 500,
-      body: { code: 'HTTP_ERROR', message: 'An unexpected error occurred' },
-    });
-  }
   cy.intercept(
     'GET',
     '**/invoices*',
@@ -444,7 +401,7 @@ const stubApi = ({
 // mainWidth: the width of the shell's <main>, as it is in a window of a given
 // width once the rail has taken its share. Set, it doesn't depend on whether
 // the browser's scrollbar takes room. Unset, it's the viewport's.
-const mountPage = (contract = true, mainWidth?: number, currency = 'USD') => {
+const mountPage = (mainWidth?: number, currency = 'USD') => {
   client.setConfig({ axios: httpClient });
   const router = createMemoryRouter(
     [
@@ -455,7 +412,7 @@ const mountPage = (contract = true, mainWidth?: number, currency = 'USD') => {
         element: (
           // The shell's <main> is the container the page's layout queries.
           <main className="@container/main" style={mainWidth ? { width: mainWidth } : undefined}>
-            <BillingAccountContractPage orgName={ORG} loaderAccount={account(contract, currency)} />
+            <BillingAccountContractPage orgName={ORG} loaderAccount={account(currency)} />
           </main>
         ),
       },
@@ -491,7 +448,7 @@ describe('BillingAccountContractPage', () => {
     stubApi();
     mountPage();
 
-    cy.contains('h1', 'Halcyon Robotics Billing offer').should('contain.text', 'In term');
+    cy.contains('h1', 'Halcyon Robotics Billing offer').should('exist');
     cy.contains('a', 'Change services').should(
       'have.attr',
       'href',
@@ -550,7 +507,9 @@ describe('BillingAccountContractPage', () => {
     feeRow('Platform support').within(() => {
       cy.contains('Annually').should('exist');
       cy.contains('1042-0001').should('exist');
-      cy.contains('for Sep 1, 2027 – Aug 31, 2028').should('exist');
+      // Billed on a set day, an annual fee renews in January.
+      cy.contains('Jan 1, 2027').should('exist');
+      cy.contains('for Jan 1 – Dec 31').should('exist');
     });
 
     feeRow('Migration assistance').within(() => {
@@ -592,7 +551,7 @@ describe('BillingAccountContractPage', () => {
   it('shows Amount and Status without scrolling sideways at 1440px with the rail open', () => {
     stubApi();
     cy.viewport(1440, 900);
-    mountPage(true, 1440 - SUBNAV_W_EXPANDED);
+    mountPage(1440 - SUBNAV_W_EXPANDED);
 
     feesScroller().should(($scroller) => {
       expect(scrollsSideways($scroller)).to.equal(false);
@@ -615,7 +574,7 @@ describe('BillingAccountContractPage', () => {
   it('gives usage rates a full-width table under the fees, one line per meter', () => {
     stubApi();
     cy.viewport(1440, 1000);
-    mountPage(true, 1440 - SUBNAV_W_EXPANDED);
+    mountPage(1440 - SUBNAV_W_EXPANDED);
 
     const card = () => cy.contains('[data-slot="table-card"]', 'Usage rates');
     card().within(() => {
@@ -669,10 +628,10 @@ describe('BillingAccountContractPage', () => {
 
   it('scrolls the table sideways once the page is narrower than 1184px', () => {
     stubApi();
-    mountPage(true, 1184);
+    mountPage(1184);
     feesScroller().should(($scroller) => expect(scrollsSideways($scroller)).to.equal(false));
 
-    mountPage(true, 1183);
+    mountPage(1183);
     feesScroller().should(($scroller) => expect(scrollsSideways($scroller)).to.equal(true));
   });
 
@@ -694,7 +653,7 @@ describe('BillingAccountContractPage', () => {
   it("shows a change of fees that's waiting as not billed yet", () => {
     stubApi({ pendingChange: true });
     cy.viewport(1440, 1000);
-    mountPage(true, 1440 - SUBNAV_W_EXPANDED);
+    mountPage(1440 - SUBNAV_W_EXPANDED);
 
     cy.contains('These services take effect on Jan 1, 2027').should('exist');
     cy.contains('Until then the account is billed on the earlier version').should('exist');
@@ -727,102 +686,10 @@ describe('BillingAccountContractPage', () => {
     cy.screenshot('contract-page-pending-change', { capture: 'fullPage' });
   });
 
-  it("adds the offer's own estimate to billing's preview while a change waits", () => {
-    stubApi({ pendingChange: true, currency: 'EUR' });
-    // The provider previews the subscription as it is: the earlier version.
-    const previewRequest = {
-      statusCode: 201,
-      body: {
-        code: 'OK',
-        path: '/x',
-        data: {
-          metadata: { name: `${ACCOUNT}-preview-x` },
-          status: {
-            phase: 'Succeeded',
-            currencyCode: 'USD',
-            total: '1200.00',
-            lines: [
-              {
-                description: 'Cabinet, 42U',
-                amount: '1200.00',
-                period: { start: '2027-01-01T00:00:00Z', end: '2027-01-31T00:00:00Z' },
-              },
-            ],
-          },
-        },
-      },
-    };
-    cy.intercept('POST', '**/invoicerequests*', previewRequest);
-    cy.intercept('GET', '**/invoicerequests/*', { ...previewRequest, statusCode: 200 });
-    cy.viewport(1440, 1000);
-    mountPage(true, 1440 - SUBNAV_W_EXPANDED, 'EUR');
-
-    cy.get('[aria-label="Offer version"]').should('exist');
-    cy.contains('button', 'Preview next invoice').click();
-    cy.get('[role="dialog"]').within(() => {
-      cy.contains('The offer changes on Jan 1, 2027').should('exist');
-      cy.contains("This estimate, from the offer's schedule, does.").should('exist');
-      // The new fees billed in advance on the change; the earlier cabinet isn't charged again.
-      // In the account's currency.
-      cy.contains('li', 'Platform support').should('contain.text', '€6,000.00');
-      cy.contains('Estimated total before tax, plus usage').should('exist');
-      cy.contains('The preview as billing has it now, without the change:').should('exist');
-      cy.contains('Total before tax').parent().should('contain.text', '$1,200.00');
-    });
-    cy.screenshot('contract-page-preview-pending-change', { capture: 'viewport' });
-  });
-
-  it("shows billing's preview alone when a waiting change can't be estimated", () => {
-    stubApi({ pendingChange: true, offersFail: true });
-    cy.intercept('POST', '**/invoicerequests*', {
-      statusCode: 201,
-      body: {
-        code: 'OK',
-        path: '/x',
-        data: {
-          metadata: { name: `${ACCOUNT}-preview-y` },
-          status: {
-            phase: 'Succeeded',
-            currencyCode: 'USD',
-            total: '1200.00',
-            lines: [{ description: 'Cabinet, 42U', amount: '1200.00' }],
-          },
-        },
-      },
-    }).as('preview');
-    cy.intercept('GET', '**/invoicerequests/*', {
-      statusCode: 200,
-      body: {
-        code: 'OK',
-        path: '/x',
-        data: {
-          metadata: { name: `${ACCOUNT}-preview-y` },
-          status: {
-            phase: 'Succeeded',
-            currencyCode: 'USD',
-            total: '1200.00',
-            lines: [{ description: 'Cabinet, 42U', amount: '1200.00' }],
-          },
-        },
-      },
-    });
-    cy.viewport(1440, 1000);
-    mountPage(true, 1440 - SUBNAV_W_EXPANDED);
-
-    cy.contains('button', 'Preview next invoice').click();
-    cy.get('[role="dialog"]').within(() => {
-      cy.contains('The offer changes on Jan 1, 2027').should('exist');
-      cy.contains("The portal couldn't estimate the invoice with the change.").should('exist');
-      cy.contains('Total before tax').parent().should('contain.text', '$1,200.00');
-      // No half-made estimate: the earlier version's last charges aren't known.
-      cy.contains('Estimated total').should('not.exist');
-    });
-  });
-
   it('shows the version billed today, picked from the versions, and goes back', () => {
     stubApi({ pendingChange: true });
     cy.viewport(1440, 1000);
-    mountPage(true, 1440 - SUBNAV_W_EXPANDED);
+    mountPage(1440 - SUBNAV_W_EXPANDED);
 
     // The change waiting for its date is shown first.
     cy.get('[aria-label="Offer version"]')
@@ -885,7 +752,7 @@ describe('BillingAccountContractPage', () => {
       contract: false,
       nextOffer: { name: 'contract-halcyon-billing-20261204', from: '2027-01-10T00:00:00Z' },
     });
-    mountPage(false);
+    mountPage();
     cy.contains('Moves onto its own offer on Jan 10, 2027').should('be.visible');
     cy.contains('a', 'Edit change').should('be.visible');
     cy.screenshot('contract-page-next-offer', { capture: 'viewport' });
@@ -945,7 +812,7 @@ describe('BillingAccountContractPage', () => {
 
   it('shows the offer an account without a custom one is billed on, the same way', () => {
     stubApi({ contract: false });
-    mountPage(false);
+    mountPage();
 
     cy.contains('Halcyon Robotics Billing offer').should('exist');
     // Not the default offer new accounts get.

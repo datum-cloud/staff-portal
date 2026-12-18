@@ -48,6 +48,7 @@ import { Text } from '@datum-cloud/datum-ui/typography';
 import { cn } from '@datum-cloud/datum-ui/utils';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
+import type { ComMiloapisBillingV1Alpha1Offer } from '@openapi/billing.miloapis.com/v1alpha1';
 import { TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFormState, type UseFormReturn } from 'react-hook-form';
@@ -73,6 +74,7 @@ const OPTION_FIELDS: (keyof LineFormValues)[] = [
  */
 export function LineDialog({
   account,
+  offer,
   title,
   description,
   line,
@@ -81,6 +83,8 @@ export function LineDialog({
   onClose,
 }: {
   account: BillingAccount;
+  /** The account's Offer, whose prices are listed first; none without one. */
+  offer?: ComMiloapisBillingV1Alpha1Offer | null;
   title: string;
   description: string;
   /** The line to change; a new one when left out. */
@@ -92,8 +96,8 @@ export function LineDialog({
 }) {
   const pricingsQuery = useServicePricingListQuery(DEFAULT_SERVICE_PRICING_NAMESPACE);
   const options = useMemo(
-    () => chargeItemOptions(pricingsQuery.data?.items ?? [], account),
-    [pricingsQuery.data, account]
+    () => chargeItemOptions(pricingsQuery.data?.items ?? [], offer),
+    [pricingsQuery.data, offer]
   );
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>

@@ -143,7 +143,7 @@ describe('buildContractSchema', () => {
   };
 
   it('takes renewals as a whole number from 1, or blank for no end', () => {
-    const schema = buildContractSchema(true, now, anyDay);
+    const schema = buildContractSchema(now, anyDay);
     expect(schema.safeParse({ ...empty, fees: [{ ...fee, periods: '36' }] }).success).toBe(true);
     expect(schema.safeParse({ ...empty, fees: [{ ...fee, periods: '' }] }).success).toBe(true);
     const result = schema.safeParse({
@@ -158,7 +158,7 @@ describe('buildContractSchema', () => {
   });
 
   it('takes a SKU of letters, numbers, dots, dashes and underscores', () => {
-    const schema = buildContractSchema(true, now, anyDay);
+    const schema = buildContractSchema(now, anyDay);
     const parse = (sku: string) => schema.safeParse({ ...empty, fees: [{ ...fee, sku }] });
     expect(parse('').success).toBe(true);
     expect(parse('DC-CAB_01.v2').success).toBe(true);
@@ -167,7 +167,7 @@ describe('buildContractSchema', () => {
   });
 
   it('takes a tax code as billing does: letters, numbers, dots, dashes and underscores', () => {
-    const schema = buildContractSchema(true, now, anyDay);
+    const schema = buildContractSchema(now, anyDay);
     const parse = (taxCode: string) => schema.safeParse({ ...empty, fees: [{ ...fee, taxCode }] });
     expect(parse('').success).toBe(true);
     expect(parse('txcd_10103001').success).toBe(true);
@@ -181,7 +181,7 @@ describe('buildContractSchema', () => {
   });
 
   it("takes a recurring fee's interval and timing, and refuses others", () => {
-    const schema = buildContractSchema(true, now, anyDay);
+    const schema = buildContractSchema(now, anyDay);
     expect(schema.safeParse({ ...empty, fees: [fee] }).success).toBe(true);
     const result = schema.safeParse({
       ...empty,
@@ -194,7 +194,7 @@ describe('buildContractSchema', () => {
   });
 
   it('needs something to bill: a fee of its own, or one or usage from the price list', () => {
-    const schema = buildContractSchema(true, now, anyDay);
+    const schema = buildContractSchema(now, anyDay);
     expect(schema.safeParse(empty).success).toBe(false);
     expect(schema.safeParse({ ...empty, listFees: [listFee] }).success).toBe(true);
     const meter = {
@@ -211,7 +211,7 @@ describe('buildContractSchema', () => {
   });
 
   it("checks a list fee's quantity, discount and customer amount", () => {
-    const schema = buildContractSchema(true, now, anyDay);
+    const schema = buildContractSchema(now, anyDay);
     const result = schema.safeParse({
       ...empty,
       listFees: [{ ...listFee, quantity: '0', discount: '120', amount: 'abc' }],
@@ -225,7 +225,7 @@ describe('buildContractSchema', () => {
   });
 
   it('applies from the day picked, when billing takes it, or straight away', () => {
-    const schema = buildContractSchema(true, now, {
+    const schema = buildContractSchema(now, {
       earliest: new Date('2026-11-01T00:00:00Z'),
       problem: (from) =>
         from < new Date('2026-11-01T00:00:00Z')
@@ -248,7 +248,7 @@ describe('buildContractSchema', () => {
   });
 
   it("needs the customer's amount for a list fee priced per contract", () => {
-    const schema = buildContractSchema(true, now, anyDay, new Set(['cage-build-v1']));
+    const schema = buildContractSchema(now, anyDay, new Set(['cage-build-v1']));
     const cageBuild = { ...listFee, name: 'cage-build-v1' };
     const result = schema.safeParse({ ...empty, listFees: [cageBuild] });
     expect(result.error?.issues.map((i) => i.path.join('.'))).toEqual(['listFees.0.amount']);
@@ -263,7 +263,7 @@ describe('buildContractSchema', () => {
     const setup = { ...fee, label: 'Cage install', chargeType: 'OneTime' as const };
     const install = { ...listFee, name: 'rack-install-v1' };
     const paths = (values: Partial<ContractFormValues>) =>
-      buildContractSchema(true, now, anyDay)
+      buildContractSchema(now, anyDay)
         .safeParse({ ...empty, ...values })
         .error?.issues.map((i) => `${i.path.join('.')}: ${i.message}`) ?? [];
 
@@ -312,7 +312,7 @@ describe('buildContractSchema', () => {
   });
 
   it("ignores rows that aren't ticked", () => {
-    const schema = buildContractSchema(true, now, anyDay);
+    const schema = buildContractSchema(now, anyDay);
     expect(
       schema.safeParse({
         ...empty,

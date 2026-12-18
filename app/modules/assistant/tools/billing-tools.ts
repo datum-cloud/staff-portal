@@ -3,7 +3,6 @@ import {
   billingActivityFilter,
   confirmedEntitlement,
   confirmedPaymentMethods,
-  CONTRACT_RENEWAL_NOTICE_DAYS,
   summarizeAccountAttention,
   summarizeAccountStanding,
   summarizeApplication,
@@ -17,7 +16,6 @@ import {
   summarizeCreditGrants,
   summarizeEntitlement,
   summarizeFleetAttention,
-  summarizeFleetContracts,
   summarizeInvoice,
   summarizeInvoiceTotals,
   summarizeOffer,
@@ -380,8 +378,8 @@ export function createBillingTools({ accessToken }: BillingToolDeps) {
     getBillingAccount: tool({
       description:
         'Get details for a specific billing account: contact, linked projects, default payment method,' +
-        ' whether it can pay and is up to date with its invoices, its payment terms, its offer or contract' +
-        ' (dates, term and whether a renewal decision is due), and what needs attention on it.',
+        ' whether it can pay and is up to date with its invoices, its payment terms, its offer (and, for' +
+        " an offer of the account's own, its dates), and what needs attention on it.",
       inputSchema: z.object({
         orgName: z.string().describe('The organization resource name'),
         billingAccountName: z.string().describe('The billing account resource name'),
@@ -869,11 +867,10 @@ export function createBillingTools({ accessToken }: BillingToolDeps) {
 
     getBillingAccountContract: tool({
       description:
-        "Get a billing account's negotiated contract in full: when it starts and bills, its term" +
-        ' (length, what happens at the end, where it is now, renewal and stop dates, the offer after),' +
-        ' every fee (amount, quantity, interval, billed in advance or arrears, periods, end and supply' +
-        ' dates), whether usage is billed, the invoices still to come, a fee change waiting for the' +
-        ' next billing date, and any draft contract or draft fee change not yet published.',
+        "Get a billing account's negotiated contract in full: when it starts and bills, every fee" +
+        ' (amount, quantity, interval, billed in advance or arrears, periods, end and supply dates),' +
+        ' whether usage is billed, the invoices still to come, and any draft contract or draft fee' +
+        ' change not yet published.',
       inputSchema: z.object({
         orgName: z.string().describe('The organization resource name'),
         billingAccountName: z.string().describe('The billing account resource name'),
@@ -1381,48 +1378,12 @@ export function createBillingTools({ accessToken }: BillingToolDeps) {
       },
     }),
 
-    listContracts: tool({
-      description:
-        'List negotiated contracts across the whole platform. By default only those needing a' +
-        " decision, soonest first: billing's renewal flag is on (term ending soon, running month to" +
-        ' month, or a stop that is blocked), or a term ends, a contract stops or a recurring fee ends' +
-        ' within the window. Use when the operator asks which contracts are up for renewal or ending soon.',
-      inputSchema: z.object({
-        withinDays: z
-          .number()
-          .int()
-          .min(1)
-          .max(730)
-          .default(CONTRACT_RENEWAL_NOTICE_DAYS)
-          .describe(
-            `How far ahead to look for terms, stops and fees ending (default ${CONTRACT_RENEWAL_NOTICE_DAYS}, billing's renewal notice)`
-          ),
-        all: z
-          .boolean()
-          .default(false)
-          .describe('List every contract, not only those needing a decision'),
-      }),
-      execute: async ({ withinDays, all }: { withinDays: number; all: boolean }) => {
-        const result = await datumListAll(`${BILLING_ROOT}/billingaccounts?limit=500`, accessToken);
-        if ('error' in result) return result;
-        return {
-          ...summarizeFleetContracts(
-            filterNotDeleting(result.items as ComMiloapisBillingV1Alpha1BillingAccount[]),
-            new Date(),
-            { withinDays, all }
-          ),
-          // Stopped paging before the end of the platform's billing accounts.
-          truncatedList: result.truncated,
-        };
-      },
-    }),
-
     listBillingAccountsNeedingAttention: tool({
       description:
         'List the billing accounts across the whole platform that need attention, worst first: the' +
         " billing account dashboard's checks (past-due invoices, a failed, missing or expiring card," +
         ' an unusual invoice, a large unpaid card balance, no offer, no tax ID) run for every account,' +
-        ' plus a contract renewal that is due and payment terms about to end. Archived accounts are' +
+        ' plus payment terms about to end. Archived accounts are' +
         ' skipped, and the card checks only count for accounts that fund a project. When a list stops' +
         " before its end, a card or offer that wasn't read is left in the account's notChecked, never" +
         ' reported as missing.' +

@@ -51,11 +51,9 @@ export type ServiceOption = { serviceName: string; label: string };
  */
 export function ContractFeeList({
   services,
-  allowOneTime,
   contractStartsAt,
 }: {
   services: ServiceOption[];
-  allowOneTime: boolean;
   /** The contract's start, for a change to one, where a supply date starts. */
   contractStartsAt?: Date;
 }) {
@@ -167,11 +165,9 @@ export function ContractFeeList({
                 <div className="grid grid-cols-2 items-start gap-2 sm:grid-cols-[8rem_8rem_9rem_9rem]">
                   <Form.Field name={`fees.${index}.chargeType`} label={t`Charged`} required>
                     <Form.Select>
-                      {allowOneTime || fees[index]?.chargeType === 'OneTime' ? (
-                        <Form.SelectItem value="OneTime">
-                          <Trans>Once</Trans>
-                        </Form.SelectItem>
-                      ) : null}
+                      <Form.SelectItem value="OneTime">
+                        <Trans>Once</Trans>
+                      </Form.SelectItem>
                       <Form.SelectItem value="Recurring">
                         <Trans>Recurring</Trans>
                       </Form.SelectItem>

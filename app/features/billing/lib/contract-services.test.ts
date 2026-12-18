@@ -111,13 +111,13 @@ const listPricings = [
 
 const startsAt = utc('2026-11-12');
 const changeAt = utc('2026-12-12');
-const pendingContract = { startsAt, started: true, changeAt };
+const pendingContract = { startsAt, started: true };
 
 describe('contractVersions', () => {
   const chain = (
     contractOffers: ComMiloapisBillingV1Alpha1Offer[] | undefined,
     offerName: string,
-    contract: Parameters<typeof contractVersions>[0]['contract'] = { startsAt, started: true }
+    contract: Parameters<typeof contractVersions>[0]['contract'] = { startsAt }
   ) =>
     contractVersions({ contract, offerName, contractOffers })?.map(
       ({ offer, effectiveAt }) => `${offer.metadata?.name} ${day(effectiveAt)}`
@@ -171,7 +171,7 @@ describe('offerVersionPeriods', () => {
     ).map(({ name, from, through, role }) => `${name} ${day(from)}–${day(through) ?? ''} ${role}`);
 
   it('ends each version the day before the next took effect, the newest current', () => {
-    expect(periods({ startsAt, started: true }, utc('2027-01-05'))).toEqual([
+    expect(periods({ startsAt }, utc('2027-01-05'))).toEqual([
       'contract-v1 2026-11-12–2026-12-11 past',
       'contract-v2 2026-12-12– current',
     ]);
@@ -297,13 +297,6 @@ describe('contractNextInvoice', () => {
     ]);
     expect(invoice).toMatchObject({ total: 9194, billsUsage: true });
   });
-
-  it("doesn't estimate when the version billed today is unknown", () => {
-    // The offers couldn't be read, or the change was made outside the editor:
-    // the new fees alone would leave out the earlier version's last charges.
-    expect(next(undefined)).toBeUndefined();
-    expect(next([v2])).toBeUndefined();
-  });
 });
 
 describe('contractServiceChanges for a fee at two locations', () => {
@@ -368,7 +361,7 @@ describe('contractServiceChanges', () => {
 
   it("says nothing for a contract never changed, or whose versions aren't known", () => {
     const single = contractVersions({
-      contract: { startsAt, started: true },
+      contract: { startsAt },
       offerName: 'contract-v1',
       contractOffers: [v1],
     });
@@ -433,7 +426,7 @@ describe('contractServiceChanges', () => {
     ]);
     const terms = contractServiceChanges({
       versions: contractVersions({
-        contract: { startsAt, started: true },
+        contract: { startsAt },
         offerName: 'contract-v3',
         contractOffers: [v1, arrears, advance],
       }),
@@ -492,7 +485,6 @@ describe('buildServiceGroups', () => {
       usageRates: contractUsageRates(v1, listPricings),
       startsAt,
       started: true,
-      now,
       serviceName,
     });
 
@@ -543,7 +535,6 @@ describe('buildServiceGroups', () => {
       usageRates: contractUsageRates(v1, listPricings),
       startsAt,
       started: false,
-      now,
       serviceName,
     });
     const lines = groups.flatMap((group) => group.lines);
@@ -580,7 +571,6 @@ describe('buildServiceGroups', () => {
       startsAt,
       started: true,
       changes: contractServiceChanges({ versions, listPricings, startsAt }),
-      now,
       serviceName,
     });
 
@@ -623,7 +613,6 @@ describe('buildServiceGroups', () => {
         usageRates,
         startsAt,
         started: true,
-        now,
         serviceName,
       });
       const lines = unknown.flatMap((group) => group.lines);
@@ -658,7 +647,6 @@ describe('buildServiceGroups', () => {
           listPricings,
           startsAt,
         }),
-        now: later,
         serviceName,
       });
       expect(line(after, 'fee:v1-legacy')).toBeUndefined();
@@ -667,27 +655,5 @@ describe('buildServiceGroups', () => {
       expect(line(after, 'fee:v1-cabinet')?.change).toMatchObject({ kind: 'price' });
       expect(after.flatMap((group) => group.lines).every(isOpenServiceLine)).toBe(true);
     });
-  });
-
-  it('ends the usage rates with a contract that has stopped', () => {
-    const now = new Date('2027-12-04T10:00:00Z');
-    const stop = utc('2027-11-12');
-    const groups = buildServiceGroups({
-      view: buildContractView({
-        startsAt,
-        started: true,
-        fees: [],
-        billsUsage: true,
-        now,
-      }),
-      usageRates: contractUsageRates(v1, listPricings),
-      startsAt,
-      started: true,
-      stop,
-      now,
-      serviceName,
-    });
-    expect(groups[0].lines[0]).toMatchObject({ status: 'ended' });
-    expect(day(groups[0].lines[0].statusAt)).toBe('2027-11-12');
   });
 });

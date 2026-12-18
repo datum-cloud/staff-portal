@@ -336,6 +336,7 @@ export function InvoiceDraftCards({
       {open?.dialog === 'new' ? (
         <LineDialog
           account={account}
+          offer={offerQuery.data}
           title={t`New invoice`}
           description={t`Add its first line. It's kept as a draft until you send it to ${name}.`}
           currentPeriod={currentPeriod}
@@ -379,6 +380,7 @@ export function InvoiceDraftCards({
       {open?.dialog === 'add' ? (
         <LineDialog
           account={account}
+          offer={offerQuery.data}
           title={t`Add line`}
           description={
             open.draft.spec?.send === 'Manual'
@@ -398,6 +400,7 @@ export function InvoiceDraftCards({
       {open?.dialog === 'edit' ? (
         <LineDialog
           account={account}
+          offer={offerQuery.data}
           title={t`Change line`}
           description={t`The invoice shows the line as you leave it.`}
           line={open.line}

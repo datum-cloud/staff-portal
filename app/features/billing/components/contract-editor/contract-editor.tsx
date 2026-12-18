@@ -266,10 +266,7 @@ function ContractEditorForm({
   const servicesQuery = useServiceListQuery();
 
   const isSetup = !contract && !next;
-  // A contract around the offer, from before offers had none: billing takes
-  // no one-time fees on a change to one that has started.
   const started = Boolean(contract?.started);
-  const allowOneTime = !(entitlement?.spec?.contract && started);
   // What a change starts from. The offer in force has charged its one-time
   // fees, so a new version of it leaves them out.
   const currentOffer = useMemo(
@@ -303,9 +300,7 @@ function ContractEditorForm({
   // own dates, so elsewhere another is just a bigger quantity.
   const [usageOptions] = useState(() => listUsageMeterOptions(pricings));
   const [feeOptions, setFeeOptions] = useState(() => {
-    const options = feeOptionsByLocation(
-      listFeeOptions(pricings).filter((option) => allowOneTime || option.chargeType === 'Recurring')
-    );
+    const options = feeOptionsByLocation(listFeeOptions(pricings));
     return takesDates ? withFeeCopies(options, draft ?? currentOffer) : options;
   });
   const services = useMemo<ServiceOption[]>(
@@ -329,10 +324,7 @@ function ContractEditorForm({
   // Fees the price list's rows show stay there; the rest are the contract's
   // own, including any whose list fee has gone, so saving keeps them.
   const listedFees = base ? listFeeKeys(listFeeRows) : new Set<string>();
-  const currentFees = getContractFees(base).filter(
-    (fee) =>
-      (allowOneTime || fee.chargeType === 'Recurring') && !listedFees.has(fee.key ?? fee.name)
-  );
+  const currentFees = getContractFees(base).filter((fee) => !listedFees.has(fee.key ?? fee.name));
   const currentFeeByName = new Map(currentFees.map((fee) => [fee.name, fee]));
   // Usage the price list can't show, such as a pricing being deleted, is
   // kept as it is rather than dropped.
@@ -375,7 +367,6 @@ function ContractEditorForm({
   const schema = useMemo(
     () =>
       buildContractSchema(
-        allowOneTime,
         now,
         {
           earliest: earliestOfferFrom(entitlement, now),
@@ -383,7 +374,7 @@ function ContractEditorForm({
         },
         pricedPerContract
       ),
-    [allowOneTime, entitlement, now, pricedPerContract]
+    [entitlement, now, pricedPerContract]
   );
   const defaultValues: ContractFormValues = {
     fees: defaultFees,
@@ -487,11 +478,7 @@ function ContractEditorForm({
                 <SectionCard
                   title={<Trans>Offer fees</Trans>}
                   description={t`Anything that isn't on the price list, such as a manual product, one-off work or a negotiated price. Each fee is its own invoice line.`}>
-                  <ContractFeeList
-                    services={services}
-                    allowOneTime={allowOneTime}
-                    contractStartsAt={contract?.startsAt}
-                  />
+                  <ContractFeeList services={services} contractStartsAt={contract?.startsAt} />
                 </SectionCard>
 
                 <SectionCard

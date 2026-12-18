@@ -599,13 +599,7 @@ const buildColumns = ({
             muted={status === 'ended'}
             primary={billingDay(endsAt)}
             secondary={
-              endReason === 'contractStop' ? (
-                status === 'ended' ? (
-                  <Trans>offer stopped</Trans>
-                ) : (
-                  <Trans>offer stops</Trans>
-                )
-              ) : endReason === 'replaced' ? (
+              endReason === 'replaced' ? (
                 status === 'ended' ? (
                   <Trans>offer changed</Trans>
                 ) : (
