@@ -3,11 +3,13 @@ import {
   draftPublishProblem,
   getContractState,
   getDraftStartsAt,
+  startOfUtcDay,
   withDraftSnapshot,
   type DraftPublishProblem,
 } from '../../lib/contract';
+import { isInvoicedByBilling } from '../../lib/invoice-drafts';
 import { DEFAULT_SERVICE_PRICING_NAMESPACE } from '../../utils';
-import { ContractFees } from './billing-account-contract-card';
+import { ContractFees, InvoicePreviewDialog } from './billing-account-contract-card';
 import { InlineDate, PlanSection } from './card-parts';
 import { DialogConfirm } from '@/components/dialog';
 import {
@@ -30,6 +32,7 @@ import type {
   ComMiloapisBillingV1Alpha1BillingAccount,
   ComMiloapisBillingV1Alpha1BillingEntitlement,
 } from '@openapi/billing.miloapis.com/v1alpha1';
+import { FileSearch } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 /**
@@ -57,6 +60,7 @@ export function BillingAccountContractDraftCard({
   const publish = usePublishContractDraftMutation(orgName, accountName);
   const discard = useDiscardContractDraftMutation(orgName, accountName);
   const [confirm, setConfirm] = useState<'publish' | 'discard' | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   const raw = draftQuery.data;
   const pricings = pricingsQuery.data?.items;
@@ -72,6 +76,13 @@ export function BillingAccountContractDraftCard({
   const invoiceDay =
     contractInvoiceDay(contract, account.spec?.paymentTerms) ?? entitlement?.spec?.invoiceDay;
   const problem = draftPublishProblem(raw, entitlement, now);
+  // Billing previews it on the invoice it's building, for an account it
+  // invoices. Today is straight away, as publishing it is.
+  const canPreview = isInvoicedByBilling(entitlement) && !problem;
+  const offerChange = {
+    offerName: draftName,
+    from: from && from.getTime() !== startOfUtcDay(now).getTime() ? from : undefined,
+  };
 
   // A failure throws: DialogConfirm stays open and shows its one error toast.
   const run = async (action: 'publish' | 'discard') => {
@@ -157,8 +168,29 @@ export function BillingAccountContractDraftCard({
             onClick={() => setConfirm('discard')}>
             <Trans>Discard</Trans>
           </Button>
+          {canPreview ? (
+            <Button
+              type="secondary"
+              theme="outline"
+              size="small"
+              className="ml-auto"
+              icon={<Icon icon={FileSearch} size={14} />}
+              onClick={() => setPreviewOpen(true)}>
+              <Trans>Preview next invoice</Trans>
+            </Button>
+          ) : null}
         </div>
       </div>
+
+      {previewOpen ? (
+        <InvoicePreviewDialog
+          orgName={orgName}
+          account={account}
+          firstInvoice={false}
+          offerChange={offerChange}
+          onClose={() => setPreviewOpen(false)}
+        />
+      ) : null}
 
       <DialogConfirm
         open={confirm === 'publish'}
