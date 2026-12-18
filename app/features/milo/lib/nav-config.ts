@@ -11,6 +11,7 @@ import {
   groupRoutes,
   offerRoutes,
   orgRoutes,
+  priceListRoutes,
   projectRoutes,
   resourceRoutes,
   routes,
@@ -239,6 +240,11 @@ export const NAV_SECTIONS: NavSection[] = [
               label: 'Billing offers',
               href: offerRoutes.list(),
               icon: ENTITY_ICONS.offer,
+            },
+            {
+              label: 'Price list',
+              href: priceListRoutes.root(),
+              icon: ENTITY_ICONS.priceList,
             },
             // The billing service's Overview, which the billing plugin
             // replaces with its overview of all billing accounts.

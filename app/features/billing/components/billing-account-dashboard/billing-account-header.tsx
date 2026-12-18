@@ -3,7 +3,7 @@ import { getBillingAccountDisplayName, type BillingAccount } from '../../utils';
 import { AccountStatusBadge } from './account-status-badge';
 import { InlineDate } from './card-parts';
 import { ButtonCopy } from '@/components/button';
-import { PageHeader } from '@/components/page-header';
+import { PageHeader, PageHeaderMeta, PageHeaderMetaItem } from '@/components/page-header';
 import { ACTION_ICONS, ENTITY_ICONS } from '@/utils/config/icons.config';
 import { orgRoutes } from '@/utils/config/routes.config';
 import { Button } from '@datum-cloud/datum-ui/button';
@@ -50,29 +50,20 @@ interface BillingAccountHeaderProps {
   previewsFirstInvoice?: boolean;
 }
 
-function MetaItem({ icon, children }: { icon: typeof Hash; children: ReactNode }) {
-  return (
-    <span className="inline-flex min-w-0 items-center gap-1.5">
-      <Icon icon={icon} size={14} className="text-icon-quaternary shrink-0" aria-hidden />
-      {children}
-    </span>
-  );
-}
-
 function BilledBy({ account }: { account: BillingAccount }) {
   const mode = getBillingMode(account);
   if (mode === 'invoice') {
     return (
-      <MetaItem icon={FileText}>
+      <PageHeaderMetaItem icon={FileText}>
         <Trans>Billed by invoice</Trans>
-      </MetaItem>
+      </PageHeaderMetaItem>
     );
   }
   if (mode === 'card') {
     return (
-      <MetaItem icon={CreditCard}>
+      <PageHeaderMetaItem icon={CreditCard}>
         <Trans>Pays by card</Trans>
-      </MetaItem>
+      </PageHeaderMetaItem>
     );
   }
   return null;
@@ -98,28 +89,24 @@ export function BillingAccountHeader({
         </span>
       }
       description={
-        <Text
-          as="span"
-          size="sm"
-          textColor="muted"
-          className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <MetaItem icon={ENTITY_ICONS.organization}>
+        <PageHeaderMeta>
+          <PageHeaderMetaItem icon={ENTITY_ICONS.organization}>
             <Link to={orgRoutes.detail(orgName)} className="text-primary hover:underline">
               {orgDisplayName || orgName}
             </Link>
-          </MetaItem>
-          <MetaItem icon={Hash}>
+          </PageHeaderMetaItem>
+          <PageHeaderMetaItem icon={Hash}>
             <Text as="span" size="xs" className="font-mono">
               {accountName}
             </Text>
             <ButtonCopy value={accountName} />
-          </MetaItem>
+          </PageHeaderMetaItem>
           {account.spec?.currencyCode ? (
-            <MetaItem icon={Coins}>{account.spec.currencyCode}</MetaItem>
+            <PageHeaderMetaItem icon={Coins}>{account.spec.currencyCode}</PageHeaderMetaItem>
           ) : null}
           <BilledBy account={account} />
           {account.metadata?.creationTimestamp ? (
-            <MetaItem icon={CalendarDays}>
+            <PageHeaderMetaItem icon={CalendarDays}>
               <Trans>
                 Created{' '}
                 <InlineDate
@@ -128,9 +115,9 @@ export function BillingAccountHeader({
                   format="MMM d, yyyy"
                 />
               </Trans>
-            </MetaItem>
+            </PageHeaderMetaItem>
           ) : null}
-        </Text>
+        </PageHeaderMeta>
       }
       actions={
         // What staff do most sits out as buttons; the rest, and the links

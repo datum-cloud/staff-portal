@@ -54,6 +54,7 @@ import {
   SquareActivity,
   StickyNote,
   Tag,
+  Tags,
   Trash2,
   UserPlus,
   Users,
@@ -99,6 +100,7 @@ export const ENTITY_ICONS = {
   group: ShieldUser,
   serviceCatalog: Newspaper,
   offer: Tag,
+  priceList: Tags,
   billingOverview: Wallet,
   // Resources (global views across all projects)
   edge: Gauge,

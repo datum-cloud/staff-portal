@@ -47,9 +47,11 @@ import {
   createBillingMiloapisComV1Alpha1NamespacedInvoiceRequest,
   createBillingMiloapisComV1Alpha1NamespacedServicePricing,
   createBillingMiloapisComV1Alpha1Offer,
+  createBillingMiloapisComV1Alpha1PriceList,
   deleteBillingMiloapisComV1Alpha1NamespacedInvoiceDraft,
   deleteBillingMiloapisComV1Alpha1NamespacedServicePricing,
   deleteBillingMiloapisComV1Alpha1Offer,
+  deleteBillingMiloapisComV1Alpha1PriceList,
   listBillingMiloapisComV1Alpha1BillingAccountBindingForAllNamespaces,
   listBillingMiloapisComV1Alpha1BillingAccountForAllNamespaces,
   listBillingMiloapisComV1Alpha1BillingArrangementApplicationForAllNamespaces,
@@ -78,7 +80,10 @@ import {
   readBillingMiloapisComV1Alpha1NamespacedBillingArrangementApplication,
   readBillingMiloapisComV1Alpha1NamespacedInvoiceRequest,
   readBillingMiloapisComV1Alpha1Offer,
+  readBillingMiloapisComV1Alpha1PriceList,
+  replaceBillingMiloapisComV1Alpha1PriceList,
   type ComMiloapisBillingV1Alpha1Offer,
+  type ComMiloapisBillingV1Alpha1PriceList,
   type ComMiloapisBillingV1Alpha1ServicePricing,
 } from '@openapi/billing.miloapis.com/v1alpha1';
 import { readUsageBillingMiloapisComV1Alpha1NamespacedBillingAccountLedger } from '@openapi/usage.billing.miloapis.com/v1alpha1';
@@ -394,6 +399,137 @@ export const updateDraftOffer = async (
     },
   });
 };
+// ─── Price lists (cluster-scoped) ────────────────────────────────────────────
+
+export type PriceList = ComMiloapisBillingV1Alpha1PriceList;
+export type PriceListSpec = NonNullable<PriceList['spec']>;
+
+/** The price list the pricing page, the cloud portal, datumctl and Patch read. */
+export const PUBLIC_PRICE_LIST_NAME = 'public';
+
+/**
+ * Staff edits to the public list go here first. Billing resolves every
+ * PriceList against the default Offer, so the draft's status is a preview with
+ * real prices and the same warnings the public list would get.
+ */
+export const PRICE_LIST_DRAFT_NAME = 'public-draft';
+
+/** A price list, or null when there is none (a missing draft is normal). */
+export const priceListDetailQuery = async (name: string): Promise<PriceList | null> => {
+  const response = await readBillingMiloapisComV1Alpha1PriceList({
+    path: { name },
+    validateStatus: (status) => (status >= 200 && status < 300) || status === 404,
+  });
+  return response.status === 404 ? null : (response.data?.data ?? null);
+};
+
+/** What a replace keeps from the list it replaces, besides the layout. */
+type KeptMetadata = Pick<NonNullable<PriceList['metadata']>, 'labels' | 'annotations'>;
+
+const priceListBody = (
+  name: string,
+  spec: PriceListSpec,
+  resourceVersion?: string,
+  kept: KeptMetadata = {}
+): PriceList => ({
+  apiVersion: 'billing.miloapis.com/v1alpha1',
+  kind: 'PriceList',
+  metadata: {
+    name,
+    ...(resourceVersion ? { resourceVersion } : {}),
+    ...(kept.labels ? { labels: kept.labels } : {}),
+    ...(kept.annotations ? { annotations: kept.annotations } : {}),
+  },
+  spec,
+});
+
+/**
+ * Saves a price list's layout: replaces it when there is one (with the
+ * resourceVersion it was read at, so a change made meanwhile isn't
+ * overwritten), otherwise creates it. A conflict says what to do next.
+ */
+const writePriceList = async (
+  name: string,
+  spec: PriceListSpec,
+  resourceVersion: string | undefined,
+  conflictMessage: string,
+  kept?: KeptMetadata
+): Promise<PriceList | undefined> => {
+  try {
+    const response = resourceVersion
+      ? await replaceBillingMiloapisComV1Alpha1PriceList({
+          path: { name },
+          query: { fieldManager: FIELD_MANAGER },
+          body: priceListBody(name, spec, resourceVersion, kept),
+        })
+      : await createBillingMiloapisComV1Alpha1PriceList({
+          query: { fieldManager: FIELD_MANAGER },
+          body: priceListBody(name, spec),
+        });
+    return response.data?.data;
+  } catch (err) {
+    if (isAxiosError(err) && err.response?.status === 409) {
+      throw new ReportableError(conflictMessage, { cause: err });
+    }
+    throw err;
+  }
+};
+
+/**
+ * Saves the draft's layout, creating the draft if there is none. With the
+ * resourceVersion the editor loaded, an edit made meanwhile by someone else
+ * isn't overwritten.
+ */
+export const savePriceListDraft = (spec: PriceListSpec, resourceVersion?: string) =>
+  writePriceList(
+    PRICE_LIST_DRAFT_NAME,
+    spec,
+    resourceVersion,
+    'The draft changed meanwhile. Reload to see it.'
+  );
+
+/**
+ * Deletes the draft. Already gone is fine. No toast here: a real failure
+ * reaches the caller, whose dialog shows it, and publish's cleanup is quiet.
+ */
+export const discardPriceListDraft = async () => {
+  try {
+    await deleteBillingMiloapisComV1Alpha1PriceList({
+      path: { name: PRICE_LIST_DRAFT_NAME },
+      skipErrorToast: true,
+    });
+  } catch (err) {
+    if (!isNotFound(err)) throw err;
+  }
+};
+
+/**
+ * Makes the draft live: the public list takes the draft's layout. Both are
+ * read fresh, and the draft must still be the one the editor showed. Only
+ * once the public list is saved does the draft go, and failing to delete it
+ * doesn't fail the publish: it's already live, and staff can discard it.
+ */
+export const publishPriceListDraft = async (draftResourceVersion: string): Promise<void> => {
+  const [draft, publicList] = await Promise.all([
+    priceListDetailQuery(PRICE_LIST_DRAFT_NAME),
+    priceListDetailQuery(PUBLIC_PRICE_LIST_NAME),
+  ]);
+  if (!draft || draft.metadata?.resourceVersion !== draftResourceVersion) {
+    throw new ReportableError('The draft changed or was discarded meanwhile. Reload to see it.');
+  }
+  await writePriceList(
+    PUBLIC_PRICE_LIST_NAME,
+    draft.spec ?? {},
+    publicList?.metadata?.resourceVersion,
+    'The public price list changed meanwhile. Reload and publish again.',
+    // A replace drops what the body leaves out: keep anything that selects or
+    // describes the public list.
+    { labels: publicList?.metadata?.labels, annotations: publicList?.metadata?.annotations }
+  );
+  // Shown as a leftover draft on the page, to discard by hand.
+  await discardPriceListDraft().catch(() => undefined);
+};
+
 // ─── ServicePricing (milo-system) ────────────────────────────────────────────
 
 export const servicePricingListQuery = async (
