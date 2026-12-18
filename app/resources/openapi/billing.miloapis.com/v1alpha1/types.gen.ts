@@ -3031,6 +3031,25 @@ export type ComMiloapisBillingV1Alpha1InvoiceRequest = {
      * Issue to create it and send it to the customer.
      */
     mode: 'Preview' | 'Issue';
+    /**
+     * OfferChange, on a Preview, previews the account's next invoice as if
+     * it were moved onto another Offer, usually one still at launch stage
+     * Draft. Nothing changes for the account. Only for an account billing
+     * invoices.
+     */
+    offerChange?: {
+      /**
+       * From is the day it would apply from, at midnight UTC. Unset for
+       * straight away.
+       */
+      from?: string;
+      /**
+       * OfferRef names the Offer.
+       */
+      offerRef: {
+        name: string;
+      };
+    };
   };
   /**
    * InvoiceRequestStatus defines the observed state of an InvoiceRequest.

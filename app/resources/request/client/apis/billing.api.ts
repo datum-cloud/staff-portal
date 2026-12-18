@@ -1247,10 +1247,17 @@ const DRAFT_PUBLISH_PROBLEMS: Record<DraftPublishProblem, string> = {
  * `draft`, the provider also leaves the invoice as a draft in its own system
  * (a Stripe draft invoice) for staff to open there.
  */
+/** A move onto another Offer to preview before it's made. */
+export interface OfferChangePreview {
+  offerName: string;
+  /** The day it would apply from; straight away when unset. */
+  from?: Date;
+}
+
 export const createInvoicePreviewRequest = async (
   orgName: string,
   accountName: string,
-  { draft = false }: { draft?: boolean } = {}
+  { draft = false, offerChange }: { draft?: boolean; offerChange?: OfferChangePreview } = {}
 ) => {
   const namespace = buildOrganizationNamespace(orgName);
   const response = await createBillingMiloapisComV1Alpha1NamespacedInvoiceRequest({
@@ -1265,6 +1272,16 @@ export const createInvoicePreviewRequest = async (
         billingAccountRef: { name: accountName },
         mode: 'Preview',
         ...(draft ? { draft: true } : {}),
+        ...(offerChange
+          ? {
+              offerChange: {
+                offerRef: { name: offerChange.offerName },
+                ...(offerChange.from
+                  ? { from: offerChange.from.toISOString().replace('.000Z', 'Z') }
+                  : {}),
+              },
+            }
+          : {}),
       },
     },
   });
@@ -1282,17 +1299,27 @@ export const previewNextInvoice = async (
     attempts = 45,
     intervalMs = 2000,
     draft = false,
+    offerChange,
   }: {
     attempts?: number;
     intervalMs?: number;
     draft?: boolean;
+    offerChange?: OfferChangePreview;
   } = {}
 ): Promise<InvoiceRequest> => {
   const created = await createInvoicePreviewRequest(orgName, accountName, {
     draft,
+    offerChange,
   });
   const name = created?.metadata?.name;
   if (!name) throw new Error('The preview request was not created.');
+  // A billing version that can't preview a change of offer drops the field
+  // it doesn't know, and would answer with the invoice as it stands.
+  if (offerChange && !created?.spec?.offerChange?.offerRef?.name) {
+    throw new Error(
+      "Billing can't preview a change of offer here yet, so it would only show the invoice as it stands."
+    );
+  }
   for (let i = 0; i < attempts; i++) {
     const request = await invoiceRequestDetailQuery(orgName, name);
     const phase = request?.status?.phase;
