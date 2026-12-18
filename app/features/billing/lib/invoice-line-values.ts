@@ -10,6 +10,7 @@ import { i18n } from '@lingui/core';
 import { t } from '@lingui/core/macro';
 import type {
   ComMiloapisBillingV1Alpha1BillingAccount,
+  ComMiloapisBillingV1Alpha1Offer,
   ComMiloapisBillingV1Alpha1ServicePricing,
 } from '@openapi/billing.miloapis.com/v1alpha1';
 
@@ -20,6 +21,7 @@ import type {
  */
 
 type BillingAccount = ComMiloapisBillingV1Alpha1BillingAccount;
+type Offer = ComMiloapisBillingV1Alpha1Offer;
 type ServicePricing = ComMiloapisBillingV1Alpha1ServicePricing;
 
 /**
@@ -267,24 +269,11 @@ const billingDateIn = (year: number, month: number, day: number): Date => {
 
 /**
  * The day of the month the account bills on, for a charge's default
- * service period: its contract's billing day from the contract's start until
- * it stops, else its payment terms' invoice day, else the 1st. As billing's
- * accountBillingDay.
+ * service period: its payment terms' invoice day, else the 1st. As billing's
+ * AccountInvoiceDay.
  */
-export const chargeBillingDay = (account: BillingAccount, now: Date): number => {
-  const contract = account.status?.contract;
-  const term = contract?.term;
-  const stopsAt = term?.phase === 'Stopped' ? term.endsAt : term?.stopsAt;
-  if (
-    contract &&
-    contract.billingDayOfMonth > 0 &&
-    new Date(contract.startsAt) <= now &&
-    !(stopsAt && new Date(stopsAt) <= now)
-  ) {
-    return contract.billingDayOfMonth;
-  }
-  return accountInvoiceDay(account.spec?.paymentTerms);
-};
+export const chargeBillingDay = (account: BillingAccount): number =>
+  accountInvoiceDay(account.spec?.paymentTerms);
 
 /**
  * The billing period `date`'s UTC day falls in, for an account billing on
@@ -307,7 +296,7 @@ export const billingPeriodContaining = (billingDay: number, date: Date): Service
  * service period when staff leave it out.
  */
 export const currentBillingPeriod = (account: BillingAccount, now: Date): ServicePeriod =>
-  billingPeriodContaining(chargeBillingDay(account, now), now);
+  billingPeriodContaining(chargeBillingDay(account), now);
 
 /** Whether a supply date ends before the current billing period starts. */
 export const isBeforePeriod = (end: string, current: ServicePeriod): boolean =>
@@ -465,7 +454,7 @@ export const invoiceNowOutcome = (
 
 // ─── The item picker ─────────────────────────────────────────────────────────
 
-/** What the item picker offers: the account's own contract prices, then the catalog. */
+/** What the item picker offers: the prices on the account's Offer, then the catalog. */
 export interface ChargeItemOptions {
   accountPrices: ListFeeOption[];
   catalog: ListFeeOption[];
@@ -473,20 +462,20 @@ export interface ChargeItemOptions {
 
 /**
  * The pricings a charge can be for: one-time and recurring, never usage,
- * without the custom charge pricing. The account's contract fees come
- * first, since a customer price (basedOn) is only allowed on its own
- * account.
+ * without the custom charge pricing. The fees on the account's Offer come
+ * first, since a customer price (basedOn) is only allowed on the account
+ * whose Offer has it. None without an Offer.
  */
 export const chargeItemOptions = (
   pricings: ServicePricing[],
-  account: BillingAccount
+  offer: Offer | null | undefined
 ): ChargeItemOptions => {
   const offered = pricings.filter(
     (pricing) => pricing.metadata?.labels?.[CHARGE_PURPOSE_LABEL] !== CUSTOM_CHARGE_PURPOSE
   );
-  const contractFees = new Set((account.status?.contract?.fees ?? []).map((fee) => fee.name));
+  const offerFees = new Set((offer?.spec?.servicePricingRefs ?? []).map((ref) => ref.name));
   const accountPrices = offered
-    .filter((pricing) => contractFees.has(pricing.metadata?.name ?? ''))
+    .filter((pricing) => offerFees.has(pricing.metadata?.name ?? ''))
     .flatMap((pricing) => {
       const option = feeOptionFromPricing(pricing);
       return option ? [option] : [];

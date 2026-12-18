@@ -9,16 +9,13 @@ import {
   type ContractState,
 } from '../../lib/contract';
 import {
-  accountContractFees,
   buildContractView,
   contractFeesVersion,
   contractInvoicesSince,
   contractUsageRates,
   contractVersions,
-  getContractTerm,
   offerVersionPeriods,
   withBillingServices,
-  type ContractTerm,
 } from '../../lib/contract-view';
 import { isInvoicedByBilling } from '../../lib/invoice-drafts';
 import {
@@ -59,18 +56,6 @@ import type { ComMiloapisBillingV1Alpha1BillingEntitlement } from '@openapi/bill
 import { ArrowRight, FilePenLine, FileSearch, Handshake } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router';
-
-/** Where the contract's term stands, beside the page's title. */
-function TermBadge({ phase }: { phase: ContractTerm['phase'] }) {
-  switch (phase) {
-    case 'MonthToMonth':
-      return <BadgeState state="info" message={t`Month to month`} />;
-    case 'Stopped':
-      return <BadgeState state="pending" message={t`Stopped`} />;
-    default:
-      return <BadgeState state="active" message={t`In term`} />;
-  }
-}
 
 /**
  * The account's saved draft, which bills nothing until it's published: a
@@ -131,8 +116,8 @@ function ContractDraftBanner({
 }
 
 /**
- * The account's contract on a page of its own, read only: its term, every
- * fixed fee as a table row with when it bills, and the terms, usage rates
+ * The account's contract on a page of its own, read only: every fixed fee
+ * as a table row with when it bills, and the terms, usage rates
  * and invoices to come under it. Changes are made in the contract editor.
  *
  * The route loader fetched the account; the entitlement, the offer and the
@@ -166,7 +151,6 @@ export function BillingAccountContractPage({
   const [previewOpen, setPreviewOpen] = useState(false);
   const name = getBillingAccountDisplayName(account);
   const editUrl = billingAccountRoutes.contract.edit(orgName, accountName);
-  const term = useMemo(() => getContractTerm(account), [account]);
 
   return (
     <div className="m-4 flex flex-col gap-4">
@@ -174,7 +158,6 @@ export function BillingAccountContractPage({
         title={
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate">{t`${name} offer`}</span>
-            {contract && term ? <TermBadge phase={term.phase} /> : null}
             {standard ? (
               <BadgeState
                 state="info"
@@ -267,7 +250,6 @@ export function BillingAccountContractPage({
           orgName={orgName}
           account={account}
           contract={contract}
-          term={term}
           entitlement={entitlement}
           offerName={entitlement?.spec?.offerRef?.name ?? ''}
           now={now}
@@ -277,7 +259,6 @@ export function BillingAccountContractPage({
           orgName={orgName}
           account={account}
           contract={standard}
-          term={null}
           entitlement={entitlement}
           offerName={entitlement?.spec?.offerRef?.name ?? ''}
           now={now}
@@ -300,7 +281,6 @@ export function BillingAccountContractPage({
             orgName={orgName}
             account={account}
             contract={unbilledOfferState(now)}
-            term={null}
             offerName={defaultOffer}
             now={now}
           />
@@ -316,8 +296,8 @@ export function BillingAccountContractPage({
             title={<Trans>This account has no custom offer</Trans>}
             description={
               <Trans>
-                It&apos;s billed from its offer, with no negotiated services or term. A custom offer
-                adds services, a term and the customer&apos;s own rates.
+                It&apos;s billed from its offer, with no negotiated services. A custom offer adds
+                services and the customer&apos;s own rates.
               </Trans>
             }
             action={
@@ -352,7 +332,6 @@ function ContractDetails({
   orgName,
   account,
   contract,
-  term,
   offerName,
   entitlement,
   now,
@@ -360,7 +339,6 @@ function ContractDetails({
   orgName: string;
   account: BillingAccount;
   contract: ContractState;
-  term: ContractTerm | null;
   offerName: string;
   /** None for an account without one, shown the default offer. */
   entitlement?: ComMiloapisBillingV1Alpha1BillingEntitlement | null;
@@ -379,13 +357,11 @@ function ContractDetails({
     [servicesByRef]
   );
 
-  // Billing publishes the contract's fees on the account; until it has,
-  // they're the offer's, which then has to load first.
-  const published = Boolean(account.status?.contract);
-  const feesLoading = !published && offerQuery.isLoading;
-  const feesMissing = !published && !offerQuery.isLoading && !offer;
+  // The fees are the offer's, which has to load first.
+  const feesLoading = offerQuery.isLoading;
+  const feesMissing = !offerQuery.isLoading && !offer;
   const invoiceDay = contractInvoiceDay(contract, account.spec?.paymentTerms);
-  const billsUsage = account.status?.contract?.usageBilled ?? offerBillsUsage(offer);
+  const billsUsage = offerBillsUsage(offer);
   // The contract's Offers, one per published version of its fees: they say
   // whether the fees were changed after it started, and when it began.
   const accountName = account.metadata?.name ?? '';
@@ -411,15 +387,14 @@ function ContractDetails({
         : buildContractView({
             startsAt: contract.startsAt,
             started: contract.started,
-            fees: accountContractFees(account, offer),
+            fees: getContractFees(offer),
             billsUsage,
             netDays: getEffectiveNetDays(account),
             invoiceDay,
-            term,
             version,
             now,
           }),
-    [feesLoading, feesMissing, contract, account, offer, billsUsage, invoiceDay, term, version, now]
+    [feesLoading, feesMissing, contract, account, offer, billsUsage, invoiceDay, version, now]
   );
   const view = useMemo(
     () =>
@@ -464,7 +439,6 @@ function ContractDetails({
             billsUsage: offerBillsUsage(picked.offer),
             netDays: getEffectiveNetDays(account),
             invoiceDay,
-            term,
             version: {
               feesFrom: picked.from,
               amended: picked.from > contract.startsAt,
@@ -475,7 +449,7 @@ function ContractDetails({
             now,
           })
         : null,
-    [picked, pickedNext, contract, account, invoiceDay, term, now]
+    [picked, pickedNext, contract, account, invoiceDay, now]
   );
 
   // The list rate behind each of the customer's own usage rates, for the

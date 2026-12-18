@@ -8,23 +8,19 @@ import {
   type Invoice,
 } from '../utils';
 import {
-  contractFeeName,
   contractInvoiceDay,
   discountedFeeTotal,
   feeEndsAt,
-  feeLabel,
   addMonthsClamped,
   getContractFees,
   isContractDraft,
   nextBillingDate,
   offerBillsUsage,
   recurringTotals,
-  snapshotServiceKey,
   type ContractFee,
   type ContractState,
   type FeeInterval,
 } from './contract';
-import type { PricingTax } from './contract-list-fees';
 import {
   contractInvoiceSchedule,
   upcomingInvoices,
@@ -40,23 +36,19 @@ import type {
 } from '@openapi/billing.miloapis.com/v1alpha1';
 
 /**
- * The account's Contract page, worked out from what billing publishes on the
- * account (status.contract) and the same invoice schedule that draws
- * "Upcoming invoices": one row per fee with when it last billed, when it
- * bills next and when it ends, and the totals for the page's tiles.
+ * The account's Contract page, worked out from the fees on the account's
+ * Offer and the same invoice schedule that draws "Upcoming invoices": one
+ * row per fee with when it last billed, when it bills next and when it
+ * ends, and the totals for the page's tiles.
  *
  * Like the schedule, the dates and amounts are an estimate from the fees:
  * before tax, usage and any discount on the whole offer.
  *
- * A contract's fees can be changed after it starts. Billing only publishes
+ * A contract's fees can be changed after it starts. The Offer holds only
  * the fees now on the contract, not the earlier ones, so nothing here is
  * worked out for the time before they took effect: a blank is better than a
  * figure the data can't support (see contractFeesVersion).
  */
-
-type AccountContract = NonNullable<NonNullable<BillingAccount['status']>['contract']>;
-type AccountContractFee = NonNullable<AccountContract['fees']>[number];
-type AccountContractTerm = NonNullable<AccountContract['term']>;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -80,170 +72,13 @@ const validDate = (value: string | undefined): Date | undefined => {
   return date && !Number.isNaN(date.getTime()) ? date : undefined;
 };
 
-/** How each pricing in an Offer's snapshot is taxed, by pricing name: the same wherever it's supplied. */
-const offerTaxByPricing = (
-  offer: ComMiloapisBillingV1Alpha1Offer | null | undefined
-): Map<string, PricingTax> =>
-  new Map(
-    (offer?.spec?.servicePricings ?? []).flatMap((snapshot): [string, PricingTax][] =>
-      snapshot.spec?.tax ? [[snapshot.name, { ...snapshot.spec.tax }]] : []
-    )
-  );
+/** A contract fee, as the Contract page shows it. */
+export type ContractViewFee = ContractFee;
 
 /**
- * How a contract fee is taxed. Billing is adding `tax` to each fee in
- * status.contract.fees (milo-os/billing#324); until that's released and in
- * the generated types, it's read from the Offer snapshot's pricing. Then
- * this returns `fee.tax`.
- */
-const contractFeeTax = (
-  fee: AccountContractFee,
-  offerTax: Map<string, PricingTax>
-): PricingTax | undefined => offerTax.get(fee.name);
-
-/** A contract fee, with when billing says it ends, where it says. */
-export interface ContractViewFee extends ContractFee {
-  /** The end of a recurring fee's last period, from status.contract.fees[].endsAt. */
-  endsAt?: Date;
-}
-
-/**
- * The contract's fixed fees, from the account's status.contract.fees with
- * each fee's discount from status.discounts, in the order billing lists
- * them. Before billing has published the contract on the account, they're
- * read from the Offer's snapshot instead, as the overview's Plan card does.
- */
-export const accountContractFees = (
-  account: BillingAccount,
-  offer: ComMiloapisBillingV1Alpha1Offer | null | undefined
-): ContractViewFee[] => {
-  const contract = account.status?.contract;
-  if (!contract) return getContractFees(offer);
-  // A contract that only bills usage has none.
-  const published = contract.fees ?? [];
-  const discounts = new Map(
-    (account.status?.discounts ?? []).map((discount) => [
-      contractFeeName(discount),
-      discount.percentage,
-    ])
-  );
-  const offerTax = offerTaxByPricing(offer);
-  // The list fee a customer's own amount is for isn't published on the
-  // account either; the Offer's snapshot has it.
-  const basedOn = new Map(
-    (offer?.spec?.servicePricings ?? []).map((snapshot) => [snapshot.name, snapshot.spec?.basedOn])
-  );
-  // Nor its service key, which says what it is across versions of the Offer.
-  const keys = new Map(
-    (offer?.spec?.servicePricings ?? []).map((snapshot) => [
-      contractFeeName(snapshot),
-      snapshotServiceKey(snapshot),
-    ])
-  );
-  return published.flatMap((fee): ContractViewFee[] => {
-    const amount = Number.parseFloat(fee.amount);
-    if (Number.isNaN(amount)) return [];
-    const tax = contractFeeTax(fee, offerTax);
-    const endsAt = validDate(fee.endsAt);
-    return [
-      {
-        ...(endsAt ? { endsAt } : {}),
-        name: contractFeeName(fee),
-        pricing: fee.name,
-        ...(keys.has(contractFeeName(fee)) ? { key: keys.get(contractFeeName(fee)) } : {}),
-        label: feeLabel(fee.displayName || fee.name, fee.location),
-        ...(fee.location ? { location: fee.location } : {}),
-        chargeType: fee.chargeType,
-        amount,
-        quantity: fee.quantity && fee.quantity > 0 ? fee.quantity : 1,
-        pricingUnit: fee.pricingUnit || undefined,
-        sku: fee.sku || undefined,
-        ...(tax ? { tax } : {}),
-        serviceRef: fee.serviceRef || undefined,
-        basedOn: basedOn.get(fee.name) || undefined,
-        discount: discounts.get(contractFeeName(fee)) || undefined,
-        description: fee.description?.trim() || undefined,
-        ...(fee.chargeType === 'OneTime' && fee.servicePeriod
-          ? { servicePeriod: { ...fee.servicePeriod } }
-          : {}),
-        ...(fee.chargeType === 'Recurring'
-          ? {
-              interval: fee.interval ?? 'monthly',
-              billingTiming: fee.billingTiming ?? 'InAdvance',
-              periods: fee.periods || undefined,
-            }
-          : {}),
-      },
-    ];
-  });
-};
-
-/** A contract's term and where it is now, from status.contract.term. */
-export interface ContractTerm {
-  phase: AccountContractTerm['phase'];
-  atEnd: AccountContractTerm['atEnd'];
-  /** The first term's length. */
-  months: number;
-  /** Each renewal's length, when it renews. */
-  renewMonths?: number;
-  renewals: number;
-  currentTermStartsAt: Date;
-  /** When the current term ends; when the last one did, month to month or stopped. */
-  endsAt: Date;
-  renewalDueAt?: Date;
-  /** When a contract set to stop stops. */
-  stopsAt?: Date;
-}
-
-/** The account's contract term, or null for a contract without one. */
-export const getContractTerm = (account: BillingAccount): ContractTerm | null => {
-  const term = account.status?.contract?.term;
-  const currentTermStartsAt = validDate(term?.currentTermStartsAt);
-  const endsAt = validDate(term?.endsAt);
-  if (!term || !currentTermStartsAt || !endsAt) return null;
-  return {
-    phase: term.phase,
-    atEnd: term.atEnd,
-    months: term.months,
-    renewMonths: term.atEnd === 'Renew' ? term.renewMonths || term.months : undefined,
-    renewals: term.renewals ?? 0,
-    currentTermStartsAt,
-    endsAt,
-    renewalDueAt: validDate(term.renewalDueAt),
-    stopsAt: validDate(term.stopsAt),
-  };
-};
-
-/** When the contract stops charging, if it has stopped or is set to. */
-export const contractStopsAt = (
-  term: Pick<ContractTerm, 'phase' | 'endsAt' | 'stopsAt'> | null | undefined
-): Date | undefined => (term?.phase === 'Stopped' ? term.endsAt : term?.stopsAt);
-
-/**
- * How far through its current term a contract is: the term's length in
- * months, which month of it now falls in ("month 4 of 12"), and the share of
- * it gone by, for a progress bar.
- */
-export const termProgress = (
-  term: Pick<ContractTerm, 'currentTermStartsAt' | 'endsAt'>,
-  now: Date
-): { months: number; month: number; share: number } => {
-  const start = term.currentTermStartsAt;
-  const months = Math.max(1, monthsBetween(start, term.endsAt));
-  // Whole months gone by: the month now is in doesn't count until its day comes.
-  const elapsed = monthsBetween(start, now) - (now.getUTCDate() < start.getUTCDate() ? 1 : 0);
-  const length = term.endsAt.getTime() - start.getTime();
-  return {
-    months,
-    month: Math.min(months, Math.max(1, elapsed + 1)),
-    share: length > 0 ? Math.min(1, Math.max(0, (now.getTime() - start.getTime()) / length)) : 0,
-  };
-};
-
-/**
- * Which version of its fees a contract is on, and since when. Billing
- * publishes only the fees now on the contract (status.contract.fees), so
- * this is what says how far back they can be trusted.
+ * Which version of its fees a contract is on, and since when. The Offer
+ * holds only the fees now on the contract, so this is what says how far
+ * back they can be trusted.
  */
 export interface ContractFeesVersion {
   /**
@@ -281,10 +116,8 @@ const isPublishedOffer = (offer: ComMiloapisBillingV1Alpha1Offer) =>
  * Whether the contract's fees were changed after it started, and when the
  * ones it has now take or took effect.
  *
- * A change that hasn't happened yet is on the entitlement: openmeter-provider
- * holds it until the end of the billing period (contract.changeAt), then
- * removes the mark. After that, the sign is the contract's Offers. Every
- * version of a contract's fees is published as a new Offer and the earlier
+ * Billing's record of the account's offers says, where it has one. Without
+ * it, the sign is the contract's Offers. Every version of a contract's fees is published as a new Offer and the earlier
  * ones are kept, so a contract whose Offer was published after it started,
  * with an earlier one before it, was amended; its fees took effect on the
  * first billing date after the Offer was published.
@@ -301,7 +134,7 @@ export const contractFeesVersion = ({
   invoiceDay,
   now,
 }: {
-  contract: Pick<ContractState, 'startsAt' | 'started' | 'changeAt' | 'versions'>;
+  contract: Pick<ContractState, 'startsAt' | 'started' | 'versions'>;
   /** The Offer on the entitlement: the contract's current version. */
   offerName: string;
   contractOffers: readonly ComMiloapisBillingV1Alpha1Offer[] | undefined;
@@ -319,14 +152,6 @@ export const contractFeesVersion = ({
     };
   }
   const known = contractOffers !== undefined;
-  if (contract.started && contract.changeAt && contract.changeAt > contract.startsAt) {
-    return {
-      feesFrom: contract.changeAt,
-      amended: true,
-      pending: contract.changeAt.getTime() > now.getTime(),
-      known,
-    };
-  }
   const unchanged = { feesFrom: contract.startsAt, amended: false, pending: false, known };
   const published = (contractOffers ?? []).filter(isPublishedOffer);
   const current = published.find((offer) => offer.metadata?.name === offerName);
@@ -385,7 +210,7 @@ export const contractVersions = ({
   contractOffers,
   invoiceDay,
 }: {
-  contract: Pick<ContractState, 'startsAt' | 'started' | 'changeAt' | 'versions'>;
+  contract: Pick<ContractState, 'startsAt' | 'versions'>;
   offerName: string;
   contractOffers: readonly ComMiloapisBillingV1Alpha1Offer[] | undefined;
   invoiceDay?: number;
@@ -413,20 +238,12 @@ export const contractVersions = ({
     effectiveAt:
       index === 0 || at <= startsAt ? startsAt : billingDateOnOrAfter(startsAt, at, invoiceDay),
   }));
-  const pendingAt =
-    contract.started && contract.changeAt && contract.changeAt > startsAt
-      ? contract.changeAt
-      : undefined;
   return dated
     .filter(
       (version, index) =>
         index === dated.length - 1 || dated[index + 1].at.getTime() >= version.effectiveAt.getTime()
     )
-    .map(({ offer, effectiveAt }, index, chain) => ({
-      offer,
-      // The provider's own date for a change still waiting wins.
-      effectiveAt: index === chain.length - 1 && index > 0 && pendingAt ? pendingAt : effectiveAt,
-    }));
+    .map(({ offer, effectiveAt }) => ({ offer, effectiveAt }));
 };
 
 /**
@@ -543,10 +360,9 @@ const feeOwnEnd = (
   startsAt: Date,
   invoiceDay: number | undefined
 ): Date | undefined =>
-  fee.chargeType !== 'Recurring'
+  fee.chargeType !== 'Recurring' || !fee.periods
     ? undefined
-    : (fee.endsAt ??
-      (fee.periods ? feeEndsAt(startsAt, fee.interval, fee.periods, invoiceDay) : undefined));
+    : feeEndsAt(startsAt, fee.interval, fee.periods, invoiceDay);
 
 interface ContractScheduleInput {
   startsAt: Date;
@@ -555,7 +371,6 @@ interface ContractScheduleInput {
   netDays?: number;
   /** Set when the contract bills on the account's invoice day, not its start's. */
   invoiceDay?: number;
-  term?: ContractTerm | null;
   /**
    * When the fees took effect, for a contract amended after it started
    * (see contractFeesVersion). Unset, they're the contract's from its start.
@@ -569,15 +384,11 @@ interface ContractScheduleInput {
   now: Date;
 }
 
-/** The earlier of two dates, either of which may be unset. */
-const earliest = (a: Date | undefined, b: Date | undefined) =>
-  a && b ? (a.getTime() <= b.getTime() ? a : b) : (a ?? b);
-
 /**
  * The contract's invoices for the fees it has now, by
- * contractInvoiceSchedule: far enough to reach a year past now and the end
- * of the current term however old the contract is, and no further than its
- * stop.
+ * contractInvoiceSchedule: far enough to reach a year past now however old
+ * the contract is, and no further than when a later version of the fees
+ * replaced these.
  *
  * For a contract amended after it started, the schedule starts when the new
  * fees do (`feesFrom`), not at the contract's start: the first bill of a fee
@@ -592,7 +403,6 @@ export const contractPageSchedule = ({
   billsUsage,
   netDays,
   invoiceDay,
-  term,
   feesFrom,
   until,
   now,
@@ -601,12 +411,7 @@ export const contractPageSchedule = ({
   const from = amendedAt ?? startsAt;
   const months = Math.min(
     MAX_SCHEDULE_MONTHS,
-    Math.max(
-      SCHEDULE_MONTHS_AHEAD,
-      monthsBetween(from, now) + SCHEDULE_MONTHS_AHEAD,
-      // An invoice on the term's last billing date can charge for its last period.
-      term ? monthsBetween(from, term.endsAt) + 2 : 0
-    )
+    Math.max(SCHEDULE_MONTHS_AHEAD, monthsBetween(from, now) + SCHEDULE_MONTHS_AHEAD)
   );
   const ends = new Map(fees.map((fee) => [fee.name, feeOwnEnd(fee, startsAt, invoiceDay)]));
   const scheduled = contractInvoiceSchedule({
@@ -677,8 +482,7 @@ export const contractPageSchedule = ({
       },
     ];
   });
-  const stop = earliest(contractStopsAt(term), until);
-  return stop ? cutAtStop(schedule, stop) : schedule;
+  return until ? cutAtStop(schedule, until) : schedule;
 };
 
 /**
@@ -694,8 +498,8 @@ export interface FeeBilling {
   /** The period a recurring fee is charged for, to its end (exclusive). */
   period?: { from: Date; to: Date };
   /**
-   * Set when the charge is for part of the fee's period, cut short by a stop
-   * or a change of fees: what it charges for that part.
+   * Set when the charge is for part of the fee's period, cut short by a
+   * change of fees: what it charges for that part.
    */
   partTotal?: number;
 }
@@ -715,11 +519,8 @@ export interface ContractFeeRow {
   nextBill?: FeeBilling;
   /** When a recurring fee stops; unset for one with no end, and for a one-time fee. */
   endsAt?: Date;
-  /**
-   * Why it stops: its own periods run out, the contract stops, or a later
-   * version of the fees replaces this one.
-   */
-  endReason?: 'periods' | 'contractStop' | 'replaced';
+  /** Why it stops: its own periods run out, or a later version of the fees replaces this one. */
+  endReason?: 'periods' | 'replaced';
   status: ContractFeeStatus;
   /** When it starts, for a fee with a start of its own that's still to come. */
   startsAt?: Date;
@@ -730,30 +531,20 @@ export interface ContractFeeRow {
 }
 
 /**
- * The stretch of the contract the page's "value" covers: the current term,
- * or, for a contract without one or running month to month, the contract
- * year now falls in (from the start date's anniversary to the next).
+ * The stretch of the contract the page's "value" covers: the contract year
+ * now falls in (from the start date's anniversary to the next).
  */
 export interface ContractValueWindow {
-  kind: 'term' | 'year';
   from: Date;
   /** Exclusive. */
   to: Date;
 }
 
-export const contractValueWindow = (
-  startsAt: Date,
-  term: ContractTerm | null | undefined,
-  now: Date
-): ContractValueWindow => {
-  if (term && term.phase !== 'MonthToMonth') {
-    return { kind: 'term', from: term.currentTermStartsAt, to: term.endsAt };
-  }
+export const contractValueWindow = (startsAt: Date, now: Date): ContractValueWindow => {
   // The latest anniversary on or before now; the first year before it starts.
   const guess = Math.max(0, Math.floor(monthsBetween(startsAt, now) / 12));
   const years = guess > 0 && addMonthsClamped(startsAt, guess * 12) > now ? guess - 1 : guess;
   return {
-    kind: 'year',
     from: addMonthsClamped(startsAt, years * 12),
     to: addMonthsClamped(startsAt, (years + 1) * 12),
   };
@@ -784,7 +575,6 @@ const feeRow = ({
   charges,
   started,
   pendingFrom,
-  stop,
   replacedAt,
   window,
   startsAt,
@@ -797,7 +587,6 @@ const feeRow = ({
   started: boolean;
   /** When a change of fees takes effect, while it's still to come. */
   pendingFrom?: Date;
-  stop?: Date;
   /** When a later version of the fees replaced these, or will. */
   replacedAt?: Date;
   window: ContractValueWindow;
@@ -814,21 +603,15 @@ const feeRow = ({
   const upcoming = charges.filter(({ date }) => date.getTime() > now.getTime());
   const recurring = fee.chargeType === 'Recurring';
   const ownEnd = feeOwnEnd(fee, startsAt, invoiceDay);
-  const stopsFirst = recurring && stop && (!ownEnd || stop < ownEnd);
-  const endsAt = stopsFirst ? stop : ownEnd;
+  const replacedFirst = recurring && replacedAt && (!ownEnd || replacedAt < ownEnd);
+  const endsAt = replacedFirst ? replacedAt : ownEnd;
   return {
     fee,
     amount: discountedFeeTotal(fee),
     lastBilled: billed.length > 0 ? billingOf(billed[billed.length - 1]) : undefined,
     nextBill: upcoming.length > 0 ? billingOf(upcoming[0]) : undefined,
     endsAt,
-    endReason: !endsAt
-      ? undefined
-      : !stopsFirst
-        ? 'periods'
-        : replacedAt && stop.getTime() === replacedAt.getTime()
-          ? 'replaced'
-          : 'contractStop',
+    endReason: !endsAt ? undefined : replacedFirst ? 'replaced' : 'periods',
     status: !started
       ? 'scheduled'
       : !recurring
@@ -897,7 +680,6 @@ export const buildContractView = ({
   billsUsage,
   netDays,
   invoiceDay,
-  term,
   version,
   until,
   now,
@@ -916,13 +698,11 @@ export const buildContractView = ({
     billsUsage,
     netDays,
     invoiceDay,
-    term,
     feesFrom,
     until,
     now,
   });
-  const window = contractValueWindow(startsAt, term, now);
-  const stop = earliest(contractStopsAt(term), until);
+  const window = contractValueWindow(startsAt, now);
   const chargesByFee = schedule.reduce((byFee, invoice) => {
     invoice.charges.forEach((charge) =>
       byFee.set(charge.name, [...(byFee.get(charge.name) ?? []), { date: invoice.date, charge }])
@@ -938,7 +718,6 @@ export const buildContractView = ({
       charges: chargesByFee.get(fee.name) ?? [],
       started,
       pendingFrom: pending ? feesFrom : undefined,
-      stop,
       replacedAt: until,
       window,
       startsAt,
@@ -1027,11 +806,7 @@ export const withBillingServices = (
       lastBilledUnknown: !last && Boolean(switchedAt && startsAt < switchedAt),
       nextBill: renewsAt ? { date: renewsAt } : undefined,
       endsAt,
-      endReason: !endsAt
-        ? undefined
-        : row.endReason === 'contractStop' && row.endsAt?.getTime() === endsAt.getTime()
-          ? 'contractStop'
-          : 'periods',
+      endReason: endsAt ? 'periods' : undefined,
       status: toCome
         ? 'scheduled'
         : endsAt && endsAt.getTime() <= now.getTime()
@@ -1284,7 +1059,7 @@ export const contractNextInvoice = ({
   account: BillingAccount;
   contract: Pick<
     ContractState,
-    'startsAt' | 'started' | 'changeAt' | 'billingDay' | 'billingDayOfMonth'
+    'startsAt' | 'started' | 'versions' | 'billingDay' | 'billingDayOfMonth'
   >;
   /** The Offer on the entitlement: the contract's newest version. */
   offer: ComMiloapisBillingV1Alpha1Offer | null | undefined;
@@ -1294,17 +1069,15 @@ export const contractNextInvoice = ({
 }): ScheduledInvoice | undefined => {
   const { startsAt, started } = contract;
   const invoiceDay = contractInvoiceDay(contract, account.spec?.paymentTerms);
-  const term = getContractTerm(account);
   const netDays = getEffectiveNetDays(account);
   const version = contractFeesVersion({ contract, offerName, contractOffers, invoiceDay, now });
   const latest = buildContractView({
     startsAt,
     started,
-    fees: accountContractFees(account, offer),
-    billsUsage: account.status?.contract?.usageBilled ?? offerBillsUsage(offer),
+    fees: getContractFees(offer),
+    billsUsage: offerBillsUsage(offer),
     netDays,
     invoiceDay,
-    term,
     version,
     now,
   }).schedule;
@@ -1325,7 +1098,6 @@ export const contractNextInvoice = ({
           billsUsage: offerBillsUsage(today.offer),
           netDays,
           invoiceDay,
-          term,
           version: {
             feesFrom: today.from,
             amended: today.from > startsAt,

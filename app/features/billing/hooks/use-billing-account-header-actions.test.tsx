@@ -36,14 +36,13 @@ const useActions = () => {
   return Object.fromEntries(list.map((action) => [action.key, action]));
 };
 
-const entitlement = (contract?: { startsAt: string }) => ({
+/** An entitlement on `offerName`: a catalog Offer, or one of the account's own. */
+const entitlement = (offerName = 'payg') => ({
   metadata: { name: 'acme-ops-default' },
-  spec: {
-    billingAccountRef: { name: 'acme-ops' },
-    offerRef: { name: 'payg' },
-    ...(contract ? { contract } : {}),
-  },
+  spec: { billingAccountRef: { name: 'acme-ops' }, offerRef: { name: offerName } },
 });
+
+const OWN_OFFER = 'contract-acme-ops-20261101090000';
 
 const withDraft = (draft: boolean) =>
   vi.mocked(useContractDraftQuery).mockReturnValue({
@@ -94,11 +93,8 @@ describe('useBillingAccountHeaderActions', () => {
     expect(offer.disabled).toBe(false);
   });
 
-  it("changes the fees of an account that's on a contract", () => {
-    withEntitlementQuery({
-      data: entitlement({ startsAt: '2026-12-01T00:00:00Z' }),
-      isSuccess: true,
-    });
+  it("changes the fees of an account that's on an offer of its own", () => {
+    withEntitlementQuery({ data: entitlement(OWN_OFFER), isSuccess: true });
 
     expect(useActions().contract.disabled).toBeFalsy();
   });
@@ -109,10 +105,7 @@ describe('useBillingAccountHeaderActions', () => {
     expect(labelText(useActions().contract)).toBe('Edit draft offer');
     expect(useActions().contract.disabled).toBe(false);
 
-    withEntitlementQuery({
-      data: entitlement({ startsAt: '2026-12-01T00:00:00Z' }),
-      isSuccess: true,
-    });
+    withEntitlementQuery({ data: entitlement(OWN_OFFER), isSuccess: true });
     expect(labelText(useActions().contract)).toBe('Edit draft change');
   });
 
@@ -120,10 +113,7 @@ describe('useBillingAccountHeaderActions', () => {
     withEntitlementQuery({ data: null, isSuccess: true });
     expect(labelText(useActions().contract)).toBe('Set up offer');
 
-    withEntitlementQuery({
-      data: entitlement({ startsAt: '2026-12-01T00:00:00Z' }),
-      isSuccess: true,
-    });
+    withEntitlementQuery({ data: entitlement(OWN_OFFER), isSuccess: true });
     expect(labelText(useActions().contract)).toBe('Change offer');
   });
 });

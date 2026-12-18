@@ -84,7 +84,7 @@ export function BillingAccountOfferCard({
   // The account's own offer has its own section:
   // repeating it here by its resource name adds nothing. The header's menu
   // still switches the account off it.
-  if (entitlement?.spec?.contract || isCustomOfferName(entitlement?.spec?.offerRef?.name)) {
+  if (isCustomOfferName(entitlement?.spec?.offerRef?.name)) {
     return switchDialog;
   }
 

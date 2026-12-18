@@ -44,7 +44,7 @@ msgid ", list {listRate}"
 msgstr ", list {listRate}"
 
 #. placeholder {0}: open.line.description
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:432
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:435
 msgid "\"{0}\" comes off the invoice and isn't billed."
 msgstr "\"{0}\" comes off the invoice and isn't billed."
 
@@ -123,7 +123,7 @@ msgid "{0, plural, one {# meter billed} other {# meters billed}}"
 msgstr "{0, plural, one {# meter billed} other {# meters billed}}"
 
 #. placeholder {0}: oneTime.length
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:427
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:404
 msgid "{0, plural, one {# one-time fee · {oneTimeTotal}, charged when the offer started} other {# one-time fees · {oneTimeTotal}, charged when the offer started}}"
 msgstr "{0, plural, one {# one-time fee · {oneTimeTotal}, charged when the offer started} other {# one-time fees · {oneTimeTotal}, charged when the offer started}}"
 
@@ -201,7 +201,7 @@ msgid "{0} credit"
 msgstr "{0} credit"
 
 #. placeholder {0}: formatMoney(Number.parseFloat(line.discount), currency)
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:940
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:783
 msgid "{0} discount"
 msgstr "{0} discount"
 
@@ -272,7 +272,7 @@ msgid "{0} of it refunded"
 msgstr "{0} of it refunded"
 
 #. placeholder {0}: getBillingAccountDisplayName(account)
-#: app/features/billing/components/contract-editor/contract-editor.tsx:411
+#: app/features/billing/components/contract-editor/contract-editor.tsx:402
 msgid "{0} offer"
 msgstr "{0} offer"
 
@@ -329,7 +329,7 @@ msgid "{0}'s contact, address and tax IDs. Changes show on upcoming invoices and
 msgstr "{0}'s contact, address and tax IDs. Changes show on upcoming invoices and on the account's activity; past invoices keep theirs."
 
 #. placeholder {0}: getBillingAccountDisplayName(account)
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:204
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:208
 msgid "{0}'s contract prices"
 msgstr "{0}'s contract prices"
 
@@ -339,7 +339,7 @@ msgid "{0}% off"
 msgstr "{0}% off"
 
 #. placeholder {0}: fee.discount
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:379
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:356
 msgid "{0}% off {beforeDiscount}"
 msgstr "{0}% off {beforeDiscount}"
 
@@ -426,7 +426,7 @@ msgstr "{count, plural, one {# past-due invoice} other {# past-due invoices}}"
 msgid "{count, plural, one {# rate} other {# rates}}"
 msgstr "{count, plural, one {# rate} other {# rates}}"
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:830
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:824
 msgid "{count, plural, one {# service} other {# services}}"
 msgstr "{count, plural, one {# service} other {# services}}"
 
@@ -463,7 +463,7 @@ msgstr "{current} so far this cycle, {factor}× the {previous} spent by this poi
 msgid "{customMeters, plural, one {# at the customer's rates} other {# at the customer's rates}}"
 msgstr "{customMeters, plural, one {# at the customer's rates} other {# at the customer's rates}}"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:438
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:415
 msgid "{customRates, plural, one {Plus usage, at the customer's own rates for # meter.} other {Plus usage, at the customer's own rates for # meters.}}"
 msgstr "{customRates, plural, one {Plus usage, at the customer's own rates for # meter.} other {Plus usage, at the customer's own rates for # meters.}}"
 
@@ -491,7 +491,7 @@ msgstr "{dependencyCount} dependencies"
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:357
 #: app/features/billing/components/billing-account-dashboard/contract-usage-rates-card.tsx:155
 #: app/features/billing/components/billing-account-dashboard/contract-usage-rates-card.tsx:163
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:481
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:485
 msgid "{discount}% off"
 msgstr "{discount}% off"
 
@@ -499,7 +499,7 @@ msgstr "{discount}% off"
 msgid "{discount}% off {list}"
 msgstr "{discount}% off {list}"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:449
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:426
 msgid "{discount}% off."
 msgstr "{discount}% off."
 
@@ -515,19 +515,19 @@ msgstr "{email} gets a new invitation email, and the link in the one they have s
 msgid "{failed, plural, one {# check couldn't run} other {# checks couldn't run}}"
 msgstr "{failed, plural, one {# check couldn't run} other {# checks couldn't run}}"
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:869
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:863
 msgid "{feeCount} · {active} active · {billsOn} · amounts before tax"
 msgstr "{feeCount} · {active} active · {billsOn} · amounts before tax"
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:864
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:858
 msgid "{feeCount} · {active} active · services changed {changeDay} · {billsOn} · amounts before tax"
 msgstr "{feeCount} · {active} active · services changed {changeDay} · {billsOn} · amounts before tax"
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:856
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:850
 msgid "{feeCount} · {shownFrom} – {shownThrough} · {billsOn} · amounts before tax"
 msgstr "{feeCount} · {shownFrom} – {shownThrough} · {billsOn} · amounts before tax"
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:860
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:854
 msgid "{feeCount} · from {changeDay} · {billsOn} · amounts before tax"
 msgstr "{feeCount} · from {changeDay} · {billsOn} · amounts before tax"
 
@@ -594,7 +594,7 @@ msgstr "{kindLabel} from {submitterLabel}"
 msgid "{known, plural, one {No compute problems in the # project checked so far} other {No compute problems in the # projects checked so far}}"
 msgstr "{known, plural, one {No compute problems in the # project checked so far} other {No compute problems in the # projects checked so far}}"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:499
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:502
 msgid "{label} has nothing left to invoice. Take it off before you send this."
 msgstr "{label} has nothing left to invoice. Take it off before you send this."
 
@@ -634,7 +634,7 @@ msgstr "{more, plural, one {# more service in the usage dashboard} other {# more
 msgid "{name} activity"
 msgstr "{name} activity"
 
-#: app/features/billing/lib/invoice-line-values.ts:457
+#: app/features/billing/lib/invoice-line-values.ts:446
 msgid "{name} has no card on file, so the invoice for {amount} plus tax stays unpaid until one is added."
 msgstr "{name} has no card on file, so the invoice for {amount} plus tax stays unpaid until one is added."
 
@@ -646,11 +646,11 @@ msgstr "{name} invoices"
 msgid "{name} is past due."
 msgstr "{name} is past due."
 
-#: app/features/billing/lib/invoice-line-values.ts:450
+#: app/features/billing/lib/invoice-line-values.ts:439
 msgid "{name} is sent an invoice for {amount} plus tax, due in {days} days."
 msgstr "{name} is sent an invoice for {amount} plus tax, due in {days} days."
 
-#: app/features/billing/lib/invoice-line-values.ts:451
+#: app/features/billing/lib/invoice-line-values.ts:440
 msgid "{name} is sent an invoice for {amount} plus tax."
 msgstr "{name} is sent an invoice for {amount} plus tax."
 
@@ -658,7 +658,7 @@ msgstr "{name} is sent an invoice for {amount} plus tax."
 msgid "{name} ledger"
 msgstr "{name} ledger"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:176
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:160
 msgid "{name} offer"
 msgstr "{name} offer"
 
@@ -682,11 +682,11 @@ msgstr "{number} voided"
 msgid "{off} ({percent}% off)"
 msgstr "{off} ({percent}% off)"
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:818
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:812
 msgid "{oneTimeTotal} · charged when the offer started"
 msgstr "{oneTimeTotal} · charged when the offer started"
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:820
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:814
 msgid "{oneTimeTotal} · charged when the offer starts"
 msgstr "{oneTimeTotal} · charged when the offer starts"
 
@@ -930,7 +930,7 @@ msgid "% Used"
 msgstr "% Used"
 
 #. placeholder {0}: formatMoney(Number.parseFloat(line.tax), currency)
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:950
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:793
 msgid "+ {0} tax"
 msgstr "+ {0} tax"
 
@@ -949,7 +949,7 @@ msgstr "+{more} more"
 msgid "<0/> – <1/> · day {0} of {1}"
 msgstr "<0/> – <1/> · day {0} of {1}"
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:953
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:947
 msgid "≈ Estimated from the offer's schedule. Prorated part periods and renewals after an offer change haven't been checked against a real invoice yet."
 msgstr "≈ Estimated from the offer's schedule. Prorated part periods and renewals after an offer change haven't been checked against a real invoice yet."
 
@@ -974,8 +974,8 @@ msgstr "${0} per {unit}"
 msgid "$0.10 per GB"
 msgstr "$0.10 per GB"
 
-#: app/features/billing/components/contract-editor/schema.ts:334
-#: app/features/billing/components/contract-editor/schema.ts:349
+#: app/features/billing/components/contract-editor/schema.ts:323
+#: app/features/billing/components/contract-editor/schema.ts:338
 msgid "0 to 100."
 msgstr "0 to 100."
 
@@ -983,15 +983,15 @@ msgstr "0 to 100."
 msgid "1 customer rate"
 msgstr "1 customer rate"
 
-#: app/features/billing/components/contract-editor/schema.ts:272
+#: app/features/billing/components/contract-editor/schema.ts:261
 msgid "1 to {MAX_FEE_PERIODS}, or blank for no end."
 msgstr "1 to {MAX_FEE_PERIODS}, or blank for no end."
 
-#: app/features/billing/components/contract-editor/schema.ts:277
+#: app/features/billing/components/contract-editor/schema.ts:266
 msgid "1 to {MAX_FEE_PERIODS}, or blank."
 msgstr "1 to {MAX_FEE_PERIODS}, or blank."
 
-#: app/features/billing/components/contract-editor/schema.ts:330
+#: app/features/billing/components/contract-editor/schema.ts:319
 msgid "1 to {MAX_FEE_QUANTITY}."
 msgstr "1 to {MAX_FEE_QUANTITY}."
 
@@ -1064,16 +1064,16 @@ msgstr "A credit can be up to $1,000,000."
 msgid "A discount needs fixing"
 msgstr "A discount needs fixing"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:693
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:649
 msgid "A draft in the Stripe dashboard, deleted after a day. Don't send or finalize it there."
 msgstr "A draft in the Stripe dashboard, deleted after a day. Don't send or finalize it there."
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:385
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:387
 msgid "A line on the invoice you're preparing for {name}."
 msgstr "A line on the invoice you're preparing for {name}."
 
 #. placeholder {0}: formatUtcDay(open.draft.spec?.date)
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:386
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:388
 msgid "A one-off line on {name}'s invoice of {0}."
 msgstr "A one-off line on {name}'s invoice of {0}."
 
@@ -1081,7 +1081,7 @@ msgstr "A one-off line on {name}'s invoice of {0}."
 msgid "A price of zero or more, with up to {MAX_UNIT_PRICE_DECIMALS} decimal places, such as 26.480729."
 msgstr "A price of zero or more, with up to {MAX_UNIT_PRICE_DECIMALS} decimal places, such as 26.480729."
 
-#: app/features/billing/components/contract-editor/schema.ts:353
+#: app/features/billing/components/contract-editor/schema.ts:342
 msgid "A rate, such as 0.000012."
 msgstr "A rate, such as 0.000012."
 
@@ -1104,7 +1104,7 @@ msgstr "A supply date can end up to {CHARGE_PERIOD_MAX_YEARS_AHEAD} years from n
 msgid "A supply date can start up to {CHARGE_PERIOD_MAX_YEARS_BACK} years ago."
 msgstr "A supply date can start up to {CHARGE_PERIOD_MAX_YEARS_BACK} years ago."
 
-#: app/features/billing/components/contract-editor/schema.ts:219
+#: app/features/billing/components/contract-editor/schema.ts:218
 msgid "A whole number from 1 to {MAX_FEE_QUANTITY}."
 msgstr "A whole number from 1 to {MAX_FEE_QUANTITY}."
 
@@ -1162,7 +1162,7 @@ msgstr "Account & Risk"
 msgid "Account attention"
 msgstr "Account attention"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:750
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:706
 #: app/features/billing/components/ledger/invoice-drawer.tsx:249
 msgid "Account credit"
 msgstr "Account credit"
@@ -1214,7 +1214,7 @@ msgstr "Actions"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-payment-card.tsx:209
 #: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:236
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:883
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:877
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:260
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:578
 #: app/features/billing/components/credits/labels.ts:18
@@ -1274,7 +1274,7 @@ msgid "Add “{name}” as a custom item"
 msgstr "Add “{name}” as a custom item"
 
 #: app/features/billing/components/contract-editor/contract-summary.tsx:161
-#: app/features/billing/components/contract-editor/schema.ts:320
+#: app/features/billing/components/contract-editor/schema.ts:309
 msgid "Add a fee, or tick something on the price list."
 msgstr "Add a fee, or tick something on the price list."
 
@@ -1301,7 +1301,7 @@ msgstr "Add another"
 msgid "Add another {0}"
 msgstr "Add another {0}"
 
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:114
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:112
 msgid "Add fee"
 msgstr "Add fee"
 
@@ -1319,13 +1319,13 @@ msgstr "Add Group"
 msgid "Add item"
 msgstr "Add item"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:340
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:341
 msgid "Add its first line. It's kept as a draft until you send it to {name}."
 msgstr "Add its first line. It's kept as a draft until you send it to {name}."
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:382
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:478
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:245
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:384
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:481
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:249
 msgid "Add line"
 msgstr "Add line"
 
@@ -1401,7 +1401,7 @@ msgstr "Added by staff, shared"
 msgid "Added to contact group “{0}”"
 msgstr "Added to contact group “{0}”"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:540
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:543
 msgid "Adding the services' lines…"
 msgstr "Adding the services' lines…"
 
@@ -1440,11 +1440,11 @@ msgid "Admin"
 msgstr "Admin"
 
 #. placeholder {0}: discountPercent.trim()
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:409
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:413
 msgid "after {0}% off"
 msgstr "after {0}% off"
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:615
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:609
 msgid "after {months}"
 msgstr "after {months}"
 
@@ -1479,7 +1479,7 @@ msgstr "ALB"
 msgid "Algorithm"
 msgstr "Algorithm"
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:880
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:874
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:577
 #: app/features/contact/components/timeline/timeline-filters.tsx:13
 #: app/features/dashboard/components/home/activity-section.tsx:15
@@ -1560,12 +1560,12 @@ msgstr "All write operations"
 msgid "Allocation"
 msgstr "Allocation"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:598
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:554
 msgid "Already invoiced"
 msgstr "Already invoiced"
 
 #. placeholder {0}: keptUsageNames.join(', ')
-#: app/features/billing/components/contract-editor/contract-editor.tsx:503
+#: app/features/billing/components/contract-editor/contract-editor.tsx:490
 msgid "Also kept as it is, because it isn't on the price list: {0}."
 msgstr "Also kept as it is, because it isn't on the price list: {0}."
 
@@ -1593,7 +1593,7 @@ msgstr "Always runs, even when an earlier stage short-circuits the pipeline."
 #: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:456
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:645
 #: app/features/billing/components/invoice-lines/draft-lines.tsx:72
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:391
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:395
 #: app/features/quota/components/create-grant-dialog.tsx:34
 msgid "Amount"
 msgstr "Amount"
@@ -1603,7 +1603,7 @@ msgstr "Amount"
 msgid "Amount ({0})"
 msgstr "Amount ({0})"
 
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:137
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:135
 msgid "Amount ({CONTRACT_CURRENCY})"
 msgstr "Amount ({CONTRACT_CURRENCY})"
 
@@ -1611,11 +1611,11 @@ msgstr "Amount ({CONTRACT_CURRENCY})"
 msgid "Amount (US$)"
 msgstr "Amount (US$)"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:758
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:714
 msgid "Amount due"
 msgstr "Amount due"
 
-#: app/features/billing/components/contract-editor/schema.ts:337
+#: app/features/billing/components/contract-editor/schema.ts:326
 msgid "An amount, such as 250.00."
 msgstr "An amount, such as 250.00."
 
@@ -1623,7 +1623,7 @@ msgstr "An amount, such as 250.00."
 msgid "An earlier stage already settled the decision, so this stage didn’t run."
 msgstr "An earlier stage already settled the decision, so this stage didn’t run."
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:689
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:683
 msgid "An earlier version of this offer"
 msgstr "An earlier version of this offer"
 
@@ -1633,12 +1633,12 @@ msgstr "An earlier version of this offer"
 msgid "An endpoint that returns {0} 5xx responses in a row stops getting traffic for {1}, longer each time it repeats."
 msgstr "An endpoint that returns {0} 5xx responses in a row stops getting traffic for {1}, longer each time it repeats."
 
-#: app/features/billing/components/contract-editor/schema.ts:366
+#: app/features/billing/components/contract-editor/schema.ts:355
 msgid "An offer can apply from at most {MAX_OFFER_LEAD_DAYS} days ahead."
 msgstr "An offer can apply from at most {MAX_OFFER_LEAD_DAYS} days ahead."
 
 #: app/features/billing/components/contract-editor/contract-summary.tsx:163
-#: app/features/billing/components/contract-editor/schema.ts:324
+#: app/features/billing/components/contract-editor/schema.ts:313
 msgid "An offer can have at most {MAX_CONTRACT_FEES} fees, counting those from the price list."
 msgstr "An offer can have at most {MAX_CONTRACT_FEES} fees, counting those from the price list."
 
@@ -1680,11 +1680,11 @@ msgstr "Any enablement"
 msgid "Any phase"
 msgstr "Any phase"
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:920
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:914
 msgid "Anything it charges is billed by usage."
 msgstr "Anything it charges is billed by usage."
 
-#: app/features/billing/components/contract-editor/contract-editor.tsx:489
+#: app/features/billing/components/contract-editor/contract-editor.tsx:480
 msgid "Anything that isn't on the price list, such as a manual product, one-off work or a negotiated price. Each fee is its own invoice line."
 msgstr "Anything that isn't on the price list, such as a manual product, one-off work or a negotiated price. Each fee is its own invoice line."
 
@@ -1737,7 +1737,7 @@ msgstr "Applications"
 msgid "Applies as soon as it's published"
 msgstr "Applies as soon as it's published"
 
-#: app/features/billing/components/contract-editor/contract-editor.tsx:528
+#: app/features/billing/components/contract-editor/contract-editor.tsx:515
 msgid "Applies from"
 msgstr "Applies from"
 
@@ -1889,7 +1889,7 @@ msgstr "Are you sure you want to remove this contact from \"{removingName}\"? Th
 msgid "Are you sure you want to remove this contact from the contact group \"{0}\"? This action cannot be undone."
 msgstr "Are you sure you want to remove this contact from the contact group \"{0}\"? This action cannot be undone."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:508
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:475
 msgid "As if the draft were published, with usage so far. Nothing is published or sent to the customer."
 msgstr "As if the draft were published, with usage so far. Nothing is published or sent to the customer."
 
@@ -1965,7 +1965,7 @@ msgstr "Back to evaluations"
 msgid "Back to Home"
 msgstr "Back to Home"
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:706
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:700
 msgid "Back to latest version"
 msgstr "Back to latest version"
 
@@ -2035,7 +2035,7 @@ msgstr "Bill {0} for its own services and prices, with or without usage. Save a 
 #: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:225
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:259
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:648
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:189
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:185
 #: app/features/billing/components/contract-editor/price-list-table.tsx:676
 #: app/features/billing/components/contract-editor/price-list-table.tsx:680
 msgid "Billed"
@@ -2142,14 +2142,6 @@ msgstr "Billing has not resolved this price list against an Offer yet."
 msgid "Billing hasn't started the next invoice yet."
 msgstr "Billing hasn't started the next invoice yet."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:800
-msgid "Billing makes the change on that day, so the preview below doesn't include it yet. The portal couldn't estimate the invoice with the change."
-msgstr "Billing makes the change on that day, so the preview below doesn't include it yet. The portal couldn't estimate the invoice with the change."
-
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:836
-msgid "Billing makes the change on that day, so the preview below doesn't include it yet. This estimate, from the offer's schedule, does."
-msgstr "Billing makes the change on that day, so the preview below doesn't include it yet. This estimate, from the offer's schedule, does."
-
 #: app/routes/admin/breadcrumb-switchers.tsx:13
 #: app/routes/admin/offer/index.tsx:24
 #: app/routes/admin/offer/layout.tsx:8
@@ -2169,32 +2161,32 @@ msgstr "Bills each service's next period that hasn't been invoiced. Once this is
 msgid "bills on day {day} of each month"
 msgstr "bills on day {day} of each month"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:220
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:211
 msgid "Bills on day {day} of each month, or the last day of shorter months."
 msgstr "Bills on day {day} of each month, or the last day of shorter months."
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:836
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:830
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:554
 msgid "bills on day {day} of each month, the account's invoice day"
 msgstr "bills on day {day} of each month, the account's invoice day"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:213
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:204
 msgid "Bills on day {day} of each month, the account's invoice day; the first month is prorated."
 msgstr "Bills on day {day} of each month, the account's invoice day; the first month is prorated."
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:838
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:832
 msgid "bills on day {day} of each month, the day the offer started"
 msgstr "bills on day {day} of each month, the day the offer started"
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:839
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:833
 msgid "bills on day {day} of each month, the day the offer starts"
 msgstr "bills on day {day} of each month, the day the offer starts"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:209
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:200
 msgid "Bills on day {day} of each month; the first month is prorated."
 msgstr "Bills on day {day} of each month; the first month is prorated."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:222
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:213
 msgid "Bills on day {day} of each month."
 msgstr "Bills on day {day} of each month."
 
@@ -2267,13 +2259,13 @@ msgstr "Can't go below {floor} here"
 #: app/features/billing/components/application-review.tsx:601
 #: app/features/billing/components/billing-account-dashboard/billing-account-offer-card.tsx:372
 #: app/features/billing/components/billing-contact/edit-contact-dialog.tsx:138
-#: app/features/billing/components/contract-editor/contract-editor.tsx:554
+#: app/features/billing/components/contract-editor/contract-editor.tsx:541
 #: app/features/billing/components/credits/credits-card.tsx:151
 #: app/features/billing/components/credits/credits-card.tsx:207
 #: app/features/billing/components/credits/give-credit-dialog.tsx:120
 #: app/features/billing/components/default-offer-card.tsx:77
 #: app/features/billing/components/invoice-lines/invoice-services-dialog.tsx:118
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:242
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:246
 #: app/features/billing/components/invoice-lines/move-invoice-day-dialog.tsx:117
 #: app/features/billing/components/invoice-lines/release-invoice-dialog.tsx:103
 #: app/features/billing/components/invoice-lines/send-invoice-dialog.tsx:172
@@ -2451,7 +2443,7 @@ msgstr "Change day"
 msgid "Change invoice day"
 msgstr "Change invoice day"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:401
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:404
 msgid "Change line"
 msgstr "Change line"
 
@@ -2459,7 +2451,7 @@ msgstr "Change line"
 msgid "Change of offer cancelled"
 msgstr "Change of offer cancelled"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:135
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:126
 #: app/features/billing/hooks/use-billing-account-header-actions.tsx:70
 msgid "Change offer"
 msgstr "Change offer"
@@ -2473,7 +2465,7 @@ msgstr "Change offer fees"
 msgid "Change payment terms"
 msgstr "Change payment terms"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:216
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:199
 msgid "Change services"
 msgstr "Change services"
 
@@ -2517,7 +2509,7 @@ msgstr "Charge types: {0}"
 msgid "Chargeback"
 msgstr "Chargeback"
 
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:168
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:166
 msgid "Charged"
 msgstr "Charged"
 
@@ -2616,7 +2608,7 @@ msgstr "Clear date range"
 msgid "Clear filters"
 msgstr "Clear filters"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:554
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:510
 #: app/features/fraud/detail/evaluation-sections.tsx:72
 #: app/features/organization/components/compute-projects-dialog.tsx:316
 #: app/features/organization/components/org-account-card.tsx:191
@@ -3015,12 +3007,12 @@ msgstr "Couldn't load separate invoices"
 msgid "Couldn't load spend"
 msgstr "Couldn't load spend"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:262
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:245
 #: app/features/billing/components/billing-account-dashboard/billing-account-offer-card.tsx:118
 msgid "Couldn't load the account's offer"
 msgstr "Couldn't load the account's offer"
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:198
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:202
 msgid "Couldn't load the catalog. You can still add a custom item."
 msgstr "Couldn't load the catalog. You can still add a custom item."
 
@@ -3036,12 +3028,12 @@ msgstr "Couldn't load the feedback behind this post."
 msgid "Couldn't load the ledger"
 msgstr "Couldn't load the ledger"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:177
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:168
 #: app/features/billing/components/billing-account-dashboard/billing-account-health-cards.tsx:179
 msgid "Couldn't load the offer."
 msgstr "Couldn't load the offer."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:530
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:504
 msgid "Couldn't load the offer's services"
 msgstr "Couldn't load the offer's services"
 
@@ -3102,11 +3094,11 @@ msgstr "Couldn't load warning events"
 msgid "Couldn't load who voted for this post."
 msgstr "Couldn't load who voted for this post."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:718
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:674
 msgid "Couldn't make a Stripe draft."
 msgstr "Couldn't make a Stripe draft."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:534
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:490
 msgid "Couldn't preview the invoice."
 msgstr "Couldn't preview the invoice."
 
@@ -3126,7 +3118,7 @@ msgstr "Couldn't read the usage rates from the offer."
 msgid "Couldn't release the invoice."
 msgstr "Couldn't release the invoice."
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:448
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:451
 msgid "Couldn't remove the line."
 msgstr "Couldn't remove the line."
 
@@ -3154,7 +3146,7 @@ msgstr "Couldn't show this file. Download it instead."
 msgid "Couldn't show this image. Download it instead."
 msgstr "Couldn't show this image. Download it instead."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:648
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:604
 msgid "Couldn't tell which invoice the offer's first charges went on. The account's invoices list them all."
 msgstr "Couldn't tell which invoice the offer's first charges went on. The account's invoices list them all."
 
@@ -3332,7 +3324,7 @@ msgstr "Credits"
 msgid "Credits and adjustments"
 msgstr "Credits and adjustments"
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:215
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:219
 msgid "Cross-connect install, cage 12"
 msgstr "Cross-connect install, cage 12"
 
@@ -3482,7 +3474,7 @@ msgstr "Days after the invoice date that payment is due."
 msgid "Days to pay"
 msgstr "Days to pay"
 
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:231
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:227
 msgid "DC-CAB-01"
 msgstr "DC-CAB-01"
 
@@ -3534,7 +3526,7 @@ msgstr "Decline application"
 msgid "Declined"
 msgstr "Declined"
 
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:133
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:131
 msgid "Dedicated server"
 msgstr "Dedicated server"
 
@@ -3549,7 +3541,7 @@ msgstr "Default"
 msgid "Default Hostname"
 msgstr "Default Hostname"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:183
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:166
 msgid "Default offer"
 msgstr "Default offer"
 
@@ -3573,7 +3565,7 @@ msgstr "Default payment method failed"
 msgid "Default repository"
 msgstr "Default repository"
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:480
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:484
 msgid "Default tax"
 msgstr "Default tax"
 
@@ -3776,7 +3768,7 @@ msgstr "Deprecated"
 msgid "Describe the line, as the invoice will show it."
 msgstr "Describe the line, as the invoice will show it."
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:212
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:216
 #: app/features/billing/components/ledger/ledger-table.tsx:71
 #: app/features/billing/components/price-list/price-list-item-dialog.tsx:138
 #: app/features/billing/components/price-list/price-list-section-dialog.tsx:47
@@ -3826,7 +3818,7 @@ msgstr "Disable flag"
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-draft-card.tsx:169
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-draft-card.tsx:212
 #: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:304
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:460
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:463
 #: app/features/billing/components/price-list/price-list-draft-alert.tsx:78
 #: app/features/billing/components/price-list/price-list-draft-alert.tsx:96
 msgid "Discard"
@@ -3837,7 +3829,7 @@ msgstr "Discard"
 msgid "Discard the draft?"
 msgstr "Discard the draft?"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:458
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:461
 msgid "Discard this invoice?"
 msgstr "Discard this invoice?"
 
@@ -3847,7 +3839,7 @@ msgstr "Discard this invoice?"
 msgid "Discount"
 msgstr "Discount"
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:529
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:533
 msgid "Discount (%)"
 msgstr "Discount (%)"
 
@@ -3999,7 +3991,7 @@ msgstr "Download {name}"
 msgid "Draft"
 msgstr "Draft"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:100
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:85
 msgid "Draft changes, not published"
 msgstr "Draft changes, not published"
 
@@ -4033,7 +4025,7 @@ msgstr "Draft Offer created"
 msgid "Draft Offer updated"
 msgstr "Draft Offer updated"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:102
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:87
 msgid "Draft offer, not published"
 msgstr "Draft offer, not published"
 
@@ -4041,7 +4033,7 @@ msgstr "Draft offer, not published"
 msgid "Draft saved"
 msgstr "Draft saved"
 
-#: app/features/billing/components/contract-editor/contract-editor.tsx:458
+#: app/features/billing/components/contract-editor/contract-editor.tsx:449
 msgid "Draft saved. Nothing is billed until it's published."
 msgstr "Draft saved. Nothing is billed until it's published."
 
@@ -4141,8 +4133,8 @@ msgstr "Edit draft change"
 msgid "Edit draft fee change"
 msgstr "Edit draft fee change"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:235
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:325
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:218
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:305
 #: app/features/billing/components/contract-editor/contract-editor.tsx:137
 #: app/features/billing/hooks/use-billing-account-header-actions.tsx:75
 msgid "Edit draft offer"
@@ -4326,7 +4318,7 @@ msgid "End Time"
 msgstr "End Time"
 
 #: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:223
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:886
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:880
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:257
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:579
 msgid "Ended"
@@ -4409,7 +4401,7 @@ msgstr "Enter an amount above 0"
 msgid "Enter an amount over zero, with up to two decimal places."
 msgstr "Enter an amount over zero, with up to two decimal places."
 
-#: app/features/billing/components/contract-editor/schema.ts:216
+#: app/features/billing/components/contract-editor/schema.ts:215
 msgid "Enter an amount, such as 1000 or 1000.00."
 msgstr "Enter an amount, such as 1000 or 1000.00."
 
@@ -4484,14 +4476,6 @@ msgstr "Estimated from the offer's schedule, before tax. The invoice can differ:
 msgid "Estimated monthly spend"
 msgstr "Estimated monthly spend"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:877
-msgid "Estimated total before tax"
-msgstr "Estimated total before tax"
-
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:875
-msgid "Estimated total before tax, plus usage"
-msgstr "Estimated total before tax, plus usage"
-
 #: app/features/contact/components/contact-overview-summary.tsx:154
 #: app/features/fraud/detail/evaluation-sections.tsx:481
 #: app/features/fraud/detail/evaluation-sections.tsx:680
@@ -4547,7 +4531,7 @@ msgstr "Event"
 msgid "Events"
 msgstr "Events"
 
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:182
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:178
 msgid "Every"
 msgstr "Every"
 
@@ -4800,7 +4784,7 @@ msgstr "Filter lines"
 msgid "Filter options"
 msgstr "Filter options"
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:878
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:872
 msgid "Filter services"
 msgstr "Filter services"
 
@@ -4825,11 +4809,11 @@ msgstr "Fingerprint ID"
 msgid "First full period"
 msgstr "First full period"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:606
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:562
 msgid "First invoice"
 msgstr "First invoice"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:503
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:470
 msgid "First invoice preview"
 msgstr "First invoice preview"
 
@@ -4859,7 +4843,7 @@ msgstr "Fix the discounts before creating the Offer"
 msgid "Fix the discounts before saving"
 msgstr "Fix the discounts before saving"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:436
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:413
 msgid "Fixed fees only: usage isn't billed."
 msgstr "Fixed fees only: usage isn't billed."
 
@@ -5282,7 +5266,7 @@ msgstr "Hostnames"
 msgid "How far the evaluation has run: Pending, Running, Completed, or Error."
 msgstr "How far the evaluation has run: Pending, Running, Completed, or Error."
 
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:204
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:200
 msgid "How many periods the fee is charged for, counted from the offer's start: 36 monthly is three years. Leave it blank for no end."
 msgstr "How many periods the fee is charged for, counted from the offer's start: 36 monthly is three years. Leave it blank for no end."
 
@@ -5316,7 +5300,7 @@ msgstr "ID must be 63 characters or fewer"
 msgid "Idea"
 msgstr "Idea"
 
-#: app/features/billing/lib/invoice-line-values.ts:461
+#: app/features/billing/lib/invoice-line-values.ts:450
 msgid "If {amount} plus tax is under Stripe's {minimum} minimum, Stripe carries it to {name}'s next invoice instead of charging the card."
 msgstr "If {amount} plus tax is under Stripe's {minimum} minimum, Stripe carries it to {name}'s next invoice instead of charging the card."
 
@@ -5329,7 +5313,7 @@ msgstr "If this stage's top score is below {0}, later non-required stages are sk
 msgid "in advance"
 msgstr "in advance"
 
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:197
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:193
 #: app/features/billing/components/contract-editor/price-list-table.tsx:685
 msgid "In advance"
 msgstr "In advance"
@@ -5339,12 +5323,12 @@ msgstr "In advance"
 msgid "in arrears"
 msgstr "in arrears"
 
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:194
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:190
 #: app/features/billing/components/contract-editor/price-list-table.tsx:682
 msgid "In arrears"
 msgstr "In arrears"
 
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:191
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:187
 msgid "In arrears invoices each period's fee at its end, with that period's usage. In advance invoices it when the period starts, as is usual for rent-like charges such as rack space."
 msgstr "In arrears invoices each period's fee at its end, with that period's usage. In advance invoices it when the period starts, as is usual for rent-like charges such as rack space."
 
@@ -5359,10 +5343,6 @@ msgstr "In progress"
 #: app/features/organization/components/org-onboarding-card.tsx:70
 msgid "In Progress"
 msgstr "In Progress"
-
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:71
-msgid "In term"
-msgstr "In term"
 
 #: app/features/milo/components/page/rule-filter.tsx:252
 msgid "in the last"
@@ -5418,7 +5398,7 @@ msgstr "Insights"
 msgid "Inspect usage"
 msgstr "Inspect usage"
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:563
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:567
 msgid "Installed for the new cage; ticket OPS-1234"
 msgstr "Installed for the new cage; ticket OPS-1234"
 
@@ -5523,7 +5503,7 @@ msgid "Invoice recipients"
 msgstr "Invoice recipients"
 
 #: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:260
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:348
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:349
 msgid "Invoice services now"
 msgstr "Invoice services now"
 
@@ -5539,11 +5519,11 @@ msgstr "Invoice unavailable"
 msgid "Invoice voided"
 msgstr "Invoice voided"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:207
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:198
 msgid "Invoiced on day {day} of each month."
 msgstr "Invoiced on day {day} of each month."
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:834
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:828
 msgid "invoiced on day {invoicedOn} of each month, and each renews on its own date"
 msgstr "invoiced on day {invoicedOn} of each month, and each renews on its own date"
 
@@ -5645,7 +5625,7 @@ msgstr "Issued {issued}"
 msgid "Issued {issued} · due {due}"
 msgstr "Issued {issued} · due {due}"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:613
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:569
 msgid "Issued <0/>"
 msgstr "Issued <0/>"
 
@@ -5671,22 +5651,22 @@ msgstr "It comes off {name}'s invoices after tax, from the next one on, until it
 msgid "It goes to {0} straight away, and can't be changed or taken back."
 msgstr "It goes to {0} straight away, and can't be changed or taken back."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:293
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:274
 msgid "It has no billing entitlement, so nothing is charged. New accounts are given the default offer, shown below as it would bill from today."
 msgstr "It has no billing entitlement, so nothing is charged. New accounts are given the default offer, shown below as it would bill from today."
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:459
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:462
 msgid "It hasn't been sent, and nothing on it is billed. Its lines are lost."
 msgstr "It hasn't been sent, and nothing on it is billed. Its lines are lost."
 
 #. placeholder {0}: periodsText(kept[field.key].months, 'monthly')
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:217
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:213
 msgid "It was set to run {0}, so its renewals were rounded up. Check it ends when it should."
 msgstr "It was set to run {0}, so its renewals were rounded up. Check it ends when it should."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:318
-msgid "It's billed from its offer, with no negotiated services or term. A custom offer adds services, a term and the customer's own rates."
-msgstr "It's billed from its offer, with no negotiated services or term. A custom offer adds services, a term and the customer's own rates."
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:298
+msgid "It's billed from its offer, with no negotiated services. A custom offer adds services and the customer's own rates."
+msgstr "It's billed from its offer, with no negotiated services. A custom offer adds services and the customer's own rates."
 
 #: app/features/billing/components/contract-editor/fee-service-dates.tsx:75
 msgid "It's billed to the end of the period its last day is in, with no refund."
@@ -5694,7 +5674,7 @@ msgstr "It's billed to the end of the period its last day is in, with no refund.
 
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:633
 #: app/features/billing/components/contract-editor/price-list-table.tsx:431
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:201
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:205
 #: app/features/billing/components/offer-pricing-table.tsx:416
 msgid "Item"
 msgstr "Item"
@@ -5758,15 +5738,15 @@ msgstr "Keep it to {MAX_CREDIT_DESCRIPTION} characters."
 msgid "Keep the note to {MAX_CHARGE_NOTE} characters."
 msgstr "Keep the note to {MAX_CHARGE_NOTE} characters."
 
-#: app/features/billing/components/contract-editor/schema.ts:228
+#: app/features/billing/components/contract-editor/schema.ts:227
 msgid "Keep the SKU to 64 characters."
 msgstr "Keep the SKU to 64 characters."
 
-#: app/features/billing/components/contract-editor/schema.ts:238
+#: app/features/billing/components/contract-editor/schema.ts:237
 msgid "Keep the tax code to {MAX_TAX_CODE} characters."
 msgstr "Keep the tax code to {MAX_TAX_CODE} characters."
 
-#: app/features/billing/components/contract-editor/schema.ts:224
+#: app/features/billing/components/contract-editor/schema.ts:223
 msgid "Keep the unit short, such as port or kW."
 msgstr "Keep the unit short, such as port or kW."
 
@@ -5954,11 +5934,11 @@ msgstr "Legal name"
 msgid "less {0}"
 msgstr "less {0}"
 
-#: app/features/billing/components/contract-editor/schema.ts:231
+#: app/features/billing/components/contract-editor/schema.ts:230
 msgid "Letters, numbers, dots, dashes and underscores, such as DC-CAB-01."
 msgstr "Letters, numbers, dots, dashes and underscores, such as DC-CAB-01."
 
-#: app/features/billing/components/contract-editor/schema.ts:241
+#: app/features/billing/components/contract-editor/schema.ts:240
 msgid "Letters, numbers, dots, dashes and underscores, such as txcd_20030000."
 msgstr "Letters, numbers, dots, dashes and underscores, such as txcd_20030000."
 
@@ -6024,7 +6004,7 @@ msgid "List"
 msgstr "List"
 
 #. placeholder {0}: formatMoney(listAmount, CONTRACT_CURRENCY)
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:377
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:354
 msgid "list {0}"
 msgstr "list {0}"
 
@@ -6044,7 +6024,7 @@ msgid "List price"
 msgstr "List price"
 
 #. placeholder {0}: formatUnitPrice(fee.amount)
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:414
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:418
 msgid "List price {0}"
 msgstr "List price {0}"
 
@@ -6138,7 +6118,7 @@ msgstr "Loading…"
 msgid "Local Time"
 msgstr "Local Time"
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:311
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:315
 #: app/features/fraud/detail/maxmind-rows.tsx:178
 #: app/features/organization/components/org-account-card.tsx:163
 #: app/features/organization/components/org-needs-attention.tsx:151
@@ -6178,7 +6158,7 @@ msgstr "Low"
 msgid "Mail Lists"
 msgstr "Mail Lists"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:701
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:657
 msgid "Making a draft in Stripe…"
 msgstr "Making a draft in Stripe…"
 
@@ -6329,10 +6309,6 @@ msgstr "Monitored Resources"
 msgid "Month"
 msgstr "Month"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:67
-msgid "Month to month"
-msgstr "Month to month"
-
 #: app/features/billing/components/contract-editor/price-list-table.tsx:594
 msgid "monthly"
 msgstr "monthly"
@@ -6399,7 +6375,7 @@ msgstr "My Profile"
 
 #: app/features/billing/components/billing-account-list.tsx:179
 #: app/features/billing/components/billing-account-list.tsx:260
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:132
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:130
 #: app/features/billing/components/org-billing-accounts-card.tsx:50
 #: app/features/contact/components/contact-groups-table.tsx:83
 #: app/features/contact/components/contact-list.tsx:84
@@ -6443,7 +6419,7 @@ msgstr "Name"
 msgid "Name is too long (256 characters max)"
 msgstr "Name is too long (256 characters max)"
 
-#: app/features/billing/components/contract-editor/schema.ts:205
+#: app/features/billing/components/contract-editor/schema.ts:204
 msgid "Name the fee, as invoices show it."
 msgstr "Name the fee, as invoices show it."
 
@@ -6528,7 +6504,7 @@ msgstr "Networking"
 msgid "Never"
 msgstr "Never"
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:560
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:564
 msgid "Never shown to the customer. Up to {MAX_CHARGE_NOTE} characters."
 msgstr "Never shown to the customer. Up to {MAX_CHARGE_NOTE} characters."
 
@@ -6540,16 +6516,12 @@ msgstr "New Evaluation"
 msgid "New fees apply from the account's next billing date, so this month is billed as agreed. One-time fees aren't charged again."
 msgstr "New fees apply from the account's next billing date, so this month is billed as agreed. One-time fees aren't charged again."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:255
-msgid "New fees take effect on <0/>, the next billing date."
-msgstr "New fees take effect on <0/>, the next billing date."
-
 #: app/routes/customer/fraud/index.tsx:192
 msgid "New Fraud Evaluation"
 msgstr "New Fraud Evaluation"
 
 #: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:270
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:339
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:340
 msgid "New invoice"
 msgstr "New invoice"
 
@@ -6613,11 +6585,11 @@ msgstr "Next · from {from}"
 msgid "Next invoice"
 msgstr "Next invoice"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:504
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:471
 msgid "Next invoice preview"
 msgstr "Next invoice preview"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:501
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:468
 msgid "Next invoice with the draft offer"
 msgstr "Next invoice with the draft offer"
 
@@ -6718,7 +6690,7 @@ msgstr "No card on file. Not needed while payment terms are active."
 msgid "No changes"
 msgstr "No changes"
 
-#: app/features/billing/components/contract-editor/contract-editor.tsx:577
+#: app/features/billing/components/contract-editor/contract-editor.tsx:564
 msgid "No changes to publish yet."
 msgstr "No changes to publish yet."
 
@@ -6804,7 +6776,7 @@ msgstr "No emails have been sent to this contact yet."
 msgid "No emails sent"
 msgstr "No emails sent"
 
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:206
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:202
 #: app/features/billing/components/contract-editor/fee-service-dates.tsx:130
 #: app/features/billing/components/contract-editor/price-list-table.tsx:692
 msgid "No end"
@@ -6967,7 +6939,7 @@ msgstr "No notes yet"
 msgid "no offer"
 msgstr "no offer"
 
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:121
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:119
 msgid "No offer fees."
 msgstr "No offer fees."
 
@@ -7148,7 +7120,7 @@ msgstr "No service configurations have been registered yet."
 msgid "No service pricing matches “{0}”."
 msgstr "No service pricing matches “{0}”."
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:941
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:935
 msgid "No services are active"
 msgstr "No services are active"
 
@@ -7156,7 +7128,7 @@ msgstr "No services are active"
 msgid "No services found."
 msgstr "No services found."
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:943
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:937
 msgid "No services have ended"
 msgstr "No services have ended"
 
@@ -7238,8 +7210,8 @@ msgid "Nobody here has voted for a post on Datum."
 msgstr "Nobody here has voted for a post on Datum."
 
 #: app/features/billing/components/application-review.tsx:498
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:237
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:530
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:233
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:534
 #: app/features/organization/components/org-health-strip.tsx:106
 msgid "None"
 msgstr "None"
@@ -7257,7 +7229,7 @@ msgstr "None declared."
 msgid "None given yet."
 msgstr "None given yet."
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:806
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:800
 msgid "None still running"
 msgstr "None still running"
 
@@ -7367,9 +7339,9 @@ msgstr "not taxable"
 
 #: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:306
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:306
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:291
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:480
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:525
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:287
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:484
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:529
 msgid "Not taxable"
 msgstr "Not taxable"
 
@@ -7377,7 +7349,7 @@ msgstr "Not taxable"
 msgid "Not yet due"
 msgstr "Not yet due"
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:483
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:487
 #: app/features/contact/components/contact-notes-table.tsx:93
 #: app/features/contact/components/contact-notes-table.tsx:162
 #: app/features/contact/components/contact-notes-table.tsx:180
@@ -7412,7 +7384,7 @@ msgstr "Note deleted"
 msgid "Note deleted successfully"
 msgstr "Note deleted successfully"
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:556
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:560
 msgid "Note for staff"
 msgstr "Note for staff"
 
@@ -7472,11 +7444,11 @@ msgstr "Nothing in the catalog matches. Type a name for a custom item."
 msgid "Nothing in the last 24 hours in what could be read."
 msgstr "Nothing in the last 24 hours in what could be read."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:109
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:94
 msgid "Nothing is billed from it until it's published."
 msgstr "Nothing is billed from it until it's published."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:509
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:476
 msgid "Nothing is sent to the customer."
 msgstr "Nothing is sent to the customer."
 
@@ -7497,7 +7469,7 @@ msgstr "Nothing needs attention"
 msgid "Nothing needs attention here."
 msgstr "Nothing needs attention here."
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:542
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:545
 msgid "Nothing on it yet. An invoice with nothing on it isn't sent."
 msgstr "Nothing on it yet. An invoice with nothing on it isn't sent."
 
@@ -7553,7 +7525,7 @@ msgid "of {0}"
 msgstr "of {0}"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:215
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:125
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:116
 #: app/features/billing/components/billing-account-dashboard/billing-account-offer-card.tsx:94
 #: app/features/billing/components/billing-account-dashboard/billing-account-offer-card.tsx:383
 #: app/routes/admin/offer/detail.tsx:56
@@ -7570,15 +7542,15 @@ msgstr "Offer"
 msgid "Offer active"
 msgstr "Offer active"
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:610
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:604
 msgid "offer changed"
 msgstr "offer changed"
 
-#: app/features/billing/components/contract-editor/contract-editor.tsx:468
+#: app/features/billing/components/contract-editor/contract-editor.tsx:459
 msgid "Offer changed"
 msgstr "Offer changed"
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:612
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:606
 msgid "offer changes"
 msgstr "offer changes"
 
@@ -7586,7 +7558,7 @@ msgstr "offer changes"
 msgid "Offer details"
 msgstr "Offer details"
 
-#: app/features/billing/components/contract-editor/contract-editor.tsx:488
+#: app/features/billing/components/contract-editor/contract-editor.tsx:479
 msgid "Offer fees"
 msgstr "Offer fees"
 
@@ -7603,21 +7575,13 @@ msgstr "Offer price"
 msgid "Offer published"
 msgstr "Offer published"
 
-#: app/features/billing/components/contract-editor/contract-editor.tsx:468
+#: app/features/billing/components/contract-editor/contract-editor.tsx:459
 msgid "Offer set up"
 msgstr "Offer set up"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-health-cards.tsx:282
 msgid "Offer starts"
 msgstr "Offer starts"
-
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:604
-msgid "offer stopped"
-msgstr "offer stopped"
-
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:606
-msgid "offer stops"
-msgstr "offer stops"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-offer-card.tsx:360
 msgid "Offer switched"
@@ -7670,7 +7634,7 @@ msgstr "Onboarding incomplete"
 msgid "Onboarding steps and status"
 msgstr "Onboarding steps and status"
 
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:172
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:169
 #: app/features/billing/components/contract-fee-text.ts:91
 msgid "Once"
 msgstr "Once"
@@ -7679,7 +7643,7 @@ msgstr "Once"
 msgid "Once a contact is associated with a user, this association cannot be removed or changed later."
 msgstr "Once a contact is associated with a user, this association cannot be removed or changed later."
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:512
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:516
 msgid "One of Stripe's tax codes, such as txcd_20030000. Leave it empty for the item's, or the account's default."
 msgstr "One of Stripe's tax codes, such as txcd_20030000. Leave it empty for the item's, or the account's default."
 
@@ -7699,7 +7663,7 @@ msgstr "One time"
 msgid "one-time"
 msgstr "one-time"
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:815
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:809
 msgid "One-time"
 msgstr "One-time"
 
@@ -7707,13 +7671,13 @@ msgstr "One-time"
 msgid "Only what's ticked"
 msgstr "Only what's ticked"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:635
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:591
 #: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:215
 #: app/features/billing/utils.ts:76
 msgid "Open"
 msgstr "Open"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:711
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:667
 msgid "Open as a Stripe draft"
 msgstr "Open as a Stripe draft"
 
@@ -7778,7 +7742,7 @@ msgstr "Open the invoice"
 msgid "Open the invoice in Stripe"
 msgstr "Open the invoice in Stripe"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:689
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:645
 msgid "Open the Stripe draft"
 msgstr "Open the Stripe draft"
 
@@ -7810,7 +7774,7 @@ msgstr "Operations"
 msgid "Optional context for the consumer's audit history..."
 msgstr "Optional context for the consumer's audit history..."
 
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:230
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:226
 msgid "Optional product code finance tracks the fee by. Internal only: it's never printed on the invoice."
 msgstr "Optional product code finance tracks the fee by. Internal only: it's never printed on the invoice."
 
@@ -7826,7 +7790,7 @@ msgstr "Optional, e.g. \"From $0.03 per GB\". The exact price is still given."
 msgid "Optional, e.g. \"Soon\"."
 msgstr "Optional, e.g. \"Soon\"."
 
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:280
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:276
 msgid "Optional: Stripe's tax code for what the fee sells, such as txcd_20030000. Leave it empty for the account's default."
 msgstr "Optional: Stripe's tax code for what the fee sells, such as txcd_20030000. Leave it empty for the account's default."
 
@@ -7938,7 +7902,7 @@ msgstr "Override"
 msgid "Overview"
 msgstr "Overview"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:750
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:706
 msgid "Owed from earlier invoices"
 msgstr "Owed from earlier invoices"
 
@@ -7999,10 +7963,6 @@ msgstr "Paid to date"
 #: app/features/billing/components/ledger/ledger-tiles.tsx:83
 msgid "Paid, entries below"
 msgstr "Paid, entries below"
-
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:859
-msgid "part of the period, prorated"
-msgstr "part of the period, prorated"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-health-cards.tsx:76
 msgid "Partial: not every invoice loaded"
@@ -8195,11 +8155,11 @@ msgstr "People who reacted to the issue on GitHub. Their reactions are public th
 msgid "per"
 msgstr "per"
 
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:224
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:220
 msgid "Per"
 msgstr "Per"
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:369
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:373
 msgid "per <0/>"
 msgstr "per <0/>"
 
@@ -8251,7 +8211,7 @@ msgstr "Permanently delete this user and all associated data"
 msgid "Phase"
 msgstr "Phase"
 
-#: app/features/billing/components/contract-editor/schema.ts:365
+#: app/features/billing/components/contract-editor/schema.ts:354
 msgid "Pick {earliest} or later: the account has been invoiced for before then, or was on another offer."
 msgstr "Pick {earliest} or later: the account has been invoiced for before then, or was on another offer."
 
@@ -8275,7 +8235,7 @@ msgstr "Pick a date"
 msgid "Pick a date."
 msgstr "Pick a date."
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:318
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:322
 msgid "Pick a location"
 msgstr "Pick a location"
 
@@ -8418,7 +8378,7 @@ msgstr "Please select an existing contact or provide details to create a new one
 msgid "Please wait {remainingMinutes} more minute{0} before resending this invitation"
 msgstr "Please wait {remainingMinutes} more minute{0} before resending this invitation"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:444
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:421
 msgid "Plus usage."
 msgstr "Plus usage."
 
@@ -8458,7 +8418,7 @@ msgstr "Policy Overview"
 msgid "Policy updated successfully"
 msgstr "Policy updated successfully"
 
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:225
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:221
 msgid "port, kW"
 msgstr "port, kW"
 
@@ -8515,7 +8475,7 @@ msgstr "Posts they voted for"
 msgid "Posts voted for"
 msgstr "Posts voted for"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:349
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:350
 msgid "Prepare invoice"
 msgstr "Prepare invoice"
 
@@ -8523,14 +8483,14 @@ msgstr "Prepare invoice"
 msgid "Preview"
 msgstr "Preview"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:206
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:189
 #: app/features/billing/components/billing-account-dashboard/billing-account-header.tsx:133
 msgid "Preview first invoice"
 msgstr "Preview first invoice"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-draft-card.tsx:179
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:204
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:226
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:187
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:209
 #: app/features/billing/components/billing-account-dashboard/billing-account-header.tsx:135
 msgid "Preview next invoice"
 msgstr "Preview next invoice"
@@ -8556,7 +8516,7 @@ msgstr "Previous terms and applications"
 msgid "Price"
 msgstr "Price"
 
-#: app/features/billing/components/contract-editor/contract-editor.tsx:498
+#: app/features/billing/components/contract-editor/contract-editor.tsx:485
 #: app/routes/admin/breadcrumb-switchers.tsx:14
 #: app/routes/admin/price-list/index.tsx:30
 #: app/routes/admin/price-list/index.tsx:53
@@ -8584,7 +8544,7 @@ msgstr "Priced per offer · {cadence}"
 msgid "Priced per offer · {cadence}, per {unit}"
 msgstr "Priced per offer · {cadence}, per {unit}"
 
-#: app/features/billing/components/contract-editor/schema.ts:341
+#: app/features/billing/components/contract-editor/schema.ts:330
 msgid "Priced per offer: enter the customer's amount from the order form."
 msgstr "Priced per offer: enter the customer's amount from the order form."
 
@@ -8763,7 +8723,7 @@ msgstr "Public title"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-draft-card.tsx:161
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-draft-card.tsx:204
-#: app/features/billing/components/contract-editor/contract-editor.tsx:573
+#: app/features/billing/components/contract-editor/contract-editor.tsx:560
 #: app/features/billing/components/price-list/price-list-draft-alert.tsx:70
 #: app/features/billing/components/price-list/price-list-draft-alert.tsx:87
 #: app/routes/admin/offer/detail.tsx:363
@@ -8815,13 +8775,13 @@ msgid "Publishing snapshots rates into this Offer. After GA the rates are immuta
 msgstr "Publishing snapshots rates into this Offer. After GA the rates are immutable; create a new Offer version to change pricing."
 
 #: app/features/billing/components/contract-editor/price-list-table.tsx:256
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:350
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:354
 msgid "Qty"
 msgstr "Qty"
 
 #: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:374
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:639
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:146
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:144
 #: app/features/billing/components/contract-editor/price-list-table.tsx:738
 #: app/features/billing/components/invoice-lines/draft-lines.tsx:69
 msgid "Quantity"
@@ -8975,9 +8935,9 @@ msgstr "Records"
 msgid "Recovery link sent to the user's verified email address"
 msgstr "Recovery link sent to the user's verified email address"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:354
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:805
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:176
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:331
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:799
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:172
 msgid "Recurring"
 msgstr "Recurring"
 
@@ -9074,7 +9034,7 @@ msgstr "Remove {0}"
 msgid "Remove {revokeConsumerProject}'s access to {revokeEntitlementName}? They'll lose access immediately and all of their resources for this service will be permanently deleted. This cannot be undone."
 msgstr "Remove {revokeConsumerProject}'s access to {revokeEntitlementName}? They'll lose access immediately and all of their resources for this service will be permanently deleted. This cannot be undone."
 
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:157
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:155
 msgid "Remove fee"
 msgstr "Remove fee"
 
@@ -9092,7 +9052,7 @@ msgstr "Remove from {0}"
 msgid "Remove from Contact Group"
 msgstr "Remove from Contact Group"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:433
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:436
 msgid "Remove line"
 msgstr "Remove line"
 
@@ -9101,7 +9061,7 @@ msgstr "Remove line"
 msgid "Remove tax ID {0}"
 msgstr "Remove tax ID {0}"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:431
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:434
 msgid "Remove this line?"
 msgstr "Remove this line?"
 
@@ -9114,7 +9074,7 @@ msgstr "Removed from contact group successfully"
 msgid "Removes it and its attachments for good, and the submitter no longer sees it. Use it for spam or abuse. To turn feedback down, reject it instead, so the submitter is told why."
 msgstr "Removes it and its attachments for good, and the submitter no longer sees it. Use it for spam or abuse. To turn feedback down, reject it instead, so the submitter is told why."
 
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:203
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:199
 #: app/features/billing/components/contract-editor/price-list-table.tsx:693
 msgid "Renewals"
 msgstr "Renewals"
@@ -9181,7 +9141,7 @@ msgstr "Requesting a TLS certificate from the certificate authority"
 msgid "Required"
 msgstr "Required"
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:559
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:563
 msgid "Required: say why it isn't taxable. Never shown to the customer."
 msgstr "Required: say why it isn't taxable. Never shown to the customer."
 
@@ -9194,7 +9154,7 @@ msgstr "Resend"
 msgid "Resend invitation"
 msgstr "Resend invitation"
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:422
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:426
 msgid "Reset"
 msgstr "Reset"
 
@@ -9270,7 +9230,7 @@ msgstr "Review and send"
 msgid "Review application"
 msgstr "Review application"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:127
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:112
 msgid "Review draft"
 msgstr "Review draft"
 
@@ -9344,7 +9304,7 @@ msgid "Same as this point last cycle"
 msgstr "Same as this point last cycle"
 
 #: app/features/billing/components/billing-contact/edit-contact-dialog.tsx:141
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:358
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:359
 #: app/features/billing/components/payment-terms.tsx:212
 #: app/features/contact/components/contact-notes-table.tsx:175
 #: app/features/group/group-dialogs.tsx:125
@@ -9353,7 +9313,7 @@ msgstr "Same as this point last cycle"
 msgid "Save"
 msgstr "Save"
 
-#: app/features/billing/components/contract-editor/contract-editor.tsx:565
+#: app/features/billing/components/contract-editor/contract-editor.tsx:552
 #: app/routes/admin/price-list/edit.tsx:174
 msgid "Save as draft"
 msgstr "Save as draft"
@@ -9362,7 +9322,7 @@ msgstr "Save as draft"
 msgid "Save draft"
 msgstr "Save draft"
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:245
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:249
 msgid "Save line"
 msgstr "Save line"
 
@@ -9370,7 +9330,7 @@ msgstr "Save line"
 msgid "Save to update the preview."
 msgstr "Save to update the preview."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:114
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:99
 msgid "Saved {saved}."
 msgstr "Saved {saved}."
 
@@ -9714,7 +9674,7 @@ msgstr "See all DNS zones"
 msgid "See all domains"
 msgstr "See all domains"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:721
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:677
 msgid "See the invoice as Stripe will make it. Only staff with Stripe access can open it."
 msgstr "See the invoice as Stripe will make it. Only staff with Stripe access can open it."
 
@@ -9830,7 +9790,7 @@ msgid "Separate invoices"
 msgstr "Separate invoices"
 
 #: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:354
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:234
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:230
 #: app/features/billing/components/offer-included-pricing-list.tsx:155
 msgid "Service"
 msgstr "Service"
@@ -9865,8 +9825,8 @@ msgstr "Service pricings haven't loaded, so the draft can't be saved yet"
 msgid "Service pricings haven't loaded, so the Offer can't be created yet"
 msgstr "Service pricings haven't loaded, so the Offer can't be created yet"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:522
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:853
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:496
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:847
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:565
 #: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:313
 msgid "Services"
@@ -9876,7 +9836,7 @@ msgstr "Services"
 msgid "Services included"
 msgstr "Services included"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:357
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:358
 msgid "Services on this invoice"
 msgstr "Services on this invoice"
 
@@ -9918,11 +9878,11 @@ msgstr "Set as default"
 msgid "Set platform default"
 msgstr "Set platform default"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:235
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:218
 msgid "Set up custom offer"
 msgstr "Set up custom offer"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:325
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:305
 #: app/features/billing/components/contract-editor/contract-editor.tsx:138
 #: app/features/billing/hooks/use-billing-account-header-actions.tsx:75
 msgid "Set up offer"
@@ -10050,7 +10010,7 @@ msgstr "Showing the most recent {0}; older links exist."
 msgid "Shown as is, marked as not billed yet. Estimates don't price it."
 msgstr "Shown as is, marked as not billed yet. Estimates don't price it."
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:213
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:217
 msgid "Shown on the customer's invoice. Don't include SKUs."
 msgstr "Shown on the customer's invoice. Don't include SKUs."
 
@@ -10087,13 +10047,13 @@ msgid "Skipped"
 msgstr "Skipped"
 
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:636
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:229
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:225
 msgid "SKU"
 msgstr "SKU"
 
 #. placeholder {0}: fee.sku
 #. placeholder {0}: option.fee.sku
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:374
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:351
 #: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:324
 #: app/features/billing/components/invoice-lines/line-item-picker.tsx:152
 msgid "SKU {0}"
@@ -10139,11 +10099,11 @@ msgstr "Someone changed this invoice while you were looking at it. Check it agai
 msgid "Someone discarded this draft after you opened it"
 msgstr "Someone discarded this draft after you opened it"
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:166
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:170
 msgid "Someone else changed or removed this line. Close this and look at the invoice again."
 msgstr "Someone else changed or removed this line. Close this and look at the invoice again."
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:447
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:450
 msgid "Someone else changed or removed this line. Look at the invoice again."
 msgstr "Someone else changed or removed this line. Look at the invoice again."
 
@@ -10246,7 +10206,7 @@ msgstr "Stages run top to bottom; an earlier stage can short-circuit the rest."
 msgid "Stale"
 msgstr "Stale"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:184
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:167
 msgid "Standard offer"
 msgstr "Standard offer"
 
@@ -10279,7 +10239,7 @@ msgstr "Start with the items on the default offer, \"{defaultOfferName}\""
 msgid "Started {0}."
 msgstr "Started {0}."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:233
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:224
 msgid "Started <0/>"
 msgstr "Started <0/>"
 
@@ -10306,7 +10266,7 @@ msgstr "starts {0}"
 msgid "Starts {starts}"
 msgstr "Starts {starts}"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:238
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:229
 msgid "Starts <0/>"
 msgstr "Starts <0/>"
 
@@ -10328,7 +10288,7 @@ msgstr "State or region is too long (128 characters max)"
 #: app/features/billing/components/application-review.tsx:303
 #: app/features/billing/components/billing-account-dashboard/billing-account-invoices-card.tsx:206
 #: app/features/billing/components/billing-account-dashboard/billing-account-projects-card.tsx:149
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:627
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:621
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:651
 #: app/features/billing/components/billing-account-list.tsx:216
 #: app/features/billing/components/billing-account-list.tsx:292
@@ -10401,15 +10361,11 @@ msgstr "Still billed, and shown by datumctl, Patch and estimates."
 msgid "Still checking…"
 msgstr "Still checking…"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:69
-msgid "Stopped"
-msgstr "Stopped"
-
 #: app/features/billing/components/ledger/ledger-tiles.tsx:64
 msgid "Stripe balance"
 msgstr "Stripe balance"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:720
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:676
 msgid "Stripe didn't make a draft."
 msgstr "Stripe didn't make a draft."
 
@@ -10438,7 +10394,7 @@ msgstr "Submitted <0/>"
 msgid "Suite"
 msgstr "Suite"
 
-#: app/features/billing/components/contract-editor/contract-editor.tsx:539
+#: app/features/billing/components/contract-editor/contract-editor.tsx:526
 #: app/features/feedback/components/post-detail.tsx:312
 #: app/routes/marketing/contact-group/index.tsx:159
 msgid "Summary"
@@ -10450,7 +10406,7 @@ msgid "Supplied {0}"
 msgstr "Supplied {0}"
 
 #. placeholder {0}: fees[index].location
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:164
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:162
 msgid "Supplied at {0}"
 msgstr "Supplied at {0}"
 
@@ -10519,7 +10475,7 @@ msgid "Target"
 msgstr "Target"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-attention-banner.tsx:204
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:969
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:812
 #: app/features/billing/components/invoice-lines/draft-lines.tsx:194
 #: app/features/billing/components/ledger/invoice-drawer.tsx:239
 msgid "Tax"
@@ -10532,7 +10488,7 @@ msgstr "Tax"
 msgid "tax {0}"
 msgstr "tax {0}"
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:480
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:484
 msgid "Tax {taxCode}"
 msgstr "Tax {taxCode}"
 
@@ -10541,8 +10497,8 @@ msgstr "Tax {taxCode}"
 msgid "Tax <0>{code}</0>"
 msgstr "Tax <0>{code}</0>"
 
-#: app/features/billing/components/contract-editor/contract-fee-list.tsx:279
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:508
+#: app/features/billing/components/contract-editor/contract-fee-list.tsx:275
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:512
 msgid "Tax code"
 msgstr "Tax code"
 
@@ -10613,7 +10569,7 @@ msgstr "The account already has a tax ID of this type"
 msgid "The account has no offer yet, so it has no prices."
 msgstr "The account has no offer yet, so it has no prices."
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:694
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:688
 msgid "The account is billed on these services until {through}. The changed services take effect on {nextFrom}."
 msgstr "The account is billed on these services until {through}. The changed services take effect on {nextFrom}."
 
@@ -10629,7 +10585,7 @@ msgstr "The account moves onto these fees when the offer starts."
 msgid "The account stays on the offer it has."
 msgstr "The account stays on the offer it has."
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:699
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:693
 msgid "The account was billed on these services from {from} to {through}."
 msgstr "The account was billed on these services from {from} to {through}."
 
@@ -10669,12 +10625,12 @@ msgstr "The account's payment terms have no end date. Give them one on the billi
 msgid "The ATTN line on invoices."
 msgstr "The ATTN line on invoices."
 
-#: app/features/billing/lib/invoice-line-values.ts:463
+#: app/features/billing/lib/invoice-line-values.ts:452
 msgid "The card on file is charged {amount} plus tax straight away."
 msgstr "The card on file is charged {amount} plus tax straight away."
 
 #. placeholder {0}: formatServicePeriod(currentPeriod)
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:535
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:539
 msgid "The current billing period, {0}."
 msgstr "The current billing period, {0}."
 
@@ -10698,7 +10654,7 @@ msgstr "The customer isn't sure how they'd like to pay, so they didn't give invo
 msgid "The customer withdrew this application before a decision."
 msgstr "The customer withdrew this application before a decision."
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:536
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:540
 msgid "The dates shown on the invoice line. Unticked, it's the current billing period. Tick to show when the work was done, such as an install date. This doesn't change when it's billed."
 msgstr "The dates shown on the invoice line. Unticked, it's the current billing period. Tick to show when the work was done, such as an install date. This doesn't change when it's billed."
 
@@ -10734,11 +10690,11 @@ msgstr "The day the customer gets it, in UTC. It can be up to a year ago."
 msgid "The day the work is done, such as an install date, shown on the invoice line. The fee goes on the first invoice on or after it. Unticked, it's charged on the next invoice."
 msgstr "The day the work is done, such as an install date, shown on the invoice line. The fee goes on the first invoice on or after it. Unticked, it's charged on the next invoice."
 
-#: app/features/billing/components/contract-editor/contract-editor.tsx:534
+#: app/features/billing/components/contract-editor/contract-editor.tsx:521
 msgid "The day usage moves to these prices, in UTC, and fees you add start. A fee the account already has changes from its next renewal after that. Leave it empty for today."
 msgstr "The day usage moves to these prices, in UTC, and fees you add start. A fee the account already has changes from its next renewal after that. Leave it empty for today."
 
-#: app/features/billing/components/contract-editor/contract-editor.tsx:533
+#: app/features/billing/components/contract-editor/contract-editor.tsx:520
 msgid "The day usage starts being priced on this offer, in UTC, and fees without dates of their own start. Leave it empty for today."
 msgstr "The day usage starts being priced on this offer, in UTC, and fees without dates of their own start. Leave it empty for today."
 
@@ -10767,7 +10723,7 @@ msgstr "The feedback service hasn't set up this feedback's review yet. It can be
 msgid "The feedback service isn't running in this environment."
 msgstr "The feedback service isn't running in this environment."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:643
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:599
 msgid "The first invoice hasn't come through yet. OpenMeter sends it a few minutes after the offer starts."
 msgstr "The first invoice hasn't come through yet. OpenMeter sends it a few minutes after the offer starts."
 
@@ -10779,7 +10735,7 @@ msgstr "The fraud verdict from the score against policy thresholds: Accepted, Re
 msgid "The invoice changed while you were looking at it. Check it again, then release it."
 msgstr "The invoice changed while you were looking at it. Check it again, then release it."
 
-#: app/features/billing/lib/invoice-line-values.ts:454
+#: app/features/billing/lib/invoice-line-values.ts:443
 msgid "The invoice comes to {amount}, so nothing is charged."
 msgstr "The invoice comes to {amount}, so nothing is charged."
 
@@ -10791,11 +10747,11 @@ msgstr "The invoice day"
 msgid "The invoice day ({invoiceDay})"
 msgstr "The invoice day ({invoiceDay})"
 
-#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:402
+#: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:405
 msgid "The invoice shows the line as you leave it."
 msgstr "The invoice shows the line as you leave it."
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:511
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:515
 msgid "The item's own, since it's taxed where it's supplied. For another, add a custom item."
 msgstr "The item's own, since it's taxed where it's supplied. For another, add a custom item."
 
@@ -10844,11 +10800,6 @@ msgstr "The Offer can't be saved while a pricing marked below can't be found: it
 msgid "The offer changes on {changeDay}"
 msgstr "The offer changes on {changeDay}"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:797
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:833
-msgid "The offer changes on {day}"
-msgstr "The offer changes on {day}"
-
 #: app/features/billing/components/billing-account-dashboard/next-offer-notice.tsx:67
 msgid "The offer changes on {from}"
 msgstr "The offer changes on {from}"
@@ -10857,11 +10808,7 @@ msgstr "The offer changes on {from}"
 msgid "The offer has a quarterly or annual fee billed in advance, so changes apply when that fee's current period ends, which can be up to a year away. One-time fees aren't charged again."
 msgstr "The offer has a quarterly or annual fee billed in advance, so changes apply when that fee's current period ends, which can be up to a year away. One-time fees aren't charged again."
 
-#: app/features/billing/components/contract-editor/schema.ts:265
-msgid "The offer has started, so a one-time fee would be charged again."
-msgstr "The offer has started, so a one-time fee would be charged again."
-
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:193
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:176
 msgid "The offer this account is billed on, at its published prices: each service and when it bills, and any usage rates on top."
 msgstr "The offer this account is billed on, at its published prices: each service and when it bills, and any usage rates on top."
 
@@ -10885,10 +10832,6 @@ msgstr "The payment provider rejected {0}."
 #: app/features/billing/components/contract-editor/price-list-table.tsx:145
 msgid "The platform has no list prices yet, so the offer bills only the fees above."
 msgstr "The platform has no list prices yet, so the offer bills only the fees above."
-
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:885
-msgid "The preview as billing has it now, without the change:"
-msgstr "The preview as billing has it now, without the change:"
 
 #: app/features/billing/components/contract-editor/contract-editor.tsx:172
 msgid "the price list"
@@ -10915,7 +10858,7 @@ msgstr "The pricing's tax"
 msgid "The product or component, if you can tell. Up to {MAX_AFFECTED_LENGTH} characters."
 msgstr "The product or component, if you can tell. Up to {MAX_AFFECTED_LENGTH} characters."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:107
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:92
 msgid "The services below stay as they are until it's published."
 msgstr "The services below stay as they are until it's published."
 
@@ -10928,7 +10871,7 @@ msgstr "The submitter sees your reason wherever they sent the feedback from. Not
 msgid "The user made no changes in the last {0} days."
 msgstr "The user made no changes in the last {0} days."
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:687
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:681
 msgid "The version billed today"
 msgstr "The version billed today"
 
@@ -10968,11 +10911,11 @@ msgstr "There is more feedback than the page loads, so some of this organization
 msgid "There is no price list named <0>public</0> in billing yet."
 msgstr "There is no price list named <0>public</0> in billing yet."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:900
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:743
 msgid "There's nothing to invoice yet."
 msgstr "There's nothing to invoice yet."
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:549
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:553
 msgid "These dates are before the current billing period."
 msgstr "These dates are before the current billing period."
 
@@ -10984,7 +10927,7 @@ msgstr "These items are checked every few minutes. If you've already made change
 msgid "These look wrong, so they haven't been sent. They keep up to date until you release them, so usage fixed at its source is fixed here too."
 msgstr "These look wrong, so they haven't been sent. They keep up to date until you release them, so usage fixed at its source is fixed here too."
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:898
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:892
 msgid "These services take effect on {changeDay}"
 msgstr "These services take effect on {changeDay}"
 
@@ -10996,11 +10939,11 @@ msgstr "These terms will never take effect. The record is kept for history."
 msgid "They stay on the Offer until you remove them. While one can't be found, the Offer also keeps the charge types it was last saved with."
 msgstr "They stay on the Offer until you remove them. While one can't be found, the Offer also keeps the charge types it was last saved with."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:316
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:296
 msgid "This account has no custom offer"
 msgstr "This account has no custom offer"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:290
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:271
 msgid "This account isn't billed yet"
 msgstr "This account isn't billed yet"
 
@@ -11012,7 +10955,7 @@ msgstr "This account pays by card but has no payment method on file."
 msgid "This Application Load Balancer has advanced configuration that cannot be represented in the simplified overview fields. See the YAML section below for the full resource definition including routing rules, filters, and matches."
 msgstr "This Application Load Balancer has advanced configuration that cannot be represented in the simplified overview fields. See the YAML section below for the full resource definition including routing rules, filters, and matches."
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:539
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:543
 msgid "This billing period"
 msgstr "This billing period"
 
@@ -11085,11 +11028,11 @@ msgstr "This note will be permanently deleted and cannot be recovered."
 msgid "This offer has no fees or usage rates"
 msgstr "This offer has no fees or usage rates"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:363
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:340
 msgid "This offer has no fixed fees."
 msgstr "This offer has no fixed fees."
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:919
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:913
 msgid "This offer has no fixed services"
 msgstr "This offer has no fixed services"
 
@@ -11197,8 +11140,8 @@ msgstr "To"
 msgid "To pay"
 msgstr "To pay"
 
-#: app/features/billing/components/contract-editor/contract-editor.tsx:625
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:543
+#: app/features/billing/components/contract-editor/contract-editor.tsx:612
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:547
 #: app/features/contact/components/timeline/contact-timeline.tsx:165
 msgid "Today"
 msgstr "Today"
@@ -11219,13 +11162,13 @@ msgstr "Tooltip"
 msgid "Top requests"
 msgstr "Top requests"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:977
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:820
 #: app/features/billing/components/ledger/invoice-drawer.tsx:100
 #: app/features/billing/components/ledger/invoice-drawer.tsx:246
 msgid "Total"
 msgstr "Total"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:959
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:802
 msgid "Total before tax"
 msgstr "Total before tax"
 
@@ -11325,7 +11268,7 @@ msgstr "Unavailable"
 msgid "Unhealthy: {0}"
 msgstr "Unhealthy: {0}"
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:377
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:381
 msgid "unit"
 msgstr "unit"
 
@@ -11337,11 +11280,11 @@ msgstr "Unit"
 msgid "Unit price"
 msgstr "Unit price"
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:358
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:362
 msgid "Unit price (US$)"
 msgstr "Unit price (US$)"
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:375
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:379
 msgid "Unit the price is per"
 msgstr "Unit the price is per"
 
@@ -11374,7 +11317,7 @@ msgid "Untick all"
 msgstr "Untick all"
 
 #. placeholder {0}: formatDate(feeEndsAt(startsAt, fee.interval, fee.periods, invoiceDay))
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:384
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:361
 msgid "until {0}"
 msgstr "until {0}"
 
@@ -11386,11 +11329,11 @@ msgstr "until <0/>"
 msgid "Until then it's billed as now. The upcoming invoice already shows the change."
 msgstr "Until then it's billed as now. The upcoming invoice already shows the change."
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:249
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:240
 msgid "Until then the account is billed as before."
 msgstr "Until then the account is billed as before."
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:907
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:901
 msgid "Until then the account is billed on the earlier version of the offer, which isn't shown here. Nothing below has been billed yet."
 msgstr "Until then the account is billed on the earlier version of the offer, which isn't shown here. Nothing below has been billed yet."
 
@@ -11398,7 +11341,7 @@ msgstr "Until then the account is billed on the earlier version of the offer, wh
 msgid "Until then the account is billed on the earlier version of the offer, which isn't shown here. Nothing below is billed yet."
 msgstr "Until then the account is billed on the earlier version of the offer, which isn't shown here. Nothing below is billed yet."
 
-#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:902
+#: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:896
 msgid "Until then the account is billed on the earlier version of the offer, which you can pick from the versions above. Nothing below has been billed yet."
 msgstr "Until then the account is billed on the earlier version of the offer, which you can pick from the versions above. Nothing below has been billed yet."
 
@@ -11801,7 +11744,7 @@ msgstr "What the account is billed for, by service. Open a service for its rates
 msgid "What the item shows follows this price when it changes."
 msgstr "What the item shows follows this price when it changes."
 
-#: app/features/billing/components/contract-editor/contract-editor.tsx:499
+#: app/features/billing/components/contract-editor/contract-editor.tsx:486
 msgid "What the offer bills from the platform's prices. Leave the customer price empty to bill the list price."
 msgstr "What the offer bills from the platform's prices. Leave the customer price empty to bill the list price."
 
@@ -11818,7 +11761,7 @@ msgstr "What the supply date is"
 msgid "What they sent"
 msgstr "What they sent"
 
-#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:192
+#: app/features/billing/components/billing-account-dashboard/billing-account-contract-page.tsx:175
 msgid "What this customer agreed to pay: each service and when it bills, and any usage rates on top."
 msgstr "What this customer agreed to pay: each service and when it bills, and any usage rates on top."
 
@@ -11866,11 +11809,11 @@ msgstr "Where invoices are emailed. Empty sends them to the contact email."
 msgid "Where it came from"
 msgstr "Where it came from"
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:314
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:318
 msgid "Where it's supplied. It's taxed there, not at the customer's address. The invoice shows its city."
 msgstr "Where it's supplied. It's taxed there, not at the customer's address. The invoice shows its city."
 
-#: app/features/billing/components/invoice-lines/line-dialog.tsx:315
+#: app/features/billing/components/invoice-lines/line-dialog.tsx:319
 msgid "Where it's supplied. The invoice shows its city."
 msgstr "Where it's supplied. The invoice shows its city."
 

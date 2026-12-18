@@ -54,13 +54,15 @@ const account = (name = 'acme', status: Record<string, unknown> = {}) => ({
   },
 });
 
+/** On an offer of its own since 3 November, billed on the 3rd. */
 const contractEntitlement = {
   metadata: { name: 'acme-contract' },
   spec: {
     billingAccountRef: { name: 'acme' },
     offerRef: { name: 'contract-acme-1' },
-    contract: { startsAt: '2026-11-03T00:00:00Z' },
+    invoiceDay: 3,
   },
+  status: { offers: [{ name: 'contract-acme-1', from: '2026-11-03T00:00:00Z' }] },
 };
 
 const contractOffer = {
@@ -125,9 +127,9 @@ describe('getBillingAccount', () => {
       billingAccountName: 'acme',
     });
     expect(result.offer.contract).toMatchObject({
-      startsAt: '2026-11-03T00:00:00Z',
+      startsAt: '2026-11-03T00:00:00.000Z',
       billingDay: 3,
-      billingDayBasis: 'StartDate',
+      billingDayBasis: 'DayOfMonth',
     });
     expect(result.attention.issues).toMatchObject([
       { key: 'invoicePastDue', invoiceCount: 1, amount: 120, maxDaysOverdue: 10 },
@@ -228,7 +230,7 @@ describe('getBillingAccountContract', () => {
       displayName: 'Acme',
       offer: { name: 'contract-acme-1', url: '/admin/offers/contract-acme-1' },
       contract: {
-        startsAt: '2026-11-03T00:00:00Z',
+        startsAt: '2026-11-03T00:00:00.000Z',
         billingDay: 3,
         usageBilled: false,
         recurring: { monthly: 1000 },
@@ -258,7 +260,7 @@ describe('getBillingAccountContract', () => {
     });
     // The contract is there, with its dates; what it charges isn't known.
     expect(result.contract).toMatchObject({
-      startsAt: '2026-11-03T00:00:00Z',
+      startsAt: '2026-11-03T00:00:00.000Z',
       billingDay: 3,
       fees: null,
       upcomingInvoices: null,
@@ -584,32 +586,6 @@ describe('getBillingActivity', () => {
 
 describe('fleet tools', () => {
   const page = (items: unknown[], cont = '') => ({ items, metadata: { continue: cont } });
-
-  it('lists contracts needing a decision from every billing account', async () => {
-    serve({
-      [`${BILLING}/billingaccounts`]: page([
-        account('payg'),
-        account('rolling', {
-          conditions: [
-            { type: 'ContractRenewalDue', status: 'True', reason: 'MonthToMonth', message: 'm' },
-          ],
-          contract: {
-            startsAt: '2025-01-15T00:00:00Z',
-            billingDayOfMonth: 15,
-            term: { months: 12, atEnd: 'MonthToMonth', phase: 'MonthToMonth' },
-          },
-        }),
-      ]),
-    });
-    const result = await run('listContracts', {});
-    expect(result).toMatchObject({
-      contractCount: 1,
-      dueCount: 1,
-      withinDays: 90,
-      contracts: [{ billingAccountName: 'rolling', dueReasons: ['MonthToMonth'] }],
-      truncatedList: false,
-    });
-  });
 
   it('checks every account, and says which lists stopped early', async () => {
     datumGet.mockImplementation(async (path: string) => {

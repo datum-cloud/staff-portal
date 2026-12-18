@@ -303,9 +303,7 @@ export const buildServiceGroups = ({
   usageRates,
   startsAt,
   started,
-  stop,
   changes,
-  now,
   serviceName,
 }: {
   view: ContractView;
@@ -313,10 +311,7 @@ export const buildServiceGroups = ({
   usageRates: readonly UsageRateRow[];
   startsAt: Date;
   started: boolean;
-  /** When the contract stops or stopped, if it does (see contractStopsAt). */
-  stop?: Date;
   changes?: ContractServiceChanges;
-  now: Date;
   /** A service's display name, when the catalog has it. */
   serviceName: (serviceRef: string) => string | undefined;
 }): ServiceGroup[] => {
@@ -331,7 +326,6 @@ export const buildServiceGroups = ({
       ? { ...change, kind: change.kind, at: changes.at }
       : undefined;
   };
-  const stopped = Boolean(stop && stop.getTime() <= now.getTime());
 
   const feeLines = view.rows.map((row): ServiceLine => {
     const { fee } = row;
@@ -355,13 +349,11 @@ export const buildServiceGroups = ({
   const usageLines = usageRates.map((usage): ServiceLine => {
     const base = { key: `usage:${usage.name}`, usage };
     if (!started) return { ...base, status: 'starting', statusAt: startsAt };
-    if (stopped) return { ...base, status: 'ended', statusAt: stop, since: since(usage.name) };
     if (startsWithChange(usage.name)) return { ...base, status: 'starting', statusAt: feesFrom };
     return {
       ...base,
       status: 'active',
       since: since(usage.name),
-      endsAt: stop,
       change: mark(usage.name),
     };
   });

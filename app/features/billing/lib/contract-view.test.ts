@@ -1,21 +1,16 @@
-import type { BillingAccount, Invoice } from '../utils';
+import type { Invoice } from '../utils';
 import type { ContractFee } from './contract';
 import {
-  accountContractFees,
   buildContractView,
   contractFeesVersion,
   contractInvoicesSince,
-  contractStopsAt,
   contractUsageRates,
   discountedRate,
   contractValueWindow,
-  getContractTerm,
   invoiceForBillingDate,
-  termProgress,
   withBillingServices,
   type ContractFeeRow,
   type ContractFeesVersion,
-  type ContractTerm,
   type ContractViewFee,
   type FeeBilling,
 } from './contract-view';
@@ -50,22 +45,11 @@ const billing = (value: FeeBilling | undefined) =>
       : day(value.date)
     : undefined;
 
-const term = (changes: Partial<ContractTerm> = {}): ContractTerm => ({
-  phase: 'InTerm',
-  atEnd: 'Renew',
-  months: 12,
-  renewMonths: 12,
-  renewals: 0,
-  currentTermStartsAt: utc('2026-09-01'),
-  endsAt: utc('2027-09-01'),
-  ...changes,
-});
-
 const byName = (rows: ContractFeeRow[]) =>
   Object.fromEntries(rows.map((row) => [row.fee.name, row]));
 
 describe('buildContractView', () => {
-  // A 12-month contract from 1 September 2026, seen on 4 December: monthly
+  // A contract from 1 September 2026, seen on 4 December: monthly
   // fees in advance and one in arrears, a quarterly and an annual fee, one
   // that ran for three months, and a one-time setup fee.
   const startsAt = utc('2026-09-01');
@@ -86,7 +70,6 @@ describe('buildContractView', () => {
     fees,
     billsUsage: true,
     netDays: 30,
-    term: term(),
     now,
   });
   const rows = byName(view.rows);
@@ -157,7 +140,6 @@ describe('buildContractView', () => {
       started: false,
       fees,
       billsUsage: true,
-      term: term(),
       now: new Date('2026-08-20T00:00:00Z'),
     });
     const scheduled = byName(before.rows);
@@ -177,8 +159,8 @@ describe('buildContractView', () => {
     expect(view.oneTimeTotal).toBe(2500);
   });
 
-  it("adds up the term's fixed fees and how much is invoiced so far", () => {
-    expect(view.window).toMatchObject({ kind: 'term' });
+  it("adds up the contract year's fixed fees and how much is invoiced so far", () => {
+    expect([day(view.window.from), day(view.window.to)]).toEqual(['2026-09-01', '2027-09-01']);
     // 12 months of monthly fees, 4 quarters, 1 year, 3 months of migration and the setup fee.
     expect(view.termValue).toBe(79818.4);
     // Through 1 December: 4 months in advance, 3 in arrears, 2 quarters, the year, and the rest.
@@ -205,8 +187,7 @@ describe('buildContractView', () => {
     const [row] = later.rows;
     expect(billing(row.lastBilled)).toBe('2026-03-10 for 2026-03-10..2027-03-10');
     expect(billing(row.nextBill)).toBe('2027-03-10 for 2027-03-10..2028-03-10');
-    // Without a term, the value is the contract year now falls in.
-    expect(later.window.kind).toBe('year');
+    // The value is the contract year now falls in.
     expect([day(later.window.from), day(later.window.to)]).toEqual(['2026-03-10', '2027-03-10']);
     expect(later).toMatchObject({ termValue: 6000, invoicedSoFar: 6000 });
   });
@@ -237,110 +218,6 @@ describe('buildContractView', () => {
     it("counts a fee's periods from its first invoice day", () => {
       expect(day(prorated.trial.endsAt)).toBe('2027-01-01');
       expect(prorated.trial.status).toBe('active');
-    });
-  });
-
-  describe('month to month', () => {
-    const monthToMonth = buildContractView({
-      startsAt: utc('2025-09-01'),
-      started: true,
-      fees: [fee({ name: 'ports', amount: 300 })],
-      billsUsage: false,
-      term: term({
-        phase: 'MonthToMonth',
-        atEnd: 'MonthToMonth',
-        renewMonths: undefined,
-        currentTermStartsAt: utc('2025-09-01'),
-        endsAt: utc('2026-09-01'),
-      }),
-      now,
-    });
-
-    it('carries on billing after the term', () => {
-      const [row] = monthToMonth.rows;
-      expect(row).toMatchObject({ status: 'active', endsAt: undefined });
-      expect(billing(row.lastBilled)).toBe('2026-12-01 for 2026-12-01..2027-01-01');
-      expect(billing(row.nextBill)).toBe('2027-01-01 for 2027-01-01..2027-02-01');
-    });
-
-    it('values the contract year, since the term is over', () => {
-      expect(monthToMonth.window.kind).toBe('year');
-      expect([day(monthToMonth.window.from), day(monthToMonth.window.to)]).toEqual([
-        '2026-09-01',
-        '2027-09-01',
-      ]);
-      expect(monthToMonth).toMatchObject({ termValue: 3600, invoicedSoFar: 1200 });
-    });
-
-    it('stops billing at its stop date, once it has one', () => {
-      const stopping = buildContractView({
-        startsAt: utc('2025-09-01'),
-        started: true,
-        fees: [fee({ name: 'ports', amount: 300 })],
-        billsUsage: true,
-        term: term({
-          phase: 'MonthToMonth',
-          atEnd: 'Stop',
-          currentTermStartsAt: utc('2025-09-01'),
-          endsAt: utc('2026-09-01'),
-          stopsAt: utc('2027-02-01'),
-        }),
-        now,
-      });
-      const [row] = stopping.rows;
-      expect(row).toMatchObject({ status: 'active', endReason: 'contractStop' });
-      expect(day(row.endsAt)).toBe('2027-02-01');
-      // January's is the last fee; the stop date's invoice has usage alone.
-      expect(stopping.upcoming.map((invoice) => [day(invoice.date), invoice.total])).toEqual([
-        ['2027-01-01', 300],
-        ['2027-02-01', 0],
-      ]);
-    });
-  });
-
-  describe('stopped', () => {
-    const stopped = buildContractView({
-      startsAt: utc('2025-09-01'),
-      started: true,
-      fees: [
-        oneTime('install', 2500),
-        fee({ name: 'ports', amount: 300 }),
-        fee({ name: 'ipv4', amount: 48, billingTiming: 'InArrears' }),
-        fee({ name: 'trial', amount: 90, periods: 3 }),
-      ],
-      billsUsage: true,
-      term: term({
-        phase: 'Stopped',
-        atEnd: 'Stop',
-        renewMonths: undefined,
-        currentTermStartsAt: utc('2025-09-01'),
-        endsAt: utc('2026-09-01'),
-      }),
-      now,
-    });
-    const rows = byName(stopped.rows);
-
-    it('ends every recurring fee when the contract stopped', () => {
-      expect(rows.ports).toMatchObject({ status: 'ended', endReason: 'contractStop' });
-      expect(day(rows.ports.endsAt)).toBe('2026-09-01');
-      // In advance, the last charge was for the last month; in arrears, on the stop date.
-      expect(billing(rows.ports.lastBilled)).toBe('2026-08-01 for 2026-08-01..2026-09-01');
-      expect(billing(rows.ipv4.lastBilled)).toBe('2026-09-01 for 2026-08-01..2026-09-01');
-      expect(rows.ports.nextBill).toBeUndefined();
-      expect(rows.ipv4.nextBill).toBeUndefined();
-    });
-
-    it("keeps a fee's own end when it came first", () => {
-      expect(rows.trial).toMatchObject({ status: 'ended', endReason: 'periods' });
-      expect(day(rows.trial.endsAt)).toBe('2025-12-01');
-    });
-
-    it('has nothing more to invoice, and its last term all invoiced', () => {
-      expect(stopped.upcoming).toEqual([]);
-      expect(stopped.recurring).toEqual({ monthly: 0, quarterly: 0, annual: 0 });
-      expect(rows.install.status).toBe('billed');
-      expect(stopped.termValue).toBe(2500 + 3600 + 576 + 270);
-      expect(stopped.invoicedSoFar).toBe(stopped.termValue);
     });
   });
 });
@@ -376,23 +253,6 @@ describe('contractFeesVersion', () => {
       feesFrom: '2026-11-12',
       amended: false,
       pending: false,
-      known: true,
-    });
-  });
-
-  it("takes a change that's waiting from the entitlement", () => {
-    const pending = version({
-      contract: { startsAt, started: true, changeAt: utc('2026-12-12') },
-      offerName: 'contract-v2',
-      contractOffers: [
-        contractOffer('contract-v1', '2026-11-12T22:58:00Z'),
-        contractOffer('contract-v2', '2026-11-20T15:00:00Z'),
-      ],
-    });
-    expect(summary(pending)).toEqual({
-      feesFrom: '2026-12-12',
-      amended: true,
-      pending: true,
       known: true,
     });
   });
@@ -489,9 +349,9 @@ describe('buildContractView for a contract whose fees were changed', () => {
     fee({ name: 'bandwidth', amount: 2694, billingTiming: 'InArrears' }),
     fee({ name: 'support', amount: 1500, interval: 'quarterly' }),
     // Three months from the contract's start, as billing counts them.
-    { ...fee({ name: 'migration', amount: 400, periods: 3 }), endsAt: utc('2027-02-12') },
+    fee({ name: 'migration', amount: 400, periods: 3 }),
     // Its one period ends as the change takes effect.
-    { ...fee({ name: 'trial', amount: 90, periods: 1 }), endsAt: utc('2026-12-12') },
+    fee({ name: 'trial', amount: 90, periods: 1 }),
   ];
   const pendingVersion: ContractFeesVersion = {
     feesFrom: changeAt,
@@ -554,11 +414,7 @@ describe('buildContractView for a contract whose fees were changed', () => {
 
   it('has no invoiced-so-far, and values the year from the change', () => {
     expect(view.invoicedSoFar).toBeUndefined();
-    expect([view.window.kind, day(view.window.from), day(view.window.to)]).toEqual([
-      'year',
-      '2026-11-12',
-      '2027-11-12',
-    ]);
+    expect([day(view.window.from), day(view.window.to)]).toEqual(['2026-11-12', '2027-11-12']);
     expect(day(view.valueFrom)).toBe('2026-12-12');
     // Eleven months of cabinets and bandwidth, four quarters, two months of migration.
     expect(view.termValue).toBe(55000 + 29634 + 6000 + 800);
@@ -638,7 +494,6 @@ describe('withBillingServices', () => {
     started: true,
     fees: [...fees, oneTime('install', 2500)],
     billsUsage: false,
-    term: term(),
     version: { feesFrom: utc('2027-01-01'), amended: true, pending: true, known: true },
     now,
   });
@@ -713,201 +568,14 @@ describe('withBillingServices', () => {
 
 describe('contractValueWindow', () => {
   it('is the first contract year before the contract starts', () => {
-    const window = contractValueWindow(utc('2027-01-31'), null, utc('2026-12-04'));
-    expect([window.kind, day(window.from), day(window.to)]).toEqual([
-      'year',
-      '2027-01-31',
-      '2028-01-31',
-    ]);
+    const window = contractValueWindow(utc('2027-01-31'), utc('2026-12-04'));
+    expect([day(window.from), day(window.to)]).toEqual(['2027-01-31', '2028-01-31']);
   });
 
   it('turns over on the anniversary, not at the start of its month', () => {
     const startsAt = utc('2025-12-20');
-    expect(day(contractValueWindow(startsAt, null, utc('2026-12-04')).from)).toBe('2025-12-20');
-    expect(day(contractValueWindow(startsAt, null, utc('2026-12-20')).from)).toBe('2026-12-20');
-  });
-});
-
-describe('termProgress', () => {
-  it('says which month of the term now falls in', () => {
-    expect(termProgress(term(), new Date('2026-12-04T10:00:00Z'))).toMatchObject({
-      months: 12,
-      month: 4,
-    });
-    expect(termProgress(term(), utc('2026-09-01'))).toMatchObject({ month: 1, share: 0 });
-  });
-
-  it("doesn't count a month until its day comes", () => {
-    const midMonth = term({ currentTermStartsAt: utc('2026-09-15'), endsAt: utc('2027-09-15') });
-    expect(termProgress(midMonth, utc('2026-12-04')).month).toBe(3);
-    expect(termProgress(midMonth, utc('2026-12-15')).month).toBe(4);
-  });
-
-  it('stays within the term before it starts and after it ends', () => {
-    expect(termProgress(term(), utc('2026-08-01'))).toMatchObject({ month: 1, share: 0 });
-    expect(termProgress(term(), utc('2028-01-01'))).toMatchObject({ month: 12, share: 1 });
-  });
-});
-
-describe('getContractTerm', () => {
-  const account = (contractTerm: object | undefined): BillingAccount =>
-    ({
-      status: {
-        contract: { startsAt: '2026-09-01T00:00:00Z', billingDayOfMonth: 1, term: contractTerm },
-      },
-    }) as BillingAccount;
-
-  it('reads the term billing publishes on the account', () => {
-    const read = getContractTerm(
-      account({
-        phase: 'InTerm',
-        atEnd: 'Renew',
-        months: 24,
-        currentTermStartsAt: '2026-09-01T00:00:00Z',
-        endsAt: '2028-09-01T00:00:00Z',
-        renewalDueAt: '2028-06-03T00:00:00Z',
-      })
-    );
-    // A renewal is as long as the first term unless it says otherwise.
-    expect(read).toMatchObject({ phase: 'InTerm', months: 24, renewMonths: 24, renewals: 0 });
-    expect(day(read?.renewalDueAt)).toBe('2028-06-03');
-    expect(contractStopsAt(read)).toBeUndefined();
-  });
-
-  it('is null for a contract without a term', () => {
-    expect(getContractTerm(account(undefined))).toBeNull();
-    expect(getContractTerm({})).toBeNull();
-  });
-
-  it('stops at the end of its term once stopped', () => {
-    const read = getContractTerm(
-      account({
-        phase: 'Stopped',
-        atEnd: 'Stop',
-        months: 12,
-        currentTermStartsAt: '2025-09-01T00:00:00Z',
-        endsAt: '2026-09-01T00:00:00Z',
-      })
-    );
-    expect(day(contractStopsAt(read))).toBe('2026-09-01');
-  });
-});
-
-describe('accountContractFees', () => {
-  const offer = {
-    spec: {
-      chargeTypes: ['OneTime', 'Recurring'],
-      servicePricingRefs: [],
-      servicePricings: [
-        {
-          name: 'fee-ports',
-          quantity: 4,
-          spec: {
-            chargeType: 'Recurring',
-            amount: '300.00',
-            displayName: 'Cross connect',
-            tax: { code: 'txcd_10103001' },
-          },
-        },
-        {
-          name: 'fee-install',
-          spec: { chargeType: 'OneTime', amount: '2500.00', tax: { taxable: false } },
-        },
-      ],
-    },
-  } as unknown as ComMiloapisBillingV1Alpha1Offer;
-
-  const account: BillingAccount = {
-    status: {
-      discounts: [
-        { name: 'fee-ports', percentage: 10 },
-        { name: 'fee-support', percentage: 0 },
-      ],
-      contract: {
-        startsAt: '2026-09-01T00:00:00Z',
-        billingDayOfMonth: 1,
-        fees: [
-          {
-            name: 'fee-install',
-            displayName: 'Installation',
-            chargeType: 'OneTime',
-            amount: '2500.00',
-            currency: 'USD',
-            sku: 'SVC-INSTALL',
-          },
-          {
-            name: 'fee-ports',
-            displayName: 'Cross connect',
-            chargeType: 'Recurring',
-            amount: '300.00',
-            currency: 'USD',
-            quantity: 4,
-            pricingUnit: 'port',
-            interval: 'monthly',
-            billingTiming: 'InArrears',
-            periods: 36,
-            serviceRef: 'colo.datumapis.com',
-            sku: 'COLO-XC-FBR',
-          },
-          {
-            name: 'fee-support',
-            chargeType: 'Recurring',
-            amount: '1500.00',
-            currency: 'USD',
-            interval: 'quarterly',
-          },
-        ],
-      },
-    },
-  };
-
-  it("reads the fees billing publishes on the account, with each fee's discount", () => {
-    const [install, ports, support] = accountContractFees(account, offer);
-    expect(ports).toMatchObject({
-      name: 'fee-ports',
-      label: 'Cross connect',
-      chargeType: 'Recurring',
-      amount: 300,
-      quantity: 4,
-      pricingUnit: 'port',
-      sku: 'COLO-XC-FBR',
-      serviceRef: 'colo.datumapis.com',
-      discount: 10,
-      interval: 'monthly',
-      billingTiming: 'InArrears',
-      periods: 36,
-    });
-    expect(install).toMatchObject({ label: 'Installation', chargeType: 'OneTime', quantity: 1 });
-    expect(install.interval).toBeUndefined();
-    // A 0% discount is no discount; a fee without a timing bills in advance.
-    expect(support).toMatchObject({ label: 'fee-support', billingTiming: 'InAdvance' });
-    expect(support.discount).toBeUndefined();
-  });
-
-  it("takes each fee's tax from the offer's pricing", () => {
-    const [install, ports, support] = accountContractFees(account, offer);
-    expect(ports.tax).toEqual({ code: 'txcd_10103001' });
-    expect(install.tax).toEqual({ taxable: false });
-    expect(support.tax).toBeUndefined();
-    // Without the offer, the fees are still listed.
-    expect(accountContractFees(account, null).map((fee) => fee.tax)).toEqual([
-      undefined,
-      undefined,
-      undefined,
-    ]);
-  });
-
-  it('has no fees for a published contract that only bills usage', () => {
-    const usageOnly: BillingAccount = {
-      status: { contract: { startsAt: '2026-09-01T00:00:00Z', billingDayOfMonth: 1 } },
-    };
-    expect(accountContractFees(usageOnly, offer)).toEqual([]);
-  });
-
-  it("falls back to the offer's fees before billing has published the contract", () => {
-    const fees = accountContractFees({}, offer);
-    expect(fees.map((fee) => fee.name)).toEqual(['fee-install', 'fee-ports']);
-    expect(fees[1]).toMatchObject({ quantity: 4, tax: { code: 'txcd_10103001' } });
+    expect(day(contractValueWindow(startsAt, utc('2026-12-04')).from)).toBe('2025-12-20');
+    expect(day(contractValueWindow(startsAt, utc('2026-12-20')).from)).toBe('2026-12-20');
   });
 });
 

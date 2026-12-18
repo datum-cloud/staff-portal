@@ -9,11 +9,9 @@ import {
   summarizeInvoiceDrafts,
   summarizeContract,
   summarizeContractDraft,
-  summarizeContractTerm,
   summarizeCreditGrants,
   summarizeEntitlement,
   summarizeFleetAttention,
-  summarizeFleetContracts,
   summarizeInvoice,
   summarizeOffer,
   summarizeOrganizationOverview,
@@ -65,7 +63,6 @@ describe('summarizeAccountStanding', () => {
         creditLimit: '5000',
         startsAt: null,
         endsAt: null,
-        endsWithContract: false,
       },
     });
   });
@@ -176,81 +173,45 @@ describe('summarizeApplication', () => {
 });
 
 describe('summarizeEntitlement', () => {
-  const contractEntitlement = (contract: Record<string, unknown>, changeScheduled = true) =>
+  /** An account on an offer of its own since 3 November, billed on `invoiceDay` if set. */
+  const ownOfferEntitlement = (invoiceDay?: number) =>
     ({
-      metadata: { annotations: { 'openmeter.miloapis.com/offerChangeAt': '2026-12-03T00:00:00Z' } },
       spec: {
         billingAccountRef: { name: 'acme' },
         offerRef: { name: 'contract-acme-1' },
-        contract,
+        ...(invoiceDay ? { invoiceDay } : {}),
       },
       status: {
-        conditions: changeScheduled
-          ? [
-              {
-                type: 'OpenMeterSubscriptionSynced',
-                status: 'True',
-                reason: 'OfferChangeScheduled',
-              },
-            ]
-          : [],
+        offers: [
+          { name: 'payg', from: '2026-09-01T00:00:00Z' },
+          { name: 'contract-acme-1', from: '2026-11-03T00:00:00Z' },
+        ],
       },
     }) as unknown as ComMiloapisBillingV1Alpha1BillingEntitlement;
+  const account = {
+    spec: { paymentTerms: { invoiceDayOfMonth: 15 } },
+  } as unknown as ComMiloapisBillingV1Alpha1BillingAccount;
 
-  it('reports a contract with its billing day and any waiting change', () => {
-    const entitlement = contractEntitlement({ startsAt: '2026-11-03T00:00:00Z' });
-    expect(summarizeEntitlement(entitlement, null, undefined, now)).toMatchObject({
+  it("reports an offer of the account's own with when it started and its billing day", () => {
+    expect(summarizeEntitlement(ownOfferEntitlement(), null, undefined, now)).toMatchObject({
       offerName: 'contract-acme-1',
       contract: {
-        startsAt: '2026-11-03T00:00:00Z',
+        startsAt: '2026-11-03T00:00:00.000Z',
         started: true,
-        billingDay: 3,
-        billingDayBasis: 'StartDate',
-        offerChangeAt: '2026-12-03T00:00:00Z',
-        term: null,
-        renewalDue: null,
+        // The standard terms invoice on the 1st.
+        billingDay: 1,
+        billingDayBasis: 'InvoiceDay',
       },
     });
   });
 
-  it('reports a fee change only while one is scheduled, as the contract card does', () => {
-    const entitlement = contractEntitlement({ startsAt: '2026-11-03T00:00:00Z' }, false);
+  it("bills on the account's invoice day, or a day of its own", () => {
+    expect(summarizeEntitlement(ownOfferEntitlement(), null, account, now)?.contract).toMatchObject(
+      { billingDay: 15, billingDayBasis: 'InvoiceDay' }
+    );
     expect(
-      summarizeEntitlement(entitlement, null, undefined, now)?.contract?.offerChangeAt
-    ).toBeNull();
-  });
-
-  it("bills a contract on the account's invoice day when it says so", () => {
-    const entitlement = contractEntitlement({
-      startsAt: '2026-11-18T00:00:00Z',
-      billingDay: 'InvoiceDay',
-    });
-    // The standard terms invoice on the 1st.
-    expect(summarizeEntitlement(entitlement, null, undefined, now)?.contract).toMatchObject({
-      billingDay: 1,
-      billingDayBasis: 'InvoiceDay',
-    });
-    const account = {
-      spec: { paymentTerms: { invoiceDayOfMonth: 15 } },
-    } as unknown as ComMiloapisBillingV1Alpha1BillingAccount;
-    expect(summarizeEntitlement(entitlement, null, account, now)?.contract).toMatchObject({
-      billingDay: 15,
-      billingDayBasis: 'InvoiceDay',
-    });
-  });
-
-  it("ignores the account's invoice day for a contract billed on its start day", () => {
-    const entitlement = contractEntitlement({
-      startsAt: '2026-11-18T00:00:00Z',
-      billingDay: 'StartDate',
-    });
-    const account = {
-      spec: { paymentTerms: { invoiceDayOfMonth: 15 } },
-    } as unknown as ComMiloapisBillingV1Alpha1BillingAccount;
-    expect(summarizeEntitlement(entitlement, null, account, now)?.contract).toMatchObject({
-      billingDay: 18,
-      billingDayBasis: 'StartDate',
-    });
+      summarizeEntitlement(ownOfferEntitlement(20), null, account, now)?.contract
+    ).toMatchObject({ billingDay: 20, billingDayBasis: 'DayOfMonth' });
   });
 
   it('has no contract for a pay-as-you-go account, and nothing without an entitlement', () => {
@@ -420,86 +381,29 @@ const contractAccount = (
     status: { phase: 'Ready', ...status },
   }) as unknown as BillingAccount;
 
-const contractEntitlement = (contract: Record<string, unknown>): BillingEntitlement =>
+/**
+ * An account on an offer of its own from `startsAt`, billed on a day of its
+ * own (`invoiceDay`) or, without one, on the account's invoice day.
+ */
+const contractEntitlement = ({
+  startsAt,
+  invoiceDay,
+}: {
+  startsAt: string;
+  invoiceDay?: number;
+}): BillingEntitlement =>
   ({
     metadata: { name: 'acme-contract' },
     spec: {
       billingAccountRef: { name: 'acme' },
       offerRef: { name: 'contract-acme-1' },
-      contract,
+      ...(invoiceDay ? { invoiceDay } : {}),
     },
+    status: { offers: [{ name: 'contract-acme-1', from: startsAt }] },
   }) as unknown as BillingEntitlement;
 
-describe('summarizeContractTerm', () => {
-  it('reports where the term stands from the account, and the offer after from the entitlement', () => {
-    const account = contractAccount({
-      contract: {
-        startsAt: '2026-04-18T00:00:00Z',
-        billingDayOfMonth: 18,
-        term: {
-          months: 36,
-          atEnd: 'Stop',
-          phase: 'InTerm',
-          currentTermStartsAt: '2026-04-18T00:00:00Z',
-          endsAt: '2029-04-18T00:00:00Z',
-          renewalDueAt: '2029-01-18T00:00:00Z',
-          stopsAt: '2029-04-18T00:00:00Z',
-        },
-      },
-    });
-    const entitlement = contractEntitlement({
-      startsAt: '2026-04-18T00:00:00Z',
-      term: { months: 36, atEnd: 'Stop', offerAfterRef: { name: 'payg-v6' } },
-    });
-    expect(summarizeContractTerm(account, entitlement)).toEqual({
-      months: 36,
-      atEnd: 'Stop',
-      renewMonths: null,
-      phase: 'InTerm',
-      currentTermStartsAt: '2026-04-18T00:00:00Z',
-      endsAt: '2029-04-18T00:00:00Z',
-      renewals: 0,
-      renewalDueAt: '2029-01-18T00:00:00Z',
-      stopsAt: '2029-04-18T00:00:00Z',
-      offerAfter: 'payg-v6',
-      offerAfterUrl: '/admin/offers/payg-v6',
-    });
-  });
-
-  it('renews for the first term again unless the contract says otherwise', () => {
-    const term = { months: 12, atEnd: 'Renew', phase: 'InTerm', renewals: 2 };
-    const account = (extra: Record<string, unknown>) =>
-      contractAccount({
-        contract: { startsAt: '2024-04-18T00:00:00Z', term: { ...term, ...extra } },
-      });
-    expect(summarizeContractTerm(account({}), undefined)).toMatchObject({
-      renewMonths: 12,
-      renewals: 2,
-    });
-    expect(summarizeContractTerm(account({ renewMonths: 6 }), undefined)?.renewMonths).toBe(6);
-  });
-
-  it('reads what was agreed from the entitlement before billing has worked the term out', () => {
-    const entitlement = contractEntitlement({
-      startsAt: '2026-12-01T00:00:00Z',
-      term: { months: 24 },
-    });
-    expect(summarizeContractTerm(contractAccount(), entitlement)).toMatchObject({
-      months: 24,
-      atEnd: 'MonthToMonth',
-      phase: null,
-      endsAt: null,
-    });
-  });
-
-  it('is null for a contract without a term', () => {
-    const entitlement = contractEntitlement({ startsAt: '2026-11-03T00:00:00Z' });
-    expect(summarizeContractTerm(contractAccount(), entitlement)).toBeNull();
-  });
-});
-
 describe('summarizeContract', () => {
-  const entitlement = contractEntitlement({ startsAt: '2026-11-03T00:00:00Z' });
+  const entitlement = contractEntitlement({ startsAt: '2026-11-03T00:00:00Z', invoiceDay: 3 });
 
   it('is null without a contract', () => {
     const payg = {
@@ -518,12 +422,10 @@ describe('summarizeContract', () => {
       now,
     });
     expect(contract).toMatchObject({
-      startsAt: '2026-11-03T00:00:00Z',
+      startsAt: '2026-11-03T00:00:00.000Z',
       started: true,
       billingDay: 3,
-      billingDayBasis: 'StartDate',
-      term: null,
-      renewalDue: null,
+      billingDayBasis: 'DayOfMonth',
       currency: 'USD',
       usageBilled: true,
       offerDiscountPercent: null,
@@ -588,9 +490,9 @@ describe('summarizeContract', () => {
       ],
       moreCharges: 0,
     });
-    // Then the annual fee's renewal, a year after the start.
+    // Then the annual fee's renewal: billed on a set day, it renews in January.
     expect(contract?.upcomingInvoices?.[1]).toMatchObject({
-      date: '2027-11-03',
+      date: '2027-01-03',
       total: 6900,
       charges: [{ name: 'Cross connect' }, { name: 'Support' }],
     });
@@ -598,7 +500,6 @@ describe('summarizeContract', () => {
     // Twelve invoices in the contract's first 12 months, ten of them the monthly run.
     expect(contract?.otherUpcomingInvoices).toBe(10);
     expect(contract?.scheduleThrough).toBe('2027-11-03');
-    expect(contract).not.toHaveProperty('scheduleNote');
   });
 
   it('still lists invoices for a contract past its first year', () => {
@@ -621,9 +522,9 @@ describe('summarizeContract', () => {
     });
     // Then the annual fee's next renewal.
     expect(contract?.upcomingInvoices?.[1]).toMatchObject({
-      date: '2028-11-03',
+      date: '2029-01-03',
       total: 6000,
-      charges: [{ name: 'Support', periodStart: '2028-11-03', periodEnd: '2029-11-03' }],
+      charges: [{ name: 'Support', periodStart: '2029-01-03', periodEnd: '2030-01-03' }],
     });
     expect(contract?.upcomingInvoices).toHaveLength(2);
     // A year of invoices from now, however old the contract is.
@@ -658,13 +559,10 @@ describe('summarizeContract', () => {
     expect(over?.fees?.[2]).not.toHaveProperty('ended');
   });
 
-  it("bills on the account's invoice day when the contract says so", () => {
+  it("bills on the account's invoice day without a day of its own", () => {
     const contract = summarizeContract({
       account: contractAccount({}, { paymentTerms: { netDays: 30, invoiceDayOfMonth: 15 } }),
-      entitlement: contractEntitlement({
-        startsAt: '2026-11-03T00:00:00Z',
-        billingDay: 'InvoiceDay',
-      }),
+      entitlement: contractEntitlement({ startsAt: '2026-11-03T00:00:00Z' }),
       offer: contractOffer(),
       now,
     });
@@ -674,74 +572,11 @@ describe('summarizeContract', () => {
     expect(contract?.upcomingInvoices?.[0]?.date).toBe('2026-12-15');
   });
 
-  describe('a contract set to stop', () => {
-    const stopping = (stopsAt: string, phase = 'InTerm') =>
-      contractAccount({
-        conditions: [
-          { type: 'ContractRenewalDue', status: 'True', reason: 'TermEndingSoon', message: 'Soon' },
-        ],
-        contract: {
-          startsAt: '2026-11-03T00:00:00Z',
-          billingDayOfMonth: 3,
-          term: {
-            months: 3,
-            atEnd: 'Stop',
-            phase,
-            currentTermStartsAt: '2026-11-03T00:00:00Z',
-            endsAt: stopsAt,
-            stopsAt,
-          },
-        },
-      });
-    const summarize = (account: BillingAccount, at = now) =>
-      summarizeContract({ account, entitlement, offer: contractOffer(), now: at });
-
-    it('lists no invoice after the stop, and says so, even when the next one comes before it', () => {
-      // Stops on Feb 3: after the next invoice (Dec 3), before the annual fee's renewal.
-      const contract = summarize(stopping('2027-02-03T00:00:00Z'));
-      expect(contract?.renewalDue).toEqual({
-        status: 'True',
-        reason: 'TermEndingSoon',
-        message: 'Soon',
-      });
-      // Only the next invoice is listed, and it is before the stop.
-      expect(contract?.upcomingInvoices?.map((invoice) => invoice.date)).toEqual(['2026-12-03']);
-      // Jan 3 and Feb 3 are the rest: nothing after the stop is counted.
-      expect(contract?.otherUpcomingInvoices).toBe(2);
-      expect(contract?.scheduleThrough).toBe('2027-02-03');
-      expect(contract?.scheduleNote).toBe(
-        'The contract stops on 2027-02-03: no invoices are listed after that date, and the one on it may differ.'
-      );
-    });
-
-    it('has no note for a stop beyond the schedule', () => {
-      const contract = summarize(stopping('2029-11-03T00:00:00Z'));
-      expect(contract).not.toHaveProperty('scheduleNote');
-      expect(contract?.scheduleThrough).toBe('2027-11-03');
-      expect(contract?.otherUpcomingInvoices).toBe(10);
-    });
-
-    it('lists nothing once it has stopped', () => {
-      const contract = summarize(
-        stopping('2027-02-03T00:00:00Z', 'Stopped'),
-        new Date('2027-03-01T00:00:00Z')
-      );
-      expect(contract).toMatchObject({
-        upcomingInvoices: [],
-        otherUpcomingInvoices: 0,
-        scheduleThrough: '2027-02-03',
-        scheduleNote: 'The contract stopped on 2027-02-03, so it sends no more invoices.',
-      });
-    });
-  });
-
   it("leaves the fees and schedule out when the offer couldn't be read", () => {
-    const account = contractAccount({
-      contract: { startsAt: '2026-11-03T00:00:00Z', billingDayOfMonth: 3, usageBilled: false },
-    });
+    const account = contractAccount();
     expect(summarizeContract({ account, entitlement, offer: null, now })).toMatchObject({
       fees: null,
-      usageBilled: false,
+      usageBilled: null,
       // Unknown, not none.
       upcomingInvoices: null,
       otherUpcomingInvoices: null,
@@ -1136,23 +971,11 @@ describe('summarizeAccountAttention', () => {
     );
   });
 
-  it("adds billing's renewal flag and payment terms about to end", () => {
+  it('adds payment terms about to end', () => {
     const attention = summarizeAccountAttention({
       account: cardAccount('acme', {
-        conditions: [
-          { type: 'PaymentReady', status: 'True', reason: 'InvoiceTerms' },
-          {
-            type: 'ContractRenewalDue',
-            status: 'True',
-            reason: 'MonthToMonth',
-            message: 'Month to month since 18 April 2026',
-          },
-        ],
+        conditions: [{ type: 'PaymentReady', status: 'True', reason: 'InvoiceTerms' }],
         paymentArrangement: { name: 't', type: 'Invoice', endsAt: '2026-12-05T00:00:00Z' },
-        contract: {
-          startsAt: '2025-04-18T00:00:00Z',
-          term: { months: 12, atEnd: 'MonthToMonth', endsAt: '2026-04-18T00:00:00Z' },
-        },
       }),
       invoices: [],
       paymentMethods: [],
@@ -1160,25 +983,14 @@ describe('summarizeAccountAttention', () => {
       now,
     });
     expect(attention.issues).toEqual([
-      {
-        key: 'contractRenewalDue',
-        severity: 'warning',
-        reason: 'MonthToMonth',
-        message: 'Month to month since 18 April 2026',
-        termEndsAt: '2026-04-18T00:00:00Z',
-        stopsAt: null,
-      },
       { key: 'paymentTermsEnding', severity: 'info', endsAt: '2026-12-05T00:00:00Z' },
     ]);
   });
 
-  it('ignores a renewal flag that is off and terms ending later or already over', () => {
+  it('ignores terms ending later or already over', () => {
     const account = (endsAt: string) =>
       cardAccount('acme', {
-        conditions: [
-          { type: 'PaymentReady', status: 'True', reason: 'InvoiceTerms' },
-          { type: 'ContractRenewalDue', status: 'False', reason: 'InTerm' },
-        ],
+        conditions: [{ type: 'PaymentReady', status: 'True', reason: 'InvoiceTerms' }],
         paymentArrangement: { name: 't', type: 'Invoice', endsAt },
       });
     const issuesFor = (endsAt: string) =>
@@ -1451,189 +1263,6 @@ describe('unusual invoices from part of the invoice list', () => {
 });
 
 // ─── Fleet contracts ─────────────────────────────────────────────────────────
-
-describe('summarizeFleetContracts', () => {
-  const withContract = (
-    name: string,
-    contract: Record<string, unknown>,
-    status: Record<string, unknown> = {}
-  ) =>
-    cardAccount(name, {
-      contract: { startsAt: '2026-01-15T00:00:00Z', billingDayOfMonth: 15, ...contract },
-      ...status,
-    });
-  const term = (extra: Record<string, unknown>) => ({
-    months: 12,
-    atEnd: 'MonthToMonth',
-    phase: 'InTerm',
-    currentTermStartsAt: '2026-01-15T00:00:00Z',
-    endsAt: '2027-01-15T00:00:00Z',
-    ...extra,
-  });
-  const renewalDue = (reason: string) => ({
-    conditions: [{ type: 'ContractRenewalDue', status: 'True', reason, message: reason }],
-  });
-
-  const accounts = [
-    cardAccount('payg'),
-    // Billing has flagged it: its term ends inside the notice.
-    withContract('ending', { term: term({}) }, renewalDue('TermEndingSoon')),
-    // The term is over and it carries on month to month.
-    withContract(
-      'rolling',
-      { term: term({ phase: 'MonthToMonth', endsAt: '2026-07-15T00:00:00Z' }) },
-      renewalDue('MonthToMonth')
-    ),
-    // Set to stop next month.
-    withContract('stopping', {
-      term: term({
-        atEnd: 'Stop',
-        endsAt: '2026-12-15T00:00:00Z',
-        stopsAt: '2026-12-15T00:00:00Z',
-      }),
-    }),
-    // Years to run.
-    withContract('long', { term: term({ months: 36, endsAt: '2029-01-15T00:00:00Z' }) }),
-    // No term, but its fee has a last period.
-    withContract(
-      'fee-ending',
-      {
-        usageBilled: true,
-        fees: [
-          {
-            name: 'fee-1',
-            displayName: 'Cabinet',
-            chargeType: 'Recurring',
-            amount: '1000.00',
-            quantity: 2,
-            currency: 'USD',
-            interval: 'monthly',
-            periods: 12,
-            endsAt: '2027-01-15T00:00:00Z',
-          },
-        ],
-      },
-      { discounts: [{ name: 'fee-1', percentage: 10 }] }
-    ),
-    withContract('stopped', {
-      term: term({ atEnd: 'Stop', phase: 'Stopped', endsAt: '2026-10-15T00:00:00Z' }),
-    }),
-  ];
-
-  it('lists the contracts needing a decision, soonest first', () => {
-    const summary = summarizeFleetContracts(accounts, now);
-    expect(summary).toMatchObject({
-      contractCount: 6,
-      dueCount: 4,
-      withinDays: 90,
-      withoutTerm: 1,
-      moreContracts: 0,
-    });
-    expect(summary.contracts.map((c) => [c.billingAccountName, c.dueReasons, c.dueDate])).toEqual([
-      // Already month to month: no date to wait for.
-      ['rolling', ['MonthToMonth'], null],
-      ['stopping', ['Stopping'], '2026-12-15T00:00:00Z'],
-      ['ending', ['TermEndingSoon'], '2027-01-15T00:00:00Z'],
-      ['fee-ending', ['FeeEnding'], '2027-01-15T00:00:00Z'],
-    ]);
-  });
-
-  it('gives each contract its recurring fees after discounts, and where to find it', () => {
-    const summary = summarizeFleetContracts(accounts, now);
-    expect(summary.contracts[3]).toMatchObject({
-      orgName: 'org-fee-ending',
-      displayName: 'A',
-      startsAt: '2026-01-15T00:00:00Z',
-      started: true,
-      billingDay: 15,
-      term: null,
-      renewalDue: null,
-      // 2 × $1,000 less 10%.
-      recurring: { monthly: 1800, quarterly: 0, annual: 0 },
-      usageBilled: true,
-      nextFeeEnd: { name: 'Cabinet', endsAt: '2027-01-15T00:00:00Z' },
-      url: '/customers/billing-accounts/org-fee-ending/fee-ending',
-    });
-  });
-
-  it('leaves a fee whose last period is over out of the recurring fees', () => {
-    const account = withContract('dropped-a-fee', {
-      fees: [
-        {
-          name: 'fee-kept',
-          chargeType: 'Recurring',
-          amount: '500.00',
-          currency: 'USD',
-          interval: 'monthly',
-        },
-        {
-          name: 'fee-ended',
-          chargeType: 'Recurring',
-          amount: '1000.00',
-          currency: 'USD',
-          interval: 'monthly',
-          periods: 6,
-          endsAt: '2026-07-15T00:00:00Z',
-        },
-        {
-          name: 'fee-ending',
-          chargeType: 'Recurring',
-          amount: '200.00',
-          currency: 'USD',
-          interval: 'monthly',
-          periods: 12,
-          endsAt: '2027-01-15T00:00:00Z',
-        },
-      ],
-    });
-    const [contract] = summarizeFleetContracts([account], now, { all: true }).contracts;
-    // $500 and the $200 still running; the $1,000 fee ended in July.
-    expect(contract.recurring).toEqual({ monthly: 700, quarterly: 0, annual: 0 });
-    expect(contract.nextFeeEnd).toEqual({ name: 'fee-ending', endsAt: '2027-01-15T00:00:00Z' });
-    // On the day a fee ends it stops counting.
-    const [onTheDay] = summarizeFleetContracts([account], new Date('2027-01-15T00:00:00Z'), {
-      all: true,
-    }).contracts;
-    expect(onTheDay.recurring.monthly).toBe(500);
-  });
-
-  it("doesn't give the offer after a stop, which it hasn't read, as none", () => {
-    const summary = summarizeFleetContracts(accounts, now);
-    const stopping = summary.contracts.find((c) => c.billingAccountName === 'stopping');
-    expect(stopping?.term).toMatchObject({ atEnd: 'Stop', stopsAt: '2026-12-15T00:00:00Z' });
-    expect(stopping?.term).not.toHaveProperty('offerAfter');
-    expect(stopping?.term).not.toHaveProperty('offerAfterUrl');
-  });
-
-  it('looks as far ahead as asked', () => {
-    // 30 days reaches the stop on Dec 15, not the term and fee ending in January.
-    const near = summarizeFleetContracts(accounts, now, { withinDays: 30 });
-    expect(near.contracts.map((c) => c.billingAccountName)).toEqual([
-      'rolling',
-      'stopping',
-      // Billing's own flag stands whatever the window.
-      'ending',
-    ]);
-    // Three years reaches the long contract's term too.
-    const far = summarizeFleetContracts(accounts, now, { withinDays: 1095 });
-    expect(far.contracts.find((c) => c.billingAccountName === 'long')?.dueReasons).toEqual([
-      'TermEnding',
-    ]);
-  });
-
-  it('lists every contract when asked, those needing a decision first', () => {
-    const summary = summarizeFleetContracts(accounts, now, { all: true });
-    expect(summary.contracts.map((c) => c.billingAccountName)).toEqual([
-      'rolling',
-      'stopping',
-      'ending',
-      'fee-ending',
-      'long',
-      'stopped',
-    ]);
-    expect(summary.contracts[5].dueReasons).toEqual([]);
-  });
-});
 
 describe('summarizeOrganizationOverview', () => {
   const binding = (project: string, accountName: string) =>

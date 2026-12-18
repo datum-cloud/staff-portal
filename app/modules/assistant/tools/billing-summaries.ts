@@ -8,7 +8,6 @@ import {
 import {
   CONTRACT_CURRENCY,
   contractBillingDay,
-  contractFeeName,
   contractInvoiceDay,
   discountedFeeTotal,
   draftPublishProblem,
@@ -18,7 +17,6 @@ import {
   getContractState,
   getDraftStartsAt,
   getNextOffer,
-  OFFER_CHANGE_AT_ANNOTATION,
   offerBillsUsage,
   recurringTotals,
   type ContractFee,
@@ -112,8 +110,6 @@ export function summarizeAccountStanding(account: BillingAccount) {
           creditLimit: arrangement.invoice?.creditLimit ?? null,
           startsAt: arrangement.startsAt ?? null,
           endsAt: arrangement.endsAt ?? null,
-          // The terms last as long as the contract, and end when it stops.
-          endsWithContract: arrangement.endsWithContract ?? false,
         }
       : null,
   };
@@ -193,78 +189,24 @@ export function summarizeApplication(application: BillingArrangementApplication,
 }
 
 /**
- * When a contract starts and bills, worked out as the contract card does:
- * the billing day is the start's day of the month, or the account's invoice
- * day for a contract that bills on it.
+ * When an account's own offer started applying and the day it bills on, as
+ * the contract card works them out: the account's invoice day, or a day of
+ * the offer's own.
  */
-const summarizeContractDates = (
-  state: ContractState,
-  entitlement: BillingEntitlement,
-  account: BillingAccount | undefined
-) => {
+const summarizeContractDates = (state: ContractState, account: BillingAccount | undefined) => {
   const invoiceDay = contractInvoiceDay(state, account?.spec?.paymentTerms);
   return {
-    startsAt: entitlement.spec?.contract?.startsAt ?? state.startsAt.toISOString(),
+    startsAt: state.startsAt.toISOString(),
     started: state.started,
     // The day of the month it bills on; shorter months bill on their last day.
     billingDay: contractBillingDay(state.startsAt, invoiceDay),
-    // StartDate: every period is whole. InvoiceDay: the account's invoice
-    // day, and DayOfMonth: a day of its own, so the first period is prorated.
-    billingDayBasis: invoiceDay ? (state.billingDay ?? 'StartDate') : ('StartDate' as const),
-    // New fees waiting for the next billing date, while a change is scheduled.
-    offerChangeAt: state.changeAt
-      ? (entitlement.metadata?.annotations?.[OFFER_CHANGE_AT_ANNOTATION] ?? null)
-      : null,
+    // InvoiceDay: the account's invoice day. DayOfMonth: a day of its own.
+    // Either way the first period is prorated.
+    billingDayBasis: state.billingDay ?? 'InvoiceDay',
   };
 };
 
-/**
- * A contract's term: how long it runs, what happens at the end and where it
- * is now. Billing publishes where it stands on the account; what was agreed
- * is on the entitlement, which alone names the offer after a stop. Null for
- * a contract without a term, which runs until it's changed.
- */
-export function summarizeContractTerm(
-  account: BillingAccount | undefined,
-  entitlement: BillingEntitlement | undefined
-) {
-  const status = account?.status?.contract?.term;
-  const spec = entitlement?.spec?.contract?.term;
-  const months = status?.months ?? spec?.months;
-  if (months === undefined) return null;
-  const atEnd = status?.atEnd ?? spec?.atEnd ?? 'MonthToMonth';
-  const offerAfter = spec?.offerAfterRef?.name ?? null;
-  return {
-    // The first term's length.
-    months,
-    // MonthToMonth: carries on at the same prices. Renew: another term of
-    // renewMonths. Stop: charges stop and the account moves to offerAfter.
-    atEnd,
-    renewMonths: atEnd === 'Renew' ? status?.renewMonths || spec?.renewMonths || months : null,
-    // InTerm, MonthToMonth or Stopped; null until billing has worked it out.
-    phase: status?.phase ?? null,
-    currentTermStartsAt: status?.currentTermStartsAt ?? null,
-    // When the current term ends. Month to month, when the last term ended;
-    // stopped, when the contract stopped.
-    endsAt: status?.endsAt ?? null,
-    renewals: status?.renewals ?? 0,
-    // When billing starts flagging the contract for a decision.
-    renewalDueAt: status?.renewalDueAt ?? null,
-    // When a contract set to stop stops.
-    stopsAt: status?.stopsAt ?? spec?.stopsAt ?? null,
-    offerAfter,
-    offerAfterUrl: offerAfter ? offerRoutes.detail(offerAfter) : null,
-  };
-}
-
-/**
- * Billing's flag that a contract needs a decision: True with TermEndingSoon,
- * MonthToMonth or StopBlocked. Only contracts with a term have it.
- */
-export const summarizeContractRenewal = (account: BillingAccount | undefined) =>
-  findCondition(account?.status?.conditions as Condition[] | undefined, 'ContractRenewalDue');
-
-/** The account's offer and, for a negotiated contract, its dates and term. */
+/** The account's offer and, for an offer of its own, its dates. */
 export function summarizeEntitlement(
   entitlement: BillingEntitlement | undefined,
   offer: ComMiloapisBillingV1Alpha1Offer | null,
@@ -278,13 +220,7 @@ export function summarizeEntitlement(
     offerName,
     offerDisplayName: offer ? getOfferDisplayName(offer) : offerName,
     offerUrl: offerName ? offerRoutes.detail(offerName) : null,
-    contract: state
-      ? {
-          ...summarizeContractDates(state, entitlement, account),
-          term: summarizeContractTerm(account, entitlement),
-          renewalDue: summarizeContractRenewal(account),
-        }
-      : null,
+    contract: state ? summarizeContractDates(state, account) : null,
   };
 }
 
@@ -417,8 +353,8 @@ const scheduleMonths = (startsAt: Date, now: Date) => {
 };
 
 /**
- * A contract in full, as the account's contract card shows it: its dates and
- * term, its fees from the published offer, and the invoices still to come.
+ * A contract in full, as the account's contract card shows it: its dates,
+ * its fees from the published offer, and the invoices still to come.
  * `offer` is null when it couldn't be read: the fees and the schedule are
  * then null, for unknown. Null for an account without a contract.
  */
@@ -436,7 +372,6 @@ export function summarizeContract({
   const state = getContractState(entitlement, now);
   if (!entitlement || !state) return null;
   const invoiceDay = contractInvoiceDay(state, account.spec?.paymentTerms);
-  const term = summarizeContractTerm(account, entitlement);
   // The contract card's schedule, carried on to about a year from now.
   const schedule = offer
     ? contractInvoiceSchedule({
@@ -448,25 +383,14 @@ export function summarizeContract({
         months: scheduleMonths(state.startsAt, now),
       })
     : [];
-  const scheduleEnd = schedule[schedule.length - 1]?.date;
-  // The schedule is worked out from the fees alone, so it runs past a stop:
-  // a contract that stops sends nothing after it. One that has stopped
-  // gives the date as its term's end.
-  const stopIso = term?.stopsAt ?? (term?.phase === 'Stopped' ? term.endsAt : null);
-  const stopsAt = stopIso ? new Date(stopIso) : undefined;
-  const stopsInSchedule = Boolean(stopsAt && scheduleEnd && stopsAt <= scheduleEnd);
-  const upcoming = upcomingInvoices(schedule, now).filter(
-    (invoice) => !stopsAt || invoice.date <= stopsAt
-  );
+  const through = schedule[schedule.length - 1]?.date;
+  const upcoming = upcomingInvoices(schedule, now);
   const listed = notableInvoices(upcoming, MAX_UPCOMING_INVOICES);
-  const through = stopsAt && stopsInSchedule ? stopsAt : scheduleEnd;
   return {
-    ...summarizeContractDates(state, entitlement, account),
-    term,
-    renewalDue: summarizeContractRenewal(account),
+    ...summarizeContractDates(state, account),
     ...(offer
       ? summarizeContractFees(offer, state.startsAt, invoiceDay, now, state.started)
-      : { fees: null, usageBilled: account.status?.contract?.usageBilled ?? null }),
+      : { fees: null, usageBilled: null }),
     // The next invoice, and later ones that charge a one-time, quarterly or
     // annual fee. An estimate from the fees: before tax, usage and any
     // discount on the whole offer. Null, not empty, when the fees couldn't
@@ -474,18 +398,9 @@ export function summarizeContract({
     upcomingInvoices: offer ? listed.map(summarizeScheduledInvoice) : null,
     // The rest of the schedule: the monthly run.
     otherUpcomingInvoices: offer ? upcoming.length - listed.length : null,
-    // How far the schedule was worked out: about a year from now, or the
-    // contract's stop. Nothing listed after this date doesn't mean nothing
-    // is invoiced.
+    // How far the schedule was worked out: about a year from now. Nothing
+    // listed after this date doesn't mean nothing is invoiced.
     scheduleThrough: through ? isoDay(through) : null,
-    ...(stopsAt && stopsInSchedule
-      ? {
-          scheduleNote:
-            stopsAt <= now
-              ? `The contract stopped on ${isoDay(stopsAt)}, so it sends no more invoices.`
-              : `The contract stops on ${isoDay(stopsAt)}: no invoices are listed after that date, and the one on it may differ.`,
-        }
-      : {}),
   };
 }
 
@@ -832,8 +747,8 @@ type PastDueIssue = Extract<HealthIssue, { key: 'invoicePastDue' }>;
 
 /**
  * What needs attention on an account: the dashboard banner's issues, with
- * every past-due invoice rolled into one, and two things billing publishes
- * on the account that the banner doesn't check yet.
+ * every past-due invoice rolled into one, and payment terms about to end,
+ * which the banner doesn't check yet.
  */
 export type AttentionIssue =
   | Exclude<HealthIssue, PastDueIssue>
@@ -844,16 +759,6 @@ export type AttentionIssue =
       amount: number;
       currency: string;
       maxDaysOverdue: number;
-    }
-  | {
-      /** Billing's ContractRenewalDue condition is True. */
-      key: 'contractRenewalDue';
-      severity: 'warning';
-      /** TermEndingSoon, MonthToMonth or StopBlocked. */
-      reason: string;
-      message: string;
-      termEndsAt: string | null;
-      stopsAt: string | null;
     }
   | { key: 'paymentTermsEnding'; severity: 'info'; endsAt: string };
 
@@ -911,19 +816,6 @@ export function summarizeAccountAttention(
       !(skipCardChecks && (issue.key === 'paymentMethod' || issue.key === 'cardExpiry')) &&
       !(partialBaseline && issue.key === 'invoiceUnusual')
   );
-
-  const renewal = summarizeContractRenewal(account);
-  if (renewal?.status === 'True') {
-    const term = account.status?.contract?.term;
-    issues.push({
-      key: 'contractRenewalDue',
-      severity: 'warning',
-      reason: renewal.reason,
-      message: renewal.message,
-      termEndsAt: term?.endsAt ?? null,
-      stopsAt: term?.stopsAt ?? null,
-    });
-  }
 
   const termsEnd = account.status?.paymentArrangement?.endsAt;
   const termsEndMs = Date.parse(termsEnd ?? '');
@@ -1306,157 +1198,5 @@ export function summarizeOrganizationOverview({
       ...(accountsComplete ? [] : (['billingAccounts'] as const)),
       ...(projects ? [] : (['projects'] as const)),
     ],
-  };
-}
-
-/** Billing flags a contract this many days before its term ends (its ContractRenewalNotice). */
-export const CONTRACT_RENEWAL_NOTICE_DAYS = 90;
-
-/** Most contracts listed across the platform. */
-const MAX_CONTRACTS = 50;
-
-/** Why a contract is on the list of those needing a decision. */
-export type ContractDueReason =
-  /** Billing's ContractRenewalDue condition, by its reason. */
-  | 'TermEndingSoon'
-  | 'MonthToMonth'
-  | 'StopBlocked'
-  /** The current term ends within the window. */
-  | 'TermEnding'
-  /** The contract is set to stop within the window. */
-  | 'Stopping'
-  /** A recurring fee's last period ends within the window. */
-  | 'FeeEnding';
-
-const withinWindow = (iso: string | undefined | null, now: Date, days: number) => {
-  const ms = Date.parse(iso ?? '');
-  return !Number.isNaN(ms) && ms > now.getTime() && ms <= now.getTime() + days * DAY_MS;
-};
-
-/**
- * A term without the offer after a stop. That's on the entitlement, which the
- * fleet list doesn't read, so it's left out rather than given as none.
- */
-const withoutOfferAfter = (term: ReturnType<typeof summarizeContractTerm>) => {
-  if (!term) return null;
-  const { offerAfter, offerAfterUrl, ...rest } = term;
-  return rest;
-};
-
-/**
- * One account's contract for the fleet list, from what billing publishes on
- * the account (status.contract), and why it's due, if it is.
- */
-export function summarizeFleetContract(account: BillingAccount, now: Date, withinDays: number) {
-  const contract = account.status?.contract;
-  if (!contract) return null;
-  const orgName = orgNameFromNamespace(account.metadata?.namespace);
-  const name = account.metadata?.name ?? '';
-  const term = withoutOfferAfter(summarizeContractTerm(account, undefined));
-  const renewal = summarizeContractRenewal(account);
-  const discounts = new Map(
-    (account.status?.discounts ?? []).map((discount) => [
-      contractFeeName(discount),
-      discount.percentage,
-    ])
-  );
-  const fees = contract.fees ?? [];
-  // A fee with no end, or whose last period isn't over yet.
-  const isRunning = (fee: (typeof fees)[number]) =>
-    !fee.endsAt || Date.parse(fee.endsAt) > now.getTime();
-  // The recurring fee that ends first, of those still running.
-  const nextFeeEnd = fees
-    .filter((fee) => fee.endsAt && isRunning(fee))
-    .sort((a, b) => (a.endsAt ?? '').localeCompare(b.endsAt ?? ''))[0];
-
-  const reasons: ContractDueReason[] = [];
-  if (renewal?.status === 'True') reasons.push(renewal.reason as ContractDueReason);
-  if (term?.phase !== 'Stopped') {
-    if (withinWindow(term?.stopsAt, now, withinDays)) reasons.push('Stopping');
-    else if (
-      term?.phase === 'InTerm' &&
-      !reasons.includes('TermEndingSoon') &&
-      withinWindow(term.endsAt, now, withinDays)
-    ) {
-      reasons.push('TermEnding');
-    }
-    if (withinWindow(nextFeeEnd?.endsAt, now, withinDays)) reasons.push('FeeEnding');
-  }
-
-  // The date the reasons point at, soonest first, to sort by.
-  const dueDates = [
-    reasons.includes('Stopping') ? term?.stopsAt : undefined,
-    reasons.some((reason) => reason === 'TermEnding' || reason === 'TermEndingSoon')
-      ? term?.endsAt
-      : undefined,
-    reasons.includes('FeeEnding') ? nextFeeEnd?.endsAt : undefined,
-  ].filter((date): date is string => Boolean(date));
-
-  return {
-    orgName,
-    billingAccountName: name,
-    displayName: getBillingAccountDisplayName(account),
-    startsAt: contract.startsAt,
-    started: Date.parse(contract.startsAt) <= now.getTime(),
-    billingDay: contract.billingDayOfMonth,
-    term,
-    renewalDue: renewal,
-    // Each period's recurring fees still running, after their own discounts:
-    // a fee whose last period is over is no longer charged.
-    recurring: recurringTotals(
-      fees.filter(isRunning).map((fee) => ({
-        chargeType: fee.chargeType,
-        interval: fee.interval,
-        quantity: 1,
-        amount: discountedFeeTotal({
-          chargeType: fee.chargeType,
-          amount: Number.parseFloat(fee.amount),
-          quantity: fee.quantity,
-          discount: discounts.get(contractFeeName(fee)) || undefined,
-        }),
-      }))
-    ),
-    usageBilled: contract.usageBilled ?? false,
-    nextFeeEnd: nextFeeEnd?.endsAt
-      ? { name: nextFeeEnd.displayName || nextFeeEnd.name, endsAt: nextFeeEnd.endsAt }
-      : null,
-    dueReasons: reasons,
-    dueDate: dueDates.sort()[0] ?? null,
-    url: billingAccountRoutes.detail(orgName, name),
-  };
-}
-
-/**
- * The platform's contracts: by default those needing a decision (billing's
- * renewal flag, a term or fee ending or a stop within `withinDays`), soonest
- * first; with `all`, every contract.
- */
-export function summarizeFleetContracts(
-  accounts: BillingAccount[],
-  now: Date,
-  { withinDays = CONTRACT_RENEWAL_NOTICE_DAYS, all = false } = {}
-) {
-  const contracts = accounts.flatMap((account) => {
-    const row = summarizeFleetContract(account, now, withinDays);
-    return row ? [row] : [];
-  });
-  const due = contracts.filter((contract) => contract.dueReasons.length > 0);
-  // Due ones first, by the date they're due; a contract already month to
-  // month has no date and comes before them.
-  const listed = (all ? contracts : due).sort(
-    (a, b) =>
-      Number(b.dueReasons.length > 0) - Number(a.dueReasons.length > 0) ||
-      (a.dueDate ?? '').localeCompare(b.dueDate ?? '') ||
-      a.startsAt.localeCompare(b.startsAt)
-  );
-  return {
-    contractCount: contracts.length,
-    dueCount: due.length,
-    withinDays,
-    // Contracts without a term run until they're changed, so only a fee's
-    // end can put one on the list.
-    withoutTerm: contracts.filter((contract) => !contract.term).length,
-    contracts: listed.slice(0, MAX_CONTRACTS),
-    moreContracts: Math.max(0, listed.length - MAX_CONTRACTS),
   };
 }

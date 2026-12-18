@@ -1,4 +1,4 @@
-import { useAccountInvoices, useContractNextInvoice } from '../../hooks';
+import { useAccountInvoices } from '../../hooks';
 import {
   CONTRACT_CURRENCY,
   contractBillingDay,
@@ -12,18 +12,13 @@ import {
   recurringTotals,
   type ContractState,
 } from '../../lib/contract';
-import {
-  contractInvoiceSchedule,
-  upcomingInvoices,
-  type ScheduledInvoice,
-} from '../../lib/contract-schedule';
+import { contractInvoiceSchedule, upcomingInvoices } from '../../lib/contract-schedule';
 import { invoiceForBillingDate } from '../../lib/contract-view';
 import { isInvoicedByBilling } from '../../lib/invoice-drafts';
 import { formatUnitPrice, parseUnitPrice } from '../../lib/invoice-line-values';
 import {
   DEFAULT_SERVICE_PRICING_NAMESPACE,
   formatMoney,
-  getAccountCurrency,
   getEffectiveNetDays,
   indexServicesByRef,
   PAST_INVOICE_STATUS_BADGE,
@@ -56,13 +51,11 @@ import {
 } from '@/resources/request/client';
 import { ACTION_ICONS } from '@/utils/config/icons.config';
 import { billingAccountRoutes } from '@/utils/config/routes.config';
-import { Alert, AlertDescription, AlertTitle } from '@datum-cloud/datum-ui/alert';
 import { Button, LinkButton } from '@datum-cloud/datum-ui/button';
 import { Dialog } from '@datum-cloud/datum-ui/dialog';
 import { Icon } from '@datum-cloud/datum-ui/icons';
 import { Skeleton } from '@datum-cloud/datum-ui/skeleton';
 import { Text } from '@datum-cloud/datum-ui/typography';
-import { i18n } from '@lingui/core';
 import { plural, t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
 import type {
@@ -70,10 +63,8 @@ import type {
   ComMiloapisBillingV1Alpha1BillingEntitlement,
   ComMiloapisBillingV1Alpha1Offer,
 } from '@openapi/billing.miloapis.com/v1alpha1';
-import { CalendarClock, ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** A date as fee details show it, e.g. "Feb 12, 2027" (UTC). */
 const formatDate = (date: Date) =>
@@ -250,20 +241,6 @@ function ContractDates(props: ContractDatesProps) {
           </>
         )}
       </Text>
-      {contract.changeAt ? (
-        <Text size="xs" textColor="warning">
-          <Trans>
-            New fees take effect on{' '}
-            <InlineDate
-              date={contract.changeAt.toISOString()}
-              variant="absolute"
-              format="MMM d, yyyy"
-              timezone="UTC"
-            />
-            , the next billing date.
-          </Trans>
-        </Text>
-      ) : null}
     </div>
   );
 }
@@ -478,16 +455,6 @@ export function InvoicePreviewDialog({
 }) {
   const preview = usePreviewNextInvoiceMutation(orgName, account.metadata?.name ?? '', offerChange);
   const { mutate } = preview;
-  const [now] = useState(() => new Date());
-  // The provider changes the subscription only when a change of fees takes
-  // effect, so its preview of an invoice from then leaves the change out.
-  const {
-    invoice: estimate,
-    changeAt: waitingChangeAt,
-    isLoading: estimateLoading,
-  } = useContractNextInvoice(orgName, account, now);
-  const changeAt = offerChange ? undefined : waitingChangeAt;
-  const changeEstimate = changeAt && estimate && estimate.date >= changeAt ? estimate : undefined;
   useEffect(() => {
     mutate();
   }, [mutate]);
@@ -510,17 +477,6 @@ export function InvoicePreviewDialog({
           }
         />
         <Dialog.Body className="px-5">
-          {changeEstimate && changeAt ? (
-            <ChangeEstimate
-              invoice={changeEstimate}
-              changeAt={changeAt}
-              currency={getAccountCurrency(account)}
-            />
-          ) : changeAt && !estimate && !estimateLoading ? (
-            // Without an estimate (the offer's versions couldn't be read),
-            // billing's preview is shown alone, and said to leave the change out.
-            <ChangeNotice changeAt={changeAt} />
-          ) : null}
           {preview.isPending ? (
             <div className="flex flex-col gap-2" aria-busy="true">
               <Skeleton className="h-5 w-full rounded" />
@@ -774,119 +730,6 @@ const previewUnitPrice = (unitAmount: string, currency: string) =>
   parseUnitPrice(unitAmount) !== null
     ? formatUnitPrice(unitAmount, currency)
     : formatMoney(Number.parseFloat(unitAmount), currency);
-
-/** A billing date in the page's locale, e.g. "Jan 1, 2027" (UTC). */
-const estimateDay = (date: Date) =>
-  date.toLocaleDateString(i18n.locale || 'en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
-
-/**
- * Says a waiting change of fees isn't in billing's preview, for when it
- * can't be estimated: the preview under it is shown on its own.
- */
-function ChangeNotice({ changeAt }: { changeAt: Date }) {
-  const day = estimateDay(changeAt);
-  return (
-    <Alert variant="warning" className="mb-4">
-      <Icon icon={CalendarClock} size={16} className="shrink-0" aria-hidden />
-      <AlertTitle>
-        <Trans>The offer changes on {day}</Trans>
-      </AlertTitle>
-      <AlertDescription>
-        <Trans>
-          Billing makes the change on that day, so the preview below doesn&apos;t include it yet.
-          The portal couldn&apos;t estimate the invoice with the change.
-        </Trans>
-      </AlertDescription>
-    </Alert>
-  );
-}
-
-/**
- * The next invoice as the Offer page's schedule has it, for when a change of
- * fees takes effect on it: the provider makes the change only on that day,
- * so its own preview, under this, is the invoice without it. Each charge
- * with the period it's for; a fee in arrears cut short by the change is
- * charged for the part before it, prorated.
- */
-function ChangeEstimate({
-  invoice,
-  changeAt,
-  currency,
-}: {
-  invoice: ScheduledInvoice;
-  changeAt: Date;
-  /** The account's currency, which its invoices are in. */
-  currency: string;
-}) {
-  const day = estimateDay(changeAt);
-  const money = (amount: number) => formatMoney(amount, currency);
-  return (
-    <div className="mb-4 flex flex-col gap-3 border-b pb-4">
-      <Alert variant="warning">
-        <Icon icon={CalendarClock} size={16} className="shrink-0" aria-hidden />
-        <AlertTitle>
-          <Trans>The offer changes on {day}</Trans>
-        </AlertTitle>
-        <AlertDescription>
-          <Trans>
-            Billing makes the change on that day, so the preview below doesn&apos;t include it yet.
-            This estimate, from the offer&apos;s schedule, does.
-          </Trans>
-        </AlertDescription>
-      </Alert>
-      <ul className="divide-border flex flex-col divide-y">
-        {invoice.charges.map((charge) => {
-          const last = charge.period ? new Date(charge.period.to.getTime() - DAY_MS) : undefined;
-          return (
-            <li
-              key={`${charge.name}-${charge.period?.from.getTime() ?? 0}`}
-              className="flex items-baseline justify-between gap-3 py-1.5">
-              <div className="flex min-w-0 flex-col">
-                <Text size="sm" className="truncate">
-                  {charge.label}
-                </Text>
-                {charge.period && last ? (
-                  <Text size="xs" textColor="muted">
-                    {estimateDay(charge.period.from)} – {estimateDay(last)}
-                    {charge.wholeTotal !== undefined ? (
-                      <>
-                        {' · '}
-                        <Trans>part of the period, prorated</Trans>
-                      </>
-                    ) : null}
-                  </Text>
-                ) : null}
-              </div>
-              <Text size="sm" className="shrink-0 tabular-nums">
-                {money(charge.total)}
-              </Text>
-            </li>
-          );
-        })}
-      </ul>
-      <div className="flex items-baseline justify-between gap-3 border-t pt-2">
-        <Text size="sm" weight="medium">
-          {invoice.billsUsage ? (
-            <Trans>Estimated total before tax, plus usage</Trans>
-          ) : (
-            <Trans>Estimated total before tax</Trans>
-          )}
-        </Text>
-        <Text size="sm" weight="medium" className="tabular-nums">
-          {money(invoice.total)}
-        </Text>
-      </div>
-      <Text size="xs" textColor="muted" className="pt-2">
-        <Trans>The preview as billing has it now, without the change:</Trans>
-      </Text>
-    </div>
-  );
-}
 
 function PreviewResult({ request }: { request: InvoiceRequest }) {
   const status = request.status;

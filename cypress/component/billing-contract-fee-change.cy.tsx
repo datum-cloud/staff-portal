@@ -64,14 +64,9 @@ interface Plan {
   /** The Offer the account is on; its own one by default. */
   offerName?: string;
   nextOffer?: { name: string; from: string };
-  /** A contract around its offer, from before offers had none. */
-  contract?: boolean;
 }
 
-const entitlement = (
-  invoicedByBilling: boolean,
-  { offerName = OFFER, nextOffer, contract = false }: Plan = {}
-) => ({
+const entitlement = (invoicedByBilling: boolean, { offerName = OFFER, nextOffer }: Plan = {}) => ({
   metadata: {
     name: 'halcyon-default',
     namespace: 'organization-halcyon',
@@ -81,7 +76,6 @@ const entitlement = (
     billingAccountRef: { name: 'halcyon-billing' },
     offerRef: { name: offerName },
     ...(nextOffer ? { nextOffer } : {}),
-    ...(contract ? { contract: { startsAt: '2026-09-01T00:00:00Z' } } : {}),
   },
   status: {
     conditions: [{ type: 'InvoiceRun', status: invoicedByBilling ? 'True' : 'False' }],

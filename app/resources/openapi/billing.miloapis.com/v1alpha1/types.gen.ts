@@ -206,214 +206,6 @@ export type ComMiloapisBillingV1Alpha1BillingAccount = {
       type: string;
     }>;
     /**
-     * Contract summarises the contract on the account's BillingEntitlement,
-     * copied with its fees from the contract's published Offer so customers
-     * can see their contract without reading the entitlement or the Offer.
-     * Set from when the contract is added, including before it starts.
-     * Cleared when the account has no contract, or its Offer isn't
-     * published.
-     */
-    contract?: {
-      /**
-       * BillingDay is how the contract chose its billing day, from its
-       * contract.billingDay: StartDate bills on the day it starts, so every
-       * period is whole; InvoiceDay bills on the account's invoice day, and
-       * DayOfMonth on the contract's own billingDayOfMonth, so the first
-       * period runs from the start to the next billing date and is prorated,
-       * and quarterly and annual fees bill in January, April, July and
-       * October, and in January.
-       */
-      billingDay?: 'StartDate' | 'InvoiceDay' | 'DayOfMonth';
-      /**
-       * BillingDayOfMonth is the day of the month the contract bills on: the
-       * day it starts, the account's invoice day for a contract whose
-       * billingDay is InvoiceDay, or its own billingDayOfMonth for one whose
-       * billingDay is DayOfMonth. Months shorter than it bill on their last
-       * day.
-       */
-      billingDayOfMonth: number;
-      /**
-       * Fees are the contract's fixed fees, before discounts: its one-time
-       * fees, such as a setup fee, and its recurring ones, such as a monthly
-       * fee. Discounts on them are listed in status.discounts. A contract
-       * amended after it started omits the one-time fees already charged.
-       */
-      fees?: Array<{
-        /**
-         * Amount is the fee's unit amount as a decimal string in currency (e.g.
-         * "2400.00"). The contract charges it quantity times.
-         */
-        amount: string;
-        /**
-         * BillingTiming is when a Recurring fee is invoiced: InAdvance at the
-         * start of each period, or InArrears at its end, with that period's
-         * usage. Empty for a OneTime fee, which is invoiced when it's charged.
-         */
-        billingTiming?: 'InAdvance' | 'InArrears';
-        /**
-         * ChargeType is OneTime for a fee charged once, when the contract
-         * starts, or Recurring for one charged every interval.
-         */
-        chargeType: ('Usage' | 'OneTime' | 'Recurring') & ('OneTime' | 'Recurring');
-        /**
-         * Currency is the ISO 4217 currency code of amount.
-         */
-        currency: string;
-        /**
-         * Description is the pricing's description of what the fee is for.
-         */
-        description?: string;
-        /**
-         * DisplayName is the fee's label, as invoices show it (e.g. "Setup
-         * fee").
-         */
-        displayName?: string;
-        /**
-         * EndsAt is when a Recurring fee with periods stops: the end of its
-         * last period, on the contract's billing day. Empty when the fee has
-         * no end.
-         */
-        endsAt?: string;
-        /**
-         * Interval is how often a Recurring fee is charged (monthly, quarterly
-         * or annual), so amount is per interval. Empty for a OneTime fee.
-         */
-        interval?: 'monthly' | 'quarterly' | 'annual';
-        /**
-         * Key is the Offer line's key, when it isn't the pricing's name: a fee
-         * staff gave a key, or one at a location. The same pricing is listed
-         * once for each.
-         */
-        key?: string;
-        /**
-         * Location is the Milo Location the fee is supplied at. Empty for one
-         * that isn't at any.
-         */
-        location?: string;
-        /**
-         * Name is the metadata.name of the fee's ServicePricing.
-         */
-        name: string;
-        /**
-         * Periods is how many intervals a Recurring fee is charged for,
-         * counted from startsAt. Empty when the fee has no end.
-         */
-        periods?: number;
-        /**
-         * PricingUnit is what amount is per (e.g. "port"), so the fee reads
-         * "4 port × $300.00". Empty when the quantity is a count of the fee.
-         */
-        pricingUnit?: string;
-        /**
-         * Quantity is how many of the fee the contract charges, so the fee
-         * charged is amount times quantity (e.g. 3 × "1000.00").
-         */
-        quantity?: number;
-        /**
-         * ServicePeriod is a OneTime fee's supply date, from the contract.
-         * Empty when the fee's period is the day it's charged.
-         */
-        servicePeriod?: {
-          /**
-           * End is the last day, as YYYY-MM-DD.
-           */
-          end: string;
-          /**
-           * Start is the first day, as YYYY-MM-DD.
-           */
-          start: string;
-        };
-        /**
-         * ServiceRef is the service the fee is for. Empty for a fee that isn't
-         * for any one service.
-         */
-        serviceRef?: string;
-        /**
-         * SKU is the fee's product code, from its pricing. Empty when it has none.
-         */
-        sku?: string;
-        /**
-         * Tax is how the fee is taxed, from its pricing: the tax code for what
-         * it sells, and whether it's taxable at all. Empty when the pricing
-         * doesn't say, so the billing profile's default applies. What a
-         * customer is charged in tax is on each invoice.
-         */
-        tax?: {
-          /**
-           * Code is the tax engine's code for what this price sells, which sets
-           * the rate it's taxed at. With Stripe Tax it's one of Stripe's tax
-           * codes (e.g. "txcd_10103001" for software as a service). Finance
-           * chooses it. Omitted, the billing profile's default code applies.
-           */
-          code?: string;
-          /**
-           * Taxable is false for a charge that's never taxed, wherever the
-           * customer is. Omitted, the charge is taxable.
-           */
-          taxable?: boolean;
-        };
-      }>;
-      /**
-       * StartsAt is when the contract starts, at midnight UTC: its one-time
-       * fees are charged then, and its monthly fees bill from then.
-       */
-      startsAt: string;
-      /**
-       * Term is how long the contract runs, what happens when it ends, and
-       * where it is now. Empty for a contract without a term.
-       */
-      term?: {
-        /**
-         * AtEnd is what happens when the term ends: MonthToMonth, Renew or
-         * Stop.
-         */
-        atEnd: 'MonthToMonth' | 'Renew' | 'Stop';
-        /**
-         * CurrentTermStartsAt is when the current term started: the contract's
-         * start, or the start of its latest renewal. Month to month or
-         * stopped, it's when the last term started.
-         */
-        currentTermStartsAt: string;
-        /**
-         * EndsAt is when the current term ends. Month to month, it's when the
-         * last term ended. Stopped, it's when the contract stopped.
-         */
-        endsAt: string;
-        /**
-         * Months is the first term's length.
-         */
-        months: number;
-        /**
-         * Phase is InTerm, MonthToMonth or Stopped.
-         */
-        phase: 'InTerm' | 'MonthToMonth' | 'Stopped';
-        /**
-         * RenewMonths is the length of each renewal, when atEnd is Renew.
-         */
-        renewMonths?: number;
-        /**
-         * RenewalDueAt is when the ContractRenewalDue condition turns on for
-         * the current term: ContractRenewalNotice before endsAt. Empty once the
-         * contract has stopped.
-         */
-        renewalDueAt?: string;
-        /**
-         * Renewals counts the renewals so far, when atEnd is Renew.
-         */
-        renewals?: number;
-        /**
-         * StopsAt is when a contract set to stop stops: the term's end, or the
-         * contract's stopsAt once it's month to month.
-         */
-        stopsAt?: string;
-      };
-      /**
-       * UsageBilled is true when the contract also bills usage, at the rates
-       * in its Offer, on top of its fees.
-       */
-      usageBilled?: boolean;
-    };
-    /**
      * Discounts lists the discount on each service pricing in the account's
      * Offer, copied from the Offer's published snapshot so customers can see
      * their discounts without reading the Offer. Set only while at least one
@@ -455,8 +247,8 @@ export type ComMiloapisBillingV1Alpha1BillingAccount = {
     /**
      * InvoiceSchedule is when the account is invoiced, and next will be,
      * copied from its BillingEntitlement so customers can see it. It comes
-     * before spec.paymentTerms.invoiceDayOfMonth and a contract's billing
-     * day. Unset until billing builds the account's invoices, when those say.
+     * before spec.paymentTerms.invoiceDayOfMonth. Unset until billing builds
+     * the account's invoices, when that says.
      */
     invoiceSchedule?: {
       /**
@@ -501,16 +293,9 @@ export type ComMiloapisBillingV1Alpha1BillingAccount = {
      */
     paymentArrangement?: {
       /**
-       * EndsAt is when the arrangement ends, if it has a fixed end. For
-       * terms that end with the contract, it's the contract's stop date once
-       * the contract is set to stop, and empty while it will carry on.
+       * EndsAt is when the arrangement ends, if it has a fixed end.
        */
       endsAt?: string;
-      /**
-       * EndsWithContract is true when the terms last as long as the
-       * account's contract and end when it stops.
-       */
-      endsWithContract?: boolean;
       /**
        * Invoice carries the invoice terms when type is Invoice.
        */
@@ -681,6 +466,130 @@ export type ComMiloapisBillingV1Alpha1BillingAccount = {
        * SKU is the pricing's product code. Empty when it has none.
        */
       sku?: string;
+    }>;
+    /**
+     * Services is what the account has, other than its usage: each Recurring
+     * or OneTime fee on its Offer, where it's supplied and when it renews, so
+     * customers can see it without reading the entitlement or the Offer. One
+     * taken off the Offer stays until the last period it's billed for ends.
+     * Cleared when the account has no published Offer.
+     */
+    services?: Array<{
+      /**
+       * Amount is the price of one, before discount, as a decimal string in
+       * currency (e.g. "2400.00"). The service is charged quantity times it,
+       * every interval for a Recurring one.
+       */
+      amount?: string;
+      /**
+       * BillingTiming is whether a Recurring service is billed at the start of
+       * each period or at its end. Empty for a OneTime one.
+       */
+      billingTiming?: 'InAdvance' | 'InArrears';
+      /**
+       * ChargeType is Recurring for a service charged every interval, or
+       * OneTime for one charged once.
+       */
+      chargeType: ('Usage' | 'OneTime' | 'Recurring') & ('OneTime' | 'Recurring');
+      /**
+       * Currency is the ISO 4217 currency code of amount.
+       */
+      currency: string;
+      /**
+       * Description says what the service is for.
+       */
+      description?: string;
+      /**
+       * DiscountPercentage is the discount off amount, a whole number up to
+       * 100. Empty when it has none.
+       */
+      discountPercentage?: number;
+      /**
+       * DisplayName is what the service is called (e.g. "Colocation Rack"),
+       * without its location.
+       */
+      displayName?: string;
+      /**
+       * EndsAt is when the last period it's billed for ends, once it has an
+       * end.
+       */
+      endsAt?: string;
+      /**
+       * Interval is how often a Recurring service renews: monthly, quarterly
+       * or annual. Empty for a OneTime one.
+       */
+      interval?: 'monthly' | 'quarterly' | 'annual';
+      /**
+       * Key tells the service apart from the account's others. A changed
+       * service keeps it.
+       */
+      key: string;
+      /**
+       * LastBilledPeriod is the last period billed for it. Unset until its
+       * first invoice.
+       */
+      lastBilledPeriod?: {
+        /**
+         * End is when the next period starts.
+         */
+        end: string;
+        /**
+         * Start is when the period starts.
+         */
+        start: string;
+      };
+      /**
+       * Location is where the service is supplied. Unset for one that isn't
+       * at any one place.
+       */
+      location?: {
+        /**
+         * DisplayName is its city (e.g. "Dallas"), as invoices show it, or its
+         * name when it has none.
+         */
+        displayName: string;
+        /**
+         * Name is the metadata.name of the Milo Location (e.g. "us-central-1").
+         */
+        name: string;
+      };
+      /**
+       * NextRenewalAt is when its next period starts, or its first for one
+       * that hasn't started. Unset when it has no more.
+       */
+      nextRenewalAt?: string;
+      /**
+       * PricingUnit is what one of the quantity is (e.g. "rack"). Empty when
+       * the quantity is a count of the service.
+       */
+      pricingUnit?: string;
+      /**
+       * Quantity is how many of the service the account has.
+       */
+      quantity?: number;
+      /**
+       * ServicePeriod is when a OneTime service was, or will be, supplied,
+       * such as an install date. Unset when it's the day it's charged.
+       */
+      servicePeriod?: {
+        /**
+         * End is the last day, as YYYY-MM-DD.
+         */
+        end: string;
+        /**
+         * Start is the first day, as YYYY-MM-DD.
+         */
+        start: string;
+      };
+      /**
+       * ServiceRef is the platform service it belongs to (e.g.
+       * "colocation.datumapis.com"). Empty for one that isn't for any.
+       */
+      serviceRef?: string;
+      /**
+       * StartsAt is when the customer got a Recurring service, at midnight UTC.
+       */
+      startsAt?: string;
     }>;
   };
 };
@@ -892,14 +801,6 @@ export type ComMiloapisBillingV1Alpha1BillingArrangement = {
      * current time, which keeps the record for history.
      */
     endsAt?: string;
-    /**
-     * EndsWithContract ties the terms to the contract on the account's
-     * BillingEntitlement: they stay in effect while the contract runs, in
-     * its term, renewed or month to month, and end when it stops. With
-     * endsAt too, they end at whichever comes first. Only allowed when the
-     * account has a contract. It can be set or cleared at any time.
-     */
-    endsWithContract?: boolean;
     /**
      * Invoice carries the invoice terms. Required when type is Invoice.
      */
@@ -1353,128 +1254,13 @@ export type ComMiloapisBillingV1Alpha1BillingEntitlement = {
       name: string;
     };
     /**
-     * Contract holds the terms of a negotiated contract, such as a bare
-     * metal customer's. Without it, the account's charges start when the
-     * entitlement is created and bill on the 1st of each month.
-     *
-     * A contract can be added to an existing entitlement, usually together
-     * with offerRef, to move an account onto it. The account is billed as
-     * before until the contract starts, and by offerRef from then on. Once
-     * set, a contract can't be removed.
-     *
-     * After a contract starts, changing offerRef amends it: billing
-     * providers apply the new Offer from the account's next billing date,
-     * so the current month is billed as agreed.
-     */
-    contract?: {
-      /**
-       * BillingDay is the day of the month the contract bills on.
-       *
-       * StartDate, the default, bills on the day it starts, so every period
-       * is a full one: a contract starting on the 15th bills the 15th to the
-       * 15th.
-       *
-       * DayOfMonth bills on billingDayOfMonth, and works as InvoiceDay does,
-       * below, on that day instead of the account's invoice day.
-       *
-       * InvoiceDay bills on the account's invoice day (its payment terms'
-       * invoiceDayOfMonth, the 1st under the standard terms), like an account
-       * without a contract. The first period runs from the start to the next
-       * invoice day, and its recurring fees are prorated: a monthly fee on a
-       * contract starting on the 15th is charged for the 15th to the 1st,
-       * then for whole months. Quarterly and annual fees bill on the invoice
-       * day of January, April, July and October, and of January, so their
-       * first period runs to the next of those. A fee with periods runs for
-       * that many whole periods after the prorated one.
-       *
-       * Immutable.
-       */
-      billingDay?: 'StartDate' | 'InvoiceDay' | 'DayOfMonth';
-      /**
-       * BillingDayOfMonth is the day of the month, 1 to 28, a contract whose
-       * billingDay is DayOfMonth bills on. Required then, and not allowed
-       * otherwise. Immutable.
-       */
-      billingDayOfMonth?: number;
-      /**
-       * StartsAt is when the contract starts, at midnight UTC. The Offer's
-       * charges start on this day, so a one-time setup fee is charged then,
-       * and, when billingDay is StartDate, monthly charges bill on this day
-       * of each month: a contract starting on the 18th bills on the 18th, and
-       * one starting on the 29th, 30th or 31st bills on the last day of
-       * shorter months.
-       *
-       * When the contract is set, it may be up to a year ahead, or up to 31
-       * days in the past. A contract set after its start moves the account
-       * onto its Offer straight away, and its recurring fees are still
-       * charged from startsAt: billing providers that can't start charging
-       * in the past, such as OpenMeter, charge the days in between on the
-       * first invoice, as part of each fee's first period. The account's
-       * usage before it's moved stays on its previous Offer. A contract
-       * can't start in the past when that Offer charges recurring fees,
-       * which would charge the same days twice.
-       *
-       * Immutable.
-       */
-      startsAt: string;
-      /**
-       * Term is how long the contract runs and what happens when it ends.
-       * Without one, the contract runs until it's changed.
-       */
-      term?: {
-        /**
-         * AtEnd is what happens when the term ends. MonthToMonth, the default,
-         * carries the contract on at the same prices until someone decides
-         * otherwise. Renew starts another term of renewMonths. Stop stops the
-         * contract's charges and moves the account onto offerAfterRef.
-         */
-        atEnd?: 'MonthToMonth' | 'Renew' | 'Stop';
-        /**
-         * Months is the term's length. It's counted the way a fee's periods
-         * are, so the term ends on a billing date: from startsAt, or, for a
-         * contract billed on the invoice day, from its first billing date, so
-         * the prorated first period isn't counted. It must be a whole number
-         * of every recurring fee's interval in the Offer.
-         */
-        months: number;
-        /**
-         * OfferAfterRef is the Offer the account moves onto when the contract
-         * stops. Required when atEnd is Stop, and not allowed otherwise. It
-         * must be a published Offer with no one-time fees. At the stop, billing
-         * sets offerRef to it.
-         */
-        offerAfterRef?: {
-          /**
-           * Name of the Offer.
-           */
-          name: string;
-        };
-        /**
-         * RenewMonths is the length of each renewal, when atEnd is Renew.
-         * Defaults to months. Renewals are counted from the contract's start,
-         * so they end on its billing day.
-         */
-        renewMonths?: number;
-        /**
-         * StopsAt is when a contract that's already running month to month
-         * stops, at midnight UTC. Only allowed once the term has ended, and
-         * then required when atEnd is Stop: a contract in its term stops at
-         * the term's end. It must be a billing date on or after the contract's
-         * next one, and end the period of every quarterly and annual fee billed
-         * in advance.
-         */
-        stopsAt?: string;
-      };
-    };
-    /**
      * InvoiceDay is the day of the month, 1 to 28, the account is invoiced
      * on once billing builds its invoices. Billing sets it from the first
      * day the account uses anything, committed or usage, moving the 29th
      * to the 31st to the 1st. It stays fixed after that: staff can move it
      * as an exception. The next invoice is then the first time the new day
      * comes round, and covers the days since the last one. Once set, it
-     * can't be removed. It replaces contract.billingDay and
-     * billingDayOfMonth, which billing providers read until then.
+     * can't be removed.
      */
     invoiceDay?: number;
     /**
@@ -1604,7 +1390,7 @@ export type ComMiloapisBillingV1Alpha1BillingEntitlement = {
     offers?: Array<{
       /**
        * From is when the Offer started applying to the account. It can be
-       * before MadeAt, for a contract that starts in the past.
+       * before MadeAt, for an Offer that applies from a day gone by.
        */
       from: string;
       /**
@@ -2947,11 +2733,14 @@ export type ComMiloapisBillingV1Alpha1InvoiceList = {
  *
  * An InvoiceRequest asks the invoicing provider about a billing account's
  * fixed charges: the one-time and recurring charges of its Offer, such as
- * a contract's setup fee and monthly fee. Usage isn't covered. Staff use a
- * Preview to check a new contract's billing before it starts: it reports
- * the first invoice's lines without creating anything. An Issue asks the
- * provider to invoice the charges now, for providers that wait for the end
- * of the billing cycle.
+ * a setup fee and a monthly fee. Usage isn't covered. Staff use a Preview
+ * to check an account's next invoice: it reports the invoice's lines
+ * without creating anything. An Issue asks the provider to invoice the
+ * charges now, for providers that wait for the end of the billing cycle.
+ *
+ * For an account billing invoices, a Preview is its upcoming invoice, usage
+ * so far included, worked out by the code that builds the invoice itself,
+ * with any spec.offerChange made.
  *
  * Invoices themselves stay provider-written: an Issue request leads the
  * provider to create one, which status.invoiceRef then names. Each
@@ -2986,39 +2775,6 @@ export type ComMiloapisBillingV1Alpha1InvoiceRequest = {
       name: string;
     };
     /**
-     * ContractDraft, on a Preview, previews the first invoice of a contract
-     * that isn't published yet, instead of what the account is billed
-     * for now. Its Offer must be a contract Offer for this billing account,
-     * labelled with ContractBillingAccountLabel and
-     * ContractOrganizationLabel, usually still at launch stage Draft.
-     */
-    contractDraft?: {
-      /**
-       * BillingDay is the day of the month it would bill on, as
-       * BillingContract.BillingDay. Defaults to StartDate.
-       */
-      billingDay?: 'StartDate' | 'InvoiceDay' | 'DayOfMonth';
-      /**
-       * BillingDayOfMonth is the day it would bill on when billingDay is
-       * DayOfMonth, as BillingContract.BillingDayOfMonth.
-       */
-      billingDayOfMonth?: number;
-      /**
-       * OfferRef names the contract's Offer.
-       */
-      offerRef: {
-        /**
-         * Name of the Offer.
-         */
-        name: string;
-      };
-      /**
-       * StartsAt is when the contract would start, at midnight UTC, as
-       * BillingContract.StartsAt.
-       */
-      startsAt: string;
-    };
-    /**
      * Draft, on a Preview, also leaves the invoice as a draft in the
      * invoicing provider's own system, for staff to open there: with Stripe,
      * a draft invoice in the Stripe dashboard. The draft is never finalized
@@ -3047,13 +2803,17 @@ export type ComMiloapisBillingV1Alpha1InvoiceRequest = {
        * OfferRef names the Offer.
        */
       offerRef: {
+        /**
+         * Name of the Offer.
+         */
         name: string;
       };
     };
   };
   /**
    * InvoiceRequestStatus defines the observed state of an InvoiceRequest.
-   * Written only by the invoicing provider.
+   * Written by the invoicing provider, and by billing for an account it
+   * invoices.
    */
   status?: {
     /**
@@ -3121,6 +2881,117 @@ export type ComMiloapisBillingV1Alpha1InvoiceRequest = {
        */
       url: string;
     };
+    /**
+     * InvoiceDate is the date of the invoice a Preview shows, for an account
+     * billing invoices.
+     */
+    invoiceDate?: string;
+    /**
+     * InvoiceLines are the invoice's lines as billing builds them, staff's
+     * included, for an account it invoices. The invoicing provider works out
+     * their tax, and completes lines, tax and the totals from them.
+     */
+    invoiceLines?: Array<{
+      /**
+       * AddedBy is who added a Staff line, or last changed it. Billing sets
+       * it from the request. Like the note, it stays on the draft.
+       */
+      addedBy?: string;
+      /**
+       * Amount is the line's amount before its discount. On a Staff line it's
+       * quantity × unitAmount, which billing works out.
+       */
+      amount: string;
+      /**
+       * Description is what the customer sees on the line.
+       */
+      description: string;
+      /**
+       * Discount is what comes off Amount. Unset is none. On a Staff line
+       * it's worked out from discountPercent.
+       */
+      discount?: string;
+      /**
+       * DiscountPercent, on a Staff line, is a percentage off it, more than 0
+       * and up to 100, with up to two decimal places (e.g. "10"). Billing
+       * works out discount from it, which must come to whole cents.
+       */
+      discountPercent?: string;
+      /**
+       * Location is the Milo Location the line's service is supplied at, when
+       * it's at one. The description says where that is. A line whose
+       * servicePricing is taxed at the facility is taxed there. On a Staff
+       * line it's one of those the servicePricing is sold at, and required
+       * when it lists any.
+       */
+      location?: string;
+      /**
+       * Note is for staff only, such as why a Staff line was added. It
+       * stays on the draft and isn't copied to the customer's Invoice.
+       */
+      note?: string;
+      /**
+       * Period is what the line bills for: a service's period, or a usage
+       * period. Every billing line has one. On a Staff line it's the service
+       * period, in whole UTC days, and defaults to the account's current
+       * billing period.
+       */
+      period?: {
+        /**
+         * End is when the next period starts.
+         */
+        end: string;
+        /**
+         * Start is when the period starts.
+         */
+        start: string;
+      };
+      /**
+       * Quantity is how many, or how much was used, as a decimal string.
+       */
+      quantity?: string;
+      /**
+       * Rate is the rate of a usage line's price, when the price has one per
+       * dimension value, as "<dimension>=<value>", such as "region=us-east".
+       * Unset for the catch-all rate and a price with one rate.
+       */
+      rate?: string;
+      /**
+       * ServiceKey is the key of the Offer line the line bills, or the
+       * service its usage was under.
+       */
+      serviceKey?: string;
+      /**
+       * ServicePricing is the name of the ServicePricing the line is priced
+       * from, when it is. On a Staff line, a OneTime or Recurring one from the
+       * price list; without it the line is a custom item.
+       */
+      servicePricing?: string;
+      /**
+       * SKU is the product's SKU, for reporting. Never shown to the
+       * customer.
+       */
+      sku?: string;
+      /**
+       * Source is where the line comes from.
+       */
+      source: 'Service' | 'Usage' | 'Credit' | 'Staff';
+      /**
+       * TaxCode is the line's tax code. On a Staff line it defaults to the
+       * servicePricing's, and NontaxableTaxCode, for a line that's never
+       * taxed, needs a note saying why unless the servicePricing has it.
+       */
+      taxCode?: string;
+      /**
+       * Unit is what the quantity counts, such as "vcpu-hour".
+       */
+      unit?: string;
+      /**
+       * UnitAmount is the price of one unit, when the line has one. On a
+       * Staff line it defaults to the servicePricing's amount.
+       */
+      unitAmount?: string;
+    }>;
     /**
      * InvoiceRef references the Invoice an Issue request created, once the
      * provider has recorded it.
@@ -3693,8 +3564,8 @@ export type ComMiloapisBillingV1Alpha1Offer = {
        * BillingTiming is when a Recurring fee is invoiced: InArrears at the
        * end of each period with that period's usage, or InAdvance at its
        * start. Unset, the fee is billed in advance, as every fee was before
-       * this field existed; the staff portal sets InArrears on new contract
-       * fees unless staff choose in advance. Only allowed on a Recurring
+       * this field existed; the staff portal sets InArrears on a customer's
+       * own fees unless staff choose in advance. Only allowed on a Recurring
        * pricing: a OneTime fee is always invoiced when it's charged and usage
        * at the end of the period, and the Offer controller won't publish an
        * Offer that sets it on either.
@@ -3721,8 +3592,8 @@ export type ComMiloapisBillingV1Alpha1Offer = {
        * A line with the same key on the next version is the same service,
        * and keeps its billing history. Defaults to the pricing's name, with
        * "-" and its location when it has one. Two lines on an Offer can't have
-       * the same key. Staff set it on contract fees, whose pricings get a new name on
-       * every amendment, so the fee keeps its key.
+       * the same key. Staff set it on a customer's own fees, whose pricings get
+       * a new name on every change, so the fee keeps its key.
        */
       key?: string;
       /**
@@ -3752,7 +3623,7 @@ export type ComMiloapisBillingV1Alpha1Offer = {
       parentKey?: string;
       /**
        * Periods is how many of its intervals a Recurring fee is charged for,
-       * counted from the contract's start: 36 on a monthly fee is three
+       * counted from the service's start: 36 on a monthly fee is three
        * years, and 4 on an annual fee is four. The fee stops after its last
        * period. Unset, it's charged for as long as the account is on the
        * Offer. Only allowed on a Recurring pricing: the Offer controller
@@ -3855,7 +3726,7 @@ export type ComMiloapisBillingV1Alpha1Offer = {
       parentKey?: string;
       /**
        * Periods is how many of its intervals a Recurring fee is charged for,
-       * counted from the contract's start, captured from the reference when
+       * counted from the service's start, captured from the reference when
        * the Offer becomes GA. Unset when the fee has no end.
        */
       periods?: number;
@@ -4018,8 +3889,8 @@ export type ComMiloapisBillingV1Alpha1Offer = {
          * ServiceRef is the canonical service identifier (e.g.
          * "compute.datumapis.com"). Required for Usage pricings, where it names
          * the service that owns the meter. Optional for OneTime and Recurring
-         * fees, which needn't be for any one service, such as a contract's
-         * setup or support fee; when set, it must name a Service.
+         * fees, which needn't be for any one service, such as a setup or
+         * support fee; when set, it must name a Service.
          */
         serviceRef?: string;
         /**
@@ -5316,8 +5187,8 @@ export type ComMiloapisBillingV1Alpha1ServicePricing = {
    * fixed amount. Providers read the Offer's snapshot of this shape,
    * distinguished by chargeType.
    *
-   * A OneTime or Recurring pricing is a fee, such as a contract's setup or
-   * monthly fee. A fee may name a service and a pricingUnit, and an Offer
+   * A OneTime or Recurring pricing is a fee, such as a setup or monthly
+   * fee. A fee may name a service and a pricingUnit, and an Offer
    * charges it as many times as its reference's quantity.
    *
    * A pricing with basedOn is a customer's own price: a copy of the list
@@ -5458,8 +5329,8 @@ export type ComMiloapisBillingV1Alpha1ServicePricing = {
      * ServiceRef is the canonical service identifier (e.g.
      * "compute.datumapis.com"). Required for Usage pricings, where it names
      * the service that owns the meter. Optional for OneTime and Recurring
-     * fees, which needn't be for any one service, such as a contract's
-     * setup or support fee; when set, it must name a Service.
+     * fees, which needn't be for any one service, such as a setup or
+     * support fee; when set, it must name a Service.
      */
     serviceRef?: string;
     /**

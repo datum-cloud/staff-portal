@@ -1,13 +1,10 @@
 import {
   billingCycleTerms,
   CONTRACT_BILLING_ACCOUNT_LABEL,
-  CONTRACT_STARTED_ANNOTATION,
   CONTRACT_STARTS_AT_ANNOTATION,
-  CONTRACT_STOPPED_ANNOTATION,
   draftPublishProblem,
   isContractDraft,
   withDraftSnapshot,
-  OFFER_CHANGE_AT_ANNOTATION,
   contractOfferPlan,
   contractResourceNames,
   contractStartFromDate,
@@ -92,18 +89,11 @@ const usage = (name: string): Snapshot => ({
   spec: { chargeType: 'Usage', currency: 'USD', serviceRef: 'compute.miloapis.com' },
 });
 
-const entitlement = (
-  startsAt: string | undefined,
-  extra: Partial<ComMiloapisBillingV1Alpha1BillingEntitlement> = {}
-) =>
+/** An account on a catalog Offer. */
+const entitlement = () =>
   ({
-    metadata: { name: 'acme', ...extra.metadata },
-    spec: {
-      billingAccountRef: { name: 'acme' },
-      offerRef: { name: 'contract' },
-      ...(startsAt ? { contract: { startsAt } } : {}),
-    },
-    status: extra.status,
+    metadata: { name: 'acme' },
+    spec: { billingAccountRef: { name: 'acme' }, offerRef: { name: 'contract' } },
   }) as ComMiloapisBillingV1Alpha1BillingEntitlement;
 
 describe('discounts', () => {
@@ -158,22 +148,6 @@ describe('billingCycleTerms', () => {
       period: { start: '2026-12-01T00:00:00Z', end: '2027-01-01T00:00:00Z' },
     };
     expect(billingCycleTerms(scheduled, { startsAt, started: true })).toBe(scheduled);
-  });
-
-  it("goes back to the account's terms once the contract has stopped", () => {
-    const contract = getContractState(
-      {
-        metadata: { annotations: { [CONTRACT_STOPPED_ANNOTATION]: '2026-12-10T00:00:00Z' } },
-        spec: {
-          billingAccountRef: { name: 'acme' },
-          offerRef: { name: 'payg' },
-          contract: { startsAt: '2026-11-10T00:00:00Z' },
-        },
-      },
-      new Date('2026-12-16T00:00:00Z')
-    );
-    expect(contract).toMatchObject({ started: true, stopped: true });
-    expect(billingCycleTerms(terms, contract)).toBe(terms);
   });
 
   it("keeps the account's terms before the contract starts, or without one", () => {
@@ -257,7 +231,7 @@ describe('the day an offer applies from', () => {
 
   it('is today at the earliest for an account billing does not invoice, and a year ahead at most', () => {
     expect(earliestOfferFrom(null, now)).toEqual(day('2026-11-03'));
-    expect(earliestOfferFrom(entitlement(undefined), now)).toEqual(day('2026-11-03'));
+    expect(earliestOfferFrom(entitlement(), now)).toEqual(day('2026-11-03'));
     expect(offerFromProblem(day('2027-11-03'), null, now)).toBeNull();
     expect(offerFromProblem(day('2027-11-06'), null, now)).toBe('too-far');
   });
@@ -330,58 +304,32 @@ describe('an offer of its own, without a contract', () => {
 });
 
 describe('getContractState', () => {
-  it('is null without a contract', () => {
-    expect(getContractState(entitlement(undefined), now)).toBeNull();
+  it('is null without an offer of its own', () => {
+    expect(getContractState(entitlement(), now)).toBeNull();
     expect(getContractState(null, now)).toBeNull();
   });
 
-  it('reads a contract billed on a day of its own', () => {
-    const own = entitlement('2026-12-03T00:00:00Z');
-    own.spec!.contract = { ...own.spec!.contract!, billingDay: 'DayOfMonth', billingDayOfMonth: 1 };
-    const state = getContractState(own, now);
-    expect(state).toMatchObject({ billingDay: 'DayOfMonth', billingDayOfMonth: 1 });
-    expect(contractInvoiceDay(state, { invoiceDayOfMonth: 15 })).toBe(1);
-    expect(contractInvoiceDay({ billingDay: 'InvoiceDay' }, { invoiceDayOfMonth: 15 })).toBe(15);
-    expect(contractInvoiceDay({ billingDay: 'StartDate' }, { invoiceDayOfMonth: 15 })).toBe(
-      undefined
-    );
+  it("bills on the account's invoice day, or a day of its own", () => {
+    const own = getContractState(ownOffers(), now);
+    expect(contractInvoiceDay(own, { invoiceDayOfMonth: 15 })).toBe(1);
+    const spec = {
+      billingAccountRef: { name: 'acme' },
+      offerRef: { name: 'contract-acme-2' },
+      invoiceDay: undefined,
+    };
+    const onInvoiceDay = getContractState(ownOffers({ spec }), now);
+    expect(onInvoiceDay).toMatchObject({ billingDay: 'InvoiceDay' });
+    expect(contractInvoiceDay(onInvoiceDay, { invoiceDayOfMonth: 15 })).toBe(15);
   });
 
-  it('has not started before its start date', () => {
-    const state = getContractState(entitlement('2026-12-01T00:00:00Z'), now);
+  it('has not started before the day it applies from', () => {
+    const offers = [
+      { name: 'payg-v7', from: '2026-08-04T00:00:00Z' },
+      { name: 'contract-acme-2', from: '2026-12-01T00:00:00Z' },
+    ];
+    const state = getContractState(ownOffers({ status: { offers } }), now);
     expect(state?.started).toBe(false);
     expect(state?.startsAt.toISOString()).toBe('2026-12-01T00:00:00.000Z');
-  });
-
-  it('has started once the provider says so, or its day has come', () => {
-    expect(getContractState(entitlement('2026-11-03T00:00:00Z'), now)?.started).toBe(true);
-    const marked = entitlement('2026-12-01T00:00:00Z', {
-      metadata: { annotations: { [CONTRACT_STARTED_ANNOTATION]: '2026-12-01T00:00:00Z' } },
-    });
-    expect(getContractState(marked, now)?.started).toBe(true);
-  });
-
-  it('reports a scheduled amendment only while the provider holds it', () => {
-    const scheduled = entitlement('2026-10-18T00:00:00Z', {
-      metadata: { annotations: { [OFFER_CHANGE_AT_ANNOTATION]: '2026-11-18T00:00:00Z' } },
-      status: {
-        conditions: [
-          {
-            type: 'OpenMeterSubscriptionSynced',
-            status: 'True',
-            reason: 'OfferChangeScheduled',
-            message: '',
-            lastTransitionTime: '2026-11-03T00:00:00Z',
-          },
-        ],
-      },
-    });
-    expect(getContractState(scheduled, now)?.changeAt?.toISOString()).toBe(
-      '2026-11-18T00:00:00.000Z'
-    );
-
-    const done = { ...scheduled, status: { conditions: [] } };
-    expect(getContractState(done, now)?.changeAt).toBeUndefined();
   });
 });
 
