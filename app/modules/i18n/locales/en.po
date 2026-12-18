@@ -2216,8 +2216,8 @@ msgstr "Can't go below {floor} here"
 #: app/routes/admin/offer/create.tsx:190
 #: app/routes/admin/offer/detail.tsx:436
 #: app/routes/admin/offer/detail.tsx:449
-#: app/routes/admin/price-list/edit.tsx:163
-#: app/routes/admin/price-list/edit.tsx:246
+#: app/routes/admin/price-list/edit.tsx:166
+#: app/routes/admin/price-list/edit.tsx:249
 #: app/routes/admin/service-catalog/detail/consumers.tsx:266
 #: app/routes/admin/service-catalog/detail/consumers.tsx:305
 #: app/routes/customer/fraud/index.tsx:195
@@ -2381,7 +2381,7 @@ msgstr "Changes"
 msgid "Changes apply to the terms currently on the account."
 msgstr "Changes apply to the terms currently on the account."
 
-#: app/routes/admin/price-list/edit.tsx:149
+#: app/routes/admin/price-list/edit.tsx:152
 msgid "Changes go to a draft. Publish makes them live on the pricing page. Prices come from the default Offer and cannot be changed here."
 msgstr "Changes go to a draft. Publish makes them live on the pricing page. Prices come from the default Offer and cannot be changed here."
 
@@ -3888,7 +3888,7 @@ msgstr "Draft offer, not published"
 msgid "Draft offer's first invoice"
 msgstr "Draft offer's first invoice"
 
-#: app/routes/admin/price-list/edit.tsx:123
+#: app/routes/admin/price-list/edit.tsx:126
 msgid "Draft saved"
 msgstr "Draft saved"
 
@@ -4009,9 +4009,9 @@ msgid "Edit offer"
 msgstr "Edit offer"
 
 #: app/routes/admin/price-list/edit.tsx:46
-#: app/routes/admin/price-list/edit.tsx:146
-#: app/routes/admin/price-list/edit.tsx:288
-#: app/routes/admin/price-list/edit.tsx:304
+#: app/routes/admin/price-list/edit.tsx:149
+#: app/routes/admin/price-list/edit.tsx:291
+#: app/routes/admin/price-list/edit.tsx:307
 msgid "Edit price list"
 msgstr "Edit price list"
 
@@ -5670,7 +5670,7 @@ msgstr "Latest fraud evaluation for this user"
 msgid "Launch stage"
 msgstr "Launch stage"
 
-#: app/routes/admin/price-list/edit.tsx:258
+#: app/routes/admin/price-list/edit.tsx:261
 msgid "Leave"
 msgstr "Leave"
 
@@ -5690,7 +5690,7 @@ msgstr "Leave it empty for a credit that doesn't expire."
 msgid "Leave it empty for the account's payment terms."
 msgstr "Leave it empty for the account's payment terms."
 
-#: app/routes/admin/price-list/edit.tsx:256
+#: app/routes/admin/price-list/edit.tsx:259
 msgid "Leave without saving?"
 msgstr "Leave without saving?"
 
@@ -6518,7 +6518,7 @@ msgstr "No DNS zones found."
 msgid "No domains found."
 msgstr "No domains found."
 
-#: app/routes/admin/price-list/edit.tsx:308
+#: app/routes/admin/price-list/edit.tsx:311
 msgid "No draft yet"
 msgstr "No draft yet"
 
@@ -8181,7 +8181,7 @@ msgstr "Preview first invoice"
 msgid "Preview next invoice"
 msgstr "Preview next invoice"
 
-#: app/routes/admin/price-list/edit.tsx:220
+#: app/routes/admin/price-list/edit.tsx:223
 msgid "Preview of the saved draft"
 msgstr "Preview of the saved draft"
 
@@ -8414,8 +8414,8 @@ msgstr "Public title"
 #: app/features/billing/components/price-list/price-list-draft-alert.tsx:87
 #: app/routes/admin/offer/detail.tsx:363
 #: app/routes/admin/offer/detail.tsx:435
-#: app/routes/admin/price-list/edit.tsx:174
-#: app/routes/admin/price-list/edit.tsx:245
+#: app/routes/admin/price-list/edit.tsx:177
+#: app/routes/admin/price-list/edit.tsx:248
 msgid "Publish"
 msgstr "Publish"
 
@@ -8432,7 +8432,7 @@ msgid "Publish the offer?"
 msgstr "Publish the offer?"
 
 #: app/features/billing/components/price-list/price-list-draft-alert.tsx:85
-#: app/routes/admin/price-list/edit.tsx:239
+#: app/routes/admin/price-list/edit.tsx:242
 msgid "Publish the price list?"
 msgstr "Publish the price list?"
 
@@ -8460,7 +8460,7 @@ msgid "Published, they apply when the offer starts."
 msgstr "Published, they apply when the offer starts."
 
 #: app/features/billing/components/price-list/price-list-draft-alert.tsx:35
-#: app/routes/admin/price-list/edit.tsx:139
+#: app/routes/admin/price-list/edit.tsx:142
 msgid "Published. The pricing page shows it within a few minutes."
 msgstr "Published. The pricing page shows it within a few minutes."
 
@@ -8694,7 +8694,7 @@ msgstr "Release this invoice?"
 msgid "Released"
 msgstr "Released"
 
-#: app/routes/admin/price-list/edit.tsx:198
+#: app/routes/admin/price-list/edit.tsx:201
 msgid "Reload"
 msgstr "Reload"
 
@@ -8983,7 +8983,7 @@ msgid "Save"
 msgstr "Save"
 
 #: app/features/billing/components/contract-editor/contract-editor.tsx:546
-#: app/routes/admin/price-list/edit.tsx:171
+#: app/routes/admin/price-list/edit.tsx:174
 msgid "Save as draft"
 msgstr "Save as draft"
 
@@ -8995,7 +8995,7 @@ msgstr "Save draft"
 msgid "Save line"
 msgstr "Save line"
 
-#: app/routes/admin/price-list/edit.tsx:224
+#: app/routes/admin/price-list/edit.tsx:227
 msgid "Save to update the preview."
 msgstr "Save to update the preview."
 
@@ -9003,7 +9003,7 @@ msgstr "Save to update the preview."
 msgid "Saved {saved}."
 msgstr "Saved {saved}."
 
-#: app/routes/admin/price-list/edit.tsx:192
+#: app/routes/admin/price-list/edit.tsx:195
 msgid "Saving here would overwrite their work, so it's off. Reload to see the latest. Your unsaved changes on this page are lost."
 msgstr "Saving here would overwrite their work, so it's off. Reload to see the latest. Your unsaved changes on this page are lost."
 
@@ -9743,7 +9743,7 @@ msgstr "someone"
 msgid "Someone changed this invoice while you were looking at it. Check it again, then send it."
 msgstr "Someone changed this invoice while you were looking at it. Check it again, then send it."
 
-#: app/routes/admin/price-list/edit.tsx:184
+#: app/routes/admin/price-list/edit.tsx:187
 msgid "Someone discarded this draft after you opened it"
 msgstr "Someone discarded this draft after you opened it"
 
@@ -9755,7 +9755,7 @@ msgstr "Someone else changed or removed this line. Close this and look at the in
 msgid "Someone else changed or removed this line. Look at the invoice again."
 msgstr "Someone else changed or removed this line. Look at the invoice again."
 
-#: app/routes/admin/price-list/edit.tsx:186
+#: app/routes/admin/price-list/edit.tsx:189
 msgid "Someone saved this draft after you opened it"
 msgstr "Someone saved this draft after you opened it"
 
@@ -9858,7 +9858,7 @@ msgstr "Stale"
 msgid "Standard offer"
 msgstr "Standard offer"
 
-#: app/routes/admin/price-list/edit.tsx:319
+#: app/routes/admin/price-list/edit.tsx:322
 msgid "Start a draft"
 msgstr "Start a draft"
 
@@ -9867,7 +9867,7 @@ msgstr "Start a draft"
 msgid "Start date"
 msgstr "Start date"
 
-#: app/routes/admin/price-list/edit.tsx:310
+#: app/routes/admin/price-list/edit.tsx:313
 msgid "Start one from the public price list. Nothing changes until you publish."
 msgstr "Start one from the public price list. Nothing changes until you publish."
 
@@ -9981,7 +9981,7 @@ msgstr "State or region is too long (128 characters max)"
 msgid "Status"
 msgstr "Status"
 
-#: app/routes/admin/price-list/edit.tsx:259
+#: app/routes/admin/price-list/edit.tsx:262
 msgid "Stay"
 msgstr "Stay"
 
@@ -10457,7 +10457,7 @@ msgid "The price list is incomplete"
 msgstr "The price list is incomplete"
 
 #: app/features/billing/components/price-list/price-list-draft-alert.tsx:86
-#: app/routes/admin/price-list/edit.tsx:243
+#: app/routes/admin/price-list/edit.tsx:246
 msgid "The pricing page, the cloud portal, datumctl and Patch show the new layout within a few minutes. Prices don't change."
 msgstr "The pricing page, the cloud portal, datumctl and Patch show the new layout within a few minutes. Prices don't change."
 
@@ -11514,11 +11514,11 @@ msgstr "You do not have permission to view service configurations."
 msgid "You're here:"
 msgstr "You're here:"
 
-#: app/routes/admin/price-list/edit.tsx:257
+#: app/routes/admin/price-list/edit.tsx:260
 msgid "Your changes since the last save are lost. The saved draft stays."
 msgstr "Your changes since the last save are lost. The saved draft stays."
 
-#: app/routes/admin/price-list/edit.tsx:242
+#: app/routes/admin/price-list/edit.tsx:245
 msgid "Your unsaved changes are saved first. The pricing page, the cloud portal, datumctl and Patch show the new layout within a few minutes. Prices don't change."
 msgstr "Your unsaved changes are saved first. The pricing page, the cloud portal, datumctl and Patch show the new layout within a few minutes. Prices don't change."
 

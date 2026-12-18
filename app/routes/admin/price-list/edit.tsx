@@ -89,8 +89,11 @@ function DraftEditor({
   // so ours can't silently write over theirs (the save gets a 409 instead).
   const sync = draftSync(saved, live);
   const draft = sync.kind === 'refreshed' ? sync.draft : saved;
-  // Publishing deletes the draft on purpose; that isn't someone else's doing.
-  const conflict = !leaving && (sync.kind === 'changed' || sync.kind === 'discarded');
+  // Neither is a conflict: publishing deletes the draft on purpose, and while
+  // our own save is in flight the cache already holds its result before
+  // `saved` catches up.
+  const conflict =
+    !leaving && !save.isPending && (sync.kind === 'changed' || sync.kind === 'discarded');
 
   const dirty = !sameSpec(working, draft.spec);
   const options = useMemo(() => allPriceOptions(draft, publicList), [draft, publicList]);
