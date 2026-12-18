@@ -93,3 +93,27 @@ describe('MiloMobileMenu — nested plugin children', () => {
     cy.get('[role="dialog"] [aria-current="page"]').should('have.length', 1);
   });
 });
+
+describe('MiloMobileMenu — Operations rows follow the desktop rail', () => {
+  const dialog = () => cy.get('[role="dialog"]');
+
+  beforeEach(() => {
+    cy.viewport(390, 844);
+  });
+
+  it('lists only Infrastructure under Operations on a plugin page', () => {
+    mountAt(`${MOUNT}/inventory`);
+
+    childLink('Inventory').should('exist');
+    dialog().contains('a', 'Email Activity').should('not.exist');
+    dialog().find('a[href="/operations/activity"]').should('have.length', 1); // the section header only
+  });
+
+  it('lists Activity, Email Activity and Infrastructure elsewhere', () => {
+    mountAt('/operations/email-activity');
+
+    dialog().contains('a', 'Email Activity').should('exist');
+    dialog().find('a[href="/operations/activity"]').should('have.length', 2);
+    childLink('Inventory').should('exist');
+  });
+});

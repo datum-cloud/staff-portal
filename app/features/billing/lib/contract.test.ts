@@ -39,7 +39,6 @@ import {
   toPricingAmount,
   nextBillingDate,
   lineKeyFor,
-  serviceDatesByKey,
   type ContractFee,
 } from './contract';
 import type {
@@ -877,34 +876,24 @@ describe('service keys', () => {
     expect(servicePricingRefs.map((ref) => ref.key)).toEqual(['rack-v1', undefined]);
   });
 
-  it('go with the dates each service has, except an end that a number of periods replaces', () => {
+  it('go with the dates each recurring fee has', () => {
     const startsAt = '2026-09-10T00:00:00Z';
     const endsAt = '2027-09-10T00:00:00Z';
-    const dates = serviceDatesByKey(
+    const [rack, power] = getContractFees(
       offer([
         { ...fixed('rack-v1', 'Recurring', '1000'), key: 'rack', startsAt, endsAt },
         fixed('power-v1', 'Recurring', '200'),
-        fixed('setup', 'OneTime', '500'),
       ])
     );
-    expect(Object.fromEntries(dates)).toEqual({ rack: { startsAt, endsAt }, 'power-v1': {} });
+    expect(rack.dates).toEqual({ startsAt, endsAt });
+    expect(power.dates).toBeUndefined();
     const { servicePricingRefs } = contractOfferPlan({
       namespace: 'milo-system',
-      fees: [
-        { name: 'rack-v2', key: 'rack', chargeType: 'Recurring', dates: dates.get('rack') },
-        {
-          name: 'rack-v3',
-          key: 'rack-2',
-          chargeType: 'Recurring',
-          periods: 6,
-          dates: dates.get('rack'),
-        },
-      ],
+      fees: [{ name: 'rack-v2', key: 'rack', chargeType: 'Recurring', dates: rack.dates }],
       usageRefs: [],
     });
     expect(servicePricingRefs).toEqual([
       { name: 'rack-v2', namespace: 'milo-system', key: 'rack', startsAt, endsAt },
-      { name: 'rack-v3', namespace: 'milo-system', key: 'rack-2', periods: 6, startsAt },
     ]);
   });
 

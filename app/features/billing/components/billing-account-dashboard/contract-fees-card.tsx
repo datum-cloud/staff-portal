@@ -217,14 +217,17 @@ const shortDay = (date: Date) =>
   });
 
 // feesFrom: when a change of fees takes effect, for the fees waiting on it.
-const statusLabel = (status: ContractFeeStatus, feesFrom: Date): string => {
+const statusLabel = (status: ContractFeeStatus, feesFrom: Date, startsAt?: Date): string => {
   switch (status) {
     case 'ended':
       return t`Ended`;
     case 'billed':
       return t`Billed`;
-    case 'scheduled':
-      return t`Scheduled`;
+    case 'scheduled': {
+      if (!startsAt) return t`Scheduled`;
+      const starts = shortDay(startsAt);
+      return t`Starts ${starts}`;
+    }
     case 'pending': {
       const starts = shortDay(feesFrom);
       return t`Starts ${starts}`;
@@ -470,7 +473,16 @@ const lineColumns = (width: Record<LineColumn, number>) => ({
 
 // feesFrom and amended: when the fees took effect, for a contract whose fees
 // were changed after it started (see ContractView).
-const buildColumns = ({ feesFrom, amended }: { feesFrom: Date; amended: boolean }) => {
+const buildColumns = ({
+  feesFrom,
+  amended,
+  invoicedByBilling,
+}: {
+  feesFrom: Date;
+  amended: boolean;
+  /** The dates are billing's own (see withBillingServices). */
+  invoicedByBilling: boolean;
+}) => {
   const line = lineColumns(COLUMN_WIDTH);
   return [
     line.fee,
@@ -484,7 +496,17 @@ const buildColumns = ({ feesFrom, amended }: { feesFrom: Date; amended: boolean 
       // A fee renews when it bills, so its last renewal is its last bill.
       header: ({ column }) => <ListColumnHeader column={column} title={t`Last renewal`} />,
       cell: ({ row }) => {
-        const { lastBilled, lastInvoice, status } = row.original;
+        const { lastBilled, lastBilledUnknown, lastInvoice, status } = row.original;
+        if (!lastBilled && lastBilledUnknown) {
+          return (
+            <Text
+              size="xs"
+              textColor="muted"
+              title={t`Nothing since billing started building this account's invoices`}>
+              —
+            </Text>
+          );
+        }
         if (!lastBilled) {
           // Amended, a fee may have been billed under the earlier version of
           // the contract, which isn't published: there's no saying.
@@ -510,6 +532,8 @@ const buildColumns = ({ feesFrom, amended }: { feesFrom: Date; amended: boolean 
                 <InvoiceLink invoice={lastInvoice} />
               ) : lastBilled.partTotal !== undefined ? (
                 <PartCharge billing={lastBilled} />
+              ) : invoicedByBilling && lastBilled.period ? (
+                <ChargePeriod period={lastBilled.period} />
               ) : undefined
             }
           />
@@ -604,7 +628,7 @@ const buildColumns = ({ feesFrom, amended }: { feesFrom: Date; amended: boolean 
       cell: ({ row }) => (
         <BadgeState
           state={STATUS_BADGE[row.original.status]}
-          message={statusLabel(row.original.status, feesFrom)}
+          message={statusLabel(row.original.status, feesFrom, row.original.startsAt)}
         />
       ),
     }),
@@ -700,6 +724,7 @@ export function ContractFeesCard({
   view,
   contract,
   invoiceDay,
+  invoicedOn,
   invoices,
   invoicesSince,
   serviceName,
@@ -710,6 +735,8 @@ export function ContractFeesCard({
   contract: ContractState;
   /** Set when the contract bills on the account's invoice day. */
   invoiceDay?: number;
+  /** The account's invoice day, when billing invoices it and the fees' dates are billing's. */
+  invoicedOn?: number;
   /** The account's invoices, once loaded, to find the one a charge went on. */
   invoices?: Invoice[];
   /** When the account went onto the contract: earlier invoices aren't its. */
@@ -732,9 +759,11 @@ export function ContractFeesCard({
 }) {
   const [filter, setFilter] = useState<FeeFilter>('all');
   const { feesFrom, amended, pending } = view;
+  const invoicedByBilling = invoicedOn !== undefined;
   const columns = useMemo(
-    () => buildColumns({ feesFrom, amended }) as ColumnDef<FeeTableRow, unknown>[],
-    [feesFrom, amended]
+    () =>
+      buildColumns({ feesFrom, amended, invoicedByBilling }) as ColumnDef<FeeTableRow, unknown>[],
+    [feesFrom, amended, invoicedByBilling]
   );
   const rows = useMemo(
     (): FeeTableRow[] =>
@@ -744,11 +773,12 @@ export function ContractFeesCard({
           ? (serviceName(row.fee.serviceRef) ?? row.fee.serviceRef)
           : undefined,
         lastInvoice:
-          row.lastBilled && invoices
+          // Billing's dates are the period's, not the invoice's, so there's none to match.
+          row.lastBilled && invoices && !invoicedByBilling
             ? invoiceForBillingDate(invoices, row.lastBilled.date, { since: invoicesSince })
             : undefined,
       })),
-    [view.rows, invoices, invoicesSince, serviceName]
+    [view.rows, invoices, invoicesSince, serviceName, invoicedByBilling]
   );
   const shown = rows.filter(
     (row) =>
@@ -800,11 +830,13 @@ export function ContractFeesCard({
   const feeCount = <Plural value={count} one="# service" other="# services" />;
   const active = rows.filter((row) => isOpenFeeStatus(row.status)).length;
   const day = contractBillingDay(contract.startsAt, invoiceDay);
-  const billsOn = invoiceDay
-    ? t`bills on day ${day} of each month, the account's invoice day`
-    : contract.started
-      ? t`bills on day ${day} of each month, the day the offer started`
-      : t`bills on day ${day} of each month, the day the offer starts`;
+  const billsOn = invoicedOn
+    ? t`invoiced on day ${invoicedOn} of each month, and each renews on its own date`
+    : invoiceDay
+      ? t`bills on day ${day} of each month, the account's invoice day`
+      : contract.started
+        ? t`bills on day ${day} of each month, the day the offer started`
+        : t`bills on day ${day} of each month, the day the offer starts`;
   const changeDay = billingDay(feesFrom);
   // Whether any figure is marked "≈", to say what it means under the table.
   const hasEstimates = view.rows.some(

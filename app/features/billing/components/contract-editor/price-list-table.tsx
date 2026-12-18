@@ -1,6 +1,10 @@
-import { CONTRACT_CURRENCY, feeLabel } from '../../lib/contract';
+import { CONTRACT_CURRENCY, DEFAULT_FEE_BILLING_TIMING, feeLabel } from '../../lib/contract';
 import {
+  anotherFeeOption,
+  blankFeeRow,
   feeOptionKey,
+  feeOptionLabel,
+  feeRowKey,
   isPricedPerContract,
   listFeeRowsFromOffer,
   type ListFeeOption,
@@ -10,8 +14,14 @@ import { rateSlots, usageRowsFromOffer, type UsageMeterOption } from '../../lib/
 import { formatMoney, getOfferDisplayName, indexServicesByRef } from '../../utils';
 import { periodUnitText, rateSlotText } from '../contract-fee-text';
 import { PricingInfo } from '../pricing-info';
+import { FeeServiceDates, useServiceDates } from './fee-service-dates';
 import { FeeSupplyDate, useFeeItemOptions } from './fee-supply-date';
-import type { ContractFormValues, ListFeeRowValues, UsageRowValues } from './schema';
+import {
+  toListFeeRowValues,
+  type ContractFormValues,
+  type ListFeeRowValues,
+  type UsageRowValues,
+} from './schema';
 import { WholeNumberInput } from './whole-number-input';
 import { EMBEDDED_TABLE_HEADER_CELL_CLASS } from '@/features/milo';
 import { HEADER_STACK_H } from '@/features/milo/lib/dimensions';
@@ -35,7 +45,7 @@ import { Text } from '@datum-cloud/datum-ui/typography';
 import { cn } from '@datum-cloud/datum-ui/utils';
 import { t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 
@@ -74,10 +84,16 @@ type PriceListEntry =
 export function PriceListTable({
   usageOptions,
   feeOptions,
+  onAddOption,
   contractStartsAt,
 }: {
   usageOptions: UsageMeterOption[];
   feeOptions: ListFeeOption[];
+  /**
+   * Adds an option for another of the same fee to the end of `feeOptions`.
+   * Unset where a contract can't charge one fee twice.
+   */
+  onAddOption?: (option: ListFeeOption) => void;
   /** The contract's start, for a change to one, where a supply date starts. */
   contractStartsAt?: Date;
 }) {
@@ -90,7 +106,24 @@ export function PriceListTable({
     const byService = new Map<string, PriceListEntry[]>();
     const add = (serviceRef: string, entry: PriceListEntry) =>
       byService.set(serviceRef, [...(byService.get(serviceRef) ?? []), entry]);
-    feeOptions.forEach((option, index) => add(option.serviceRef, { kind: 'fee', option, index }));
+    // Each fee is followed by the others of it, which are added at the end.
+    const fees = feeOptions.map((option, index): PriceListEntry & { kind: 'fee' } => ({
+      kind: 'fee',
+      option,
+      index,
+    }));
+    const copies = new Map<string, PriceListEntry[]>();
+    fees.forEach((entry) => {
+      if (!entry.option.copy) return;
+      const key = feeOptionKey(entry.option);
+      copies.set(key, [...(copies.get(key) ?? []), entry]);
+    });
+    fees.forEach((entry) => {
+      if (entry.option.copy) return;
+      [entry, ...(copies.get(feeOptionKey(entry.option)) ?? [])].forEach((each) =>
+        add(entry.option.serviceRef, each)
+      );
+    });
     usageOptions.forEach((option, index) =>
       add(option.serviceRef, { kind: 'usage', option, index })
     );
@@ -104,6 +137,7 @@ export function PriceListTable({
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const usageRows = (Form.useWatch('usage') as UsageRowValues[] | undefined) ?? [];
   const feeRows = (Form.useWatch('listFees') as ListFeeRowValues[] | undefined) ?? [];
+  const formContext = Form.useFormContext();
 
   if (groups.length === 0) {
     return (
@@ -116,7 +150,35 @@ export function PriceListTable({
   // Search matches a row's name or its service's; while searching, every
   // service with a match is shown open.
   const query = search.trim().toLowerCase();
-  const shown = groups.map(([serviceRef, entries]) => {
+  const form = formContext.form.raw as UseFormReturn<ContractFormValues>;
+  const addAnother = onAddOption
+    ? (option: ListFeeOption) => {
+        const added = anotherFeeOption(feeOptions, option);
+        const from = form.getValues('listFees')[feeOptions.indexOf(option)];
+        form.setValue(
+          'listFees',
+          [
+            ...form.getValues('listFees'),
+            {
+              ...toListFeeRowValues(blankFeeRow(added)),
+              selected: true,
+              billingTiming: from?.billingTiming ?? DEFAULT_FEE_BILLING_TIMING,
+            },
+          ],
+          { shouldDirty: true }
+        );
+        onAddOption(added);
+      }
+    : undefined;
+  const shown = groups.map(([serviceRef, all]) => {
+    // One added here and unticked again is gone, not left behind unticked.
+    const entries = all.filter(
+      (entry) =>
+        entry.kind === 'usage' ||
+        !entry.option.copy ||
+        feeRows[entry.index]?.selected ||
+        feeRows[entry.index]?.currentKey
+    );
     const title = serviceRef
       ? servicesByRef.get(serviceRef)?.spec?.displayName || serviceRef
       : t`Not for a service`;
@@ -228,6 +290,7 @@ export function PriceListTable({
                 visible={group.visible}
                 ticked={group.ticked}
                 open={group.open}
+                onAddAnother={addAnother}
                 contractStartsAt={contractStartsAt}
                 // A search shows every matching service open.
                 onToggle={query ? undefined : () => toggle(group.key)}
@@ -378,6 +441,7 @@ function ServiceGroup({
   ticked,
   open,
   onToggle,
+  onAddAnother,
   contractStartsAt,
 }: {
   title: string;
@@ -389,6 +453,7 @@ function ServiceGroup({
   open: boolean;
   /** Collapses or opens the service; unset while searching. */
   onToggle?: () => void;
+  onAddAnother?: (option: ListFeeOption) => void;
   contractStartsAt?: Date;
 }) {
   // Its hidden rows are rendered at the top of the table (see PriceListTable).
@@ -433,6 +498,7 @@ function ServiceGroup({
                 key={entryKey(entry)}
                 entry={entry}
                 hidden={false}
+                onAddAnother={onAddAnother}
                 contractStartsAt={contractStartsAt}
               />
             ))
@@ -442,15 +508,17 @@ function ServiceGroup({
 }
 
 const entryKey = (entry: PriceListEntry) =>
-  entry.kind === 'fee' ? `fee-${feeOptionKey(entry.option)}` : `usage-${entry.option.metric}`;
+  entry.kind === 'fee' ? `fee-${feeRowKey(entry.option)}` : `usage-${entry.option.metric}`;
 
 function PriceListRow({
   entry,
   hidden,
+  onAddAnother,
   contractStartsAt,
 }: {
   entry: PriceListEntry;
   hidden: boolean;
+  onAddAnother?: (option: ListFeeOption) => void;
   contractStartsAt?: Date;
 }) {
   return entry.kind === 'fee' ? (
@@ -458,6 +526,7 @@ function PriceListRow({
       option={entry.option}
       index={entry.index}
       hidden={hidden}
+      onAddAnother={onAddAnother}
       contractStartsAt={contractStartsAt}
     />
   ) : (
@@ -554,20 +623,25 @@ function ListFeeRows({
   option,
   index,
   hidden,
+  onAddAnother,
   contractStartsAt,
 }: {
   option: ListFeeOption;
   index: number;
   hidden: boolean;
+  /** Adds another of this fee, with its own quantity, price and dates. */
+  onAddAnother?: (option: ListFeeOption) => void;
   contractStartsAt?: Date;
 }) {
   const row = Form.useWatch(`listFees.${index}`) as ListFeeRowValues | undefined;
   const selected = Boolean(row?.selected);
   const prefix = `listFees.${index}.`;
-  const options = useFeeItemOptions(prefix);
+  const options = useFeeItemOptions(prefix, option.chargeType);
+  const takesDates = useServiceDates() !== null;
   const perContract = isPricedPerContract(option);
-  // A ticked one-time fee has item options: its supply date.
-  const hasOptions = selected && option.chargeType === 'OneTime';
+  // A ticked fee's item options: a one-time fee's supply date, or a
+  // recurring fee's own dates where billing takes them.
+  const hasOptions = selected && (option.chargeType === 'OneTime' || takesDates);
   // Unticked rows show no inputs. They stay mounted, hidden, so what was
   // typed in them is kept if the row is ticked again.
   const whenTicked = cn(!selected && 'hidden');
@@ -578,7 +652,7 @@ function ListFeeRows({
           <div className="flex flex-col gap-1">
             <ItemName
               name={`${prefix}selected`}
-              label={feeLabel(option.label, option.location)}
+              label={feeOptionLabel(option)}
               sku={option.sku}
               tax={option.tax}
             />
@@ -623,20 +697,39 @@ function ListFeeRows({
                 {periodUnitText(option.interval)}
               </Text>
             ) : null}
-            {hasOptions ? (
-              <button
-                type="button"
-                className="flex items-center gap-1 pl-6 text-left text-xs font-medium"
-                aria-expanded={options.open}
-                onClick={options.toggle}>
-                <Icon icon={options.open ? ChevronDown : ChevronRight} size={12} />
-                <Trans>Item options</Trans>
-                {!options.open && options.summary ? (
-                  <Text as="span" size="xs" textColor="muted" className="font-normal">
-                    · {options.summary}
-                  </Text>
+            {selected ? (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pl-6">
+                {hasOptions ? (
+                  <button
+                    type="button"
+                    className="flex items-center gap-1 text-left text-xs font-medium"
+                    aria-expanded={options.open}
+                    onClick={options.toggle}>
+                    <Icon icon={options.open ? ChevronDown : ChevronRight} size={12} />
+                    {option.chargeType === 'Recurring' ? (
+                      <Trans>Dates</Trans>
+                    ) : (
+                      <Trans>Item options</Trans>
+                    )}
+                    {!options.open && options.summary ? (
+                      <Text as="span" size="xs" textColor="muted" className="font-normal">
+                        · {options.summary}
+                      </Text>
+                    ) : null}
+                  </button>
                 ) : null}
-              </button>
+                {onAddAnother ? (
+                  <button
+                    type="button"
+                    className="flex items-center gap-1 text-left text-xs font-medium"
+                    aria-label={t`Add another ${feeLabel(option.label, option.location)}`}
+                    title={t`For more of it that starts or is priced differently. For more on the same dates, change the quantity.`}
+                    onClick={() => onAddAnother(option)}>
+                    <Icon icon={Plus} size={12} />
+                    <Trans>Add another</Trans>
+                  </button>
+                ) : null}
+              </div>
             ) : null}
           </div>
         </TableCell>
@@ -664,9 +757,15 @@ function ListFeeRows({
       {hasOptions && options.open ? (
         <TableRow className={cn('hover:bg-transparent', hidden && 'hidden')}>
           <TableCell colSpan={COLUMNS} className="pt-0 pb-3 pl-9">
-            <div className="max-w-md">
-              <FeeSupplyDate prefix={prefix} contractStartsAt={contractStartsAt} />
-            </div>
+            {option.chargeType === 'OneTime' ? (
+              <div className="max-w-md">
+                <FeeSupplyDate prefix={prefix} contractStartsAt={contractStartsAt} />
+              </div>
+            ) : (
+              <div className="max-w-2xl">
+                <FeeServiceDates prefix={prefix} />
+              </div>
+            )}
           </TableCell>
         </TableRow>
       ) : null}

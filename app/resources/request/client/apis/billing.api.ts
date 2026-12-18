@@ -26,6 +26,7 @@ import type {
   InvoiceDraftLine,
   InvoiceDraftService,
 } from '@/features/billing/lib/invoice-drafts';
+import type { BillingAccountLedger } from '@/features/billing/lib/ledger';
 import type { OfferDiscount } from '@/features/billing/lib/offer-discounts';
 import type {
   ArrangementMergePatch,
@@ -89,6 +90,7 @@ import {
   type ComMiloapisBillingV1Alpha1PriceList,
   type ComMiloapisBillingV1Alpha1ServicePricing,
 } from '@openapi/billing.miloapis.com/v1alpha1';
+import { readUsageBillingMiloapisComV1Alpha1NamespacedBillingAccountLedger } from '@openapi/usage.billing.miloapis.com/v1alpha1';
 import { isAxiosError } from 'axios';
 
 const FIELD_MANAGER = 'datum-staff-portal';
@@ -698,7 +700,7 @@ export type ContractFeeInput = {
    * reference; unset for the day it's charged.
    */
   servicePeriod?: { start: string; end: string };
-  /** A recurring fee's dates, carried over from the offer it's on now. */
+  /** A recurring fee's own dates, on the Offer's reference. */
   dates?: ServiceDates;
 };
 
@@ -1769,6 +1771,26 @@ export const deleteInvoiceDraft = async (orgName: string, draftName: string) => 
     if (isAxiosError(err) && err.response?.status === 404) return;
     throw err;
   }
+};
+
+// ─── BillingAccountLedger (org-namespaced, read only) ────────────────────────
+
+/**
+ * What changed the account's balance, worked out by the invoicing provider on
+ * each read. `null` where the provider doesn't serve ledgers.
+ */
+export const billingAccountLedgerQuery = async (
+  orgName: string,
+  accountName: string,
+  signal?: AbortSignal
+): Promise<BillingAccountLedger | null> => {
+  const response = await readUsageBillingMiloapisComV1Alpha1NamespacedBillingAccountLedger({
+    baseURL: getClientOrgControlPlaneBaseURL(orgName),
+    path: { namespace: buildOrganizationNamespace(orgName), name: accountName },
+    validateStatus: (status) => (status >= 200 && status < 300) || status === 404,
+    signal,
+  });
+  return response.status === 404 ? null : (response.data?.data ?? null);
 };
 
 // ─── CreditGrant (org-namespaced) ────────────────────────────────────────────

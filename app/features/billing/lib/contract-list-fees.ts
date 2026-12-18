@@ -1,6 +1,7 @@
 import {
   DEFAULT_FEE_BILLING_TIMING,
   discountText,
+  feeLabel,
   isContractResource,
   parseAmount,
   parseDiscount,
@@ -9,8 +10,15 @@ import {
   toPricingAmount,
   type FeeBillingTiming,
   type FeeInterval,
+  type ServiceDates,
 } from './contract';
 import type { ServicePeriod } from './invoice-line-values';
+import {
+  rowServiceDates,
+  serviceDateFields,
+  unsetServiceDates,
+  type ServiceDatesRow,
+} from './service-dates';
 import type {
   ComMiloapisBillingV1Alpha1Offer,
   ComMiloapisBillingV1Alpha1ServicePricing,
@@ -59,6 +67,11 @@ export interface ListFeeOption {
   locations: string[];
   /** The one this option is for, once split by feeOptionsByLocation. */
   location?: string;
+  /**
+   * Set on one for another of the same fee on the contract, such as a third
+   * rack that starts later than the first two: 1 for the second, and so on.
+   */
+  copy?: number;
 }
 
 const isFeeChargeType = (value: string | undefined): value is FeeChargeType =>
@@ -108,19 +121,85 @@ export const feeOptionsByLocation = (options: ListFeeOption[]): ListFeeOption[] 
       : [option]
   );
 
-/** What tells an option, or the form's row for it, from the rest. */
+/** The list fee an option or a row is for, at its location: the same for each one of it. */
 export const feeOptionKey = ({ name, location }: { name: string; location?: string }) =>
   location ? `${name}@${location}` : name;
+
+/** What tells an option, or the form's row for it, from the rest. */
+export const feeRowKey = (option: { name: string; location?: string; copy?: number }) =>
+  option.copy ? `${feeOptionKey(option)}#${option.copy}` : feeOptionKey(option);
+
+/** An option's name for staff, numbered after the first of the same fee: "Rack · east #2". */
+export const feeOptionLabel = (option: ListFeeOption) => {
+  const label = feeLabel(option.label, option.location);
+  return option.copy ? `${label} #${option.copy + 1}` : label;
+};
+
+/** The option for another of the same fee, after those in `options`. */
+export const anotherFeeOption = (
+  options: ListFeeOption[],
+  option: ListFeeOption
+): ListFeeOption => ({
+  ...option,
+  copy: options.filter((other) => feeOptionKey(other) === feeOptionKey(option)).length,
+});
+
+/** The refs of an offer's fees a list fee's options are for: it, or a customer's own based on it. */
+const refsFor = (
+  option: ListFeeOption,
+  offer: ComMiloapisBillingV1Alpha1Offer | null | undefined
+) => {
+  const snapshots = new Map((offer?.spec?.servicePricings ?? []).map((s) => [feeOptionKey(s), s]));
+  return (offer?.spec?.servicePricingRefs ?? []).flatMap((ref) => {
+    if ((ref.location ?? '') !== (option.location ?? '')) return [];
+    const snap = snapshots.get(feeOptionKey(ref));
+    const own = snap?.spec?.basedOn === option.name && isFeeChargeType(snap.spec.chargeType);
+    return ref.name === option.name || own ? [{ ref, snap, own: ref.name !== option.name }] : [];
+  });
+};
+
+/**
+ * The options with one for each time `offer` charges the same fee, so each
+ * has a row of its own.
+ */
+export const withFeeCopies = (
+  options: ListFeeOption[],
+  offer: ComMiloapisBillingV1Alpha1Offer | null | undefined
+): ListFeeOption[] =>
+  options.flatMap((option) => [
+    option,
+    ...refsFor(option, offer)
+      .slice(1)
+      .map((_, index) => ({ ...option, copy: index + 1 })),
+  ]);
+
+/** A pricing's name without its version, and the version: "rack-v2" is rack, 2. */
+const pricingVersion = (pricing: ServicePricing): [string, number] => {
+  const name = pricing.metadata?.name ?? '';
+  const match = /^(.+)-v(\d+)$/.exec(name);
+  return match ? [match[1], Number(match[2])] : [name, 0];
+};
 
 /**
  * The price list's fees, by service, one-time first: list pricings only,
  * leaving out customer fees (with a `basedOn`) and anything made for a
  * contract.
+ *
+ * Pricings can't be changed, so a new price or tax code is a new version
+ * (rack-v2), and the one before stays for the Offers that have it. Only the
+ * latest is offered; an Offer's fee on an earlier one stays among its own.
  */
-export const listFeeOptions = (pricings: ServicePricing[]): ListFeeOption[] =>
-  pricings
+export const listFeeOptions = (pricings: ServicePricing[]): ListFeeOption[] => {
+  const latest = new Map<string, number>();
+  for (const pricing of pricings) {
+    const [name, version] = pricingVersion(pricing);
+    latest.set(name, Math.max(version, latest.get(name) ?? 0));
+  }
+  return pricings
     .flatMap((pricing): ListFeeOption[] => {
       if (pricing.spec?.basedOn || isContractResource(pricing)) return [];
+      const [name, version] = pricingVersion(pricing);
+      if (version !== latest.get(name)) return [];
       const option = feeOptionFromPricing(pricing);
       return option ? [option] : [];
     })
@@ -130,13 +209,16 @@ export const listFeeOptions = (pricings: ServicePricing[]): ListFeeOption[] =>
         (a.chargeType === b.chargeType ? 0 : a.chargeType === 'OneTime' ? -1 : 1) ||
         a.label.localeCompare(b.label)
     );
+};
 
 /** A list fee's row in the contract form. */
-export interface ListFeeRow {
+export interface ListFeeRow extends ServiceDatesRow {
   /** The list pricing. */
   name: string;
   /** The Location it's for, when it's sold by location. */
   location?: string;
+  /** Which one of the same fee it is, after the first (see ListFeeOption.copy). */
+  copy?: number;
   /** Whether the contract charges it. */
   selected: boolean;
   /** How many, as typed. */
@@ -189,70 +271,58 @@ export const rowServicePeriod = (row: {
 }): ServicePeriod | undefined =>
   row.setPeriod ? { start: row.periodStart, end: row.periodEnd } : undefined;
 
+/** An option's row with nothing ticked or typed: one, in arrears as new fees are, with no end. */
+export const blankFeeRow = (option: ListFeeOption): ListFeeRow => ({
+  name: option.name,
+  ...(option.location ? { location: option.location } : {}),
+  ...(option.copy ? { copy: option.copy } : {}),
+  selected: false,
+  quantity: '1',
+  discount: '',
+  custom: false,
+  amount: option.amount,
+  billingTiming: DEFAULT_FEE_BILLING_TIMING,
+  periods: '',
+  ...unsetServicePeriod,
+  ...unsetServiceDates,
+});
+
 /**
  * The form's starting rows: each list fee ticked if `offer` charges it at
  * the option's location, or a customer fee based on it, with its quantity,
- * discount, timing and supply date. A row takes the first such ref; any
- * other for the same list fee is left to listFeeKeys. A ref without a timing is billed in advance, as
+ * discount, timing and dates. A row takes the first such ref, and a copy the
+ * one it's for; any other is left to listFeeKeys. A ref without a timing is billed in advance, as
  * billing reads it; an unticked row starts in arrears, as new fees do.
  */
 export const listFeeRowsFromOffer = (
   options: ListFeeOption[],
   offer: ComMiloapisBillingV1Alpha1Offer | null | undefined
 ): ListFeeRow[] => {
-  const snapshots = new Map((offer?.spec?.servicePricings ?? []).map((s) => [feeOptionKey(s), s]));
-  const refs = offer?.spec?.servicePricingRefs ?? [];
   return options.map((option) => {
-    const blank: ListFeeRow = {
-      name: option.name,
-      ...(option.location ? { location: option.location } : {}),
-      selected: false,
-      quantity: '1',
-      discount: '',
-      custom: false,
-      amount: option.amount,
-      billingTiming: DEFAULT_FEE_BILLING_TIMING,
-      periods: '',
-      ...unsetServicePeriod,
+    const blank: ListFeeRow = blankFeeRow(option);
+    const found = refsFor(option, offer)[option.copy ?? 0];
+    if (!found) return blank;
+    const { ref, snap, own } = found;
+    const amount = snap?.spec?.amount ?? option.amount;
+    return {
+      ...blank,
+      selected: true,
+      quantity: String(snap?.quantity || ref.quantity || 1),
+      discount: discountText(ref.discount?.percentage),
+      billingTiming: ref.billingTiming ?? snap?.billingTiming ?? 'InAdvance',
+      periods: String(ref.periods || snap?.periods || ''),
+      ...servicePeriodFields(ref.servicePeriod ?? snap?.servicePeriod),
+      ...serviceDateFields(snap ?? ref),
+      // A copy has a pricing of its own even at the list price.
+      ...(own
+        ? {
+            custom: Number.parseFloat(amount) !== Number.parseFloat(option.amount),
+            amount,
+            currentPricing: ref.name,
+          }
+        : {}),
+      currentKey: ref.key || snapshotServiceKey(snap ?? ref),
     };
-    for (const ref of refs) {
-      if ((ref.location ?? '') !== (option.location ?? '')) continue;
-      const snap = snapshots.get(feeOptionKey(ref));
-      const quantity = String(snap?.quantity || ref.quantity || 1);
-      const discount = discountText(ref.discount?.percentage);
-      const billingTiming = ref.billingTiming ?? snap?.billingTiming ?? 'InAdvance';
-      const periods = String(ref.periods || snap?.periods || '');
-      const supply = servicePeriodFields(ref.servicePeriod ?? snap?.servicePeriod);
-      const currentKey = ref.key || snapshotServiceKey(snap ?? ref);
-      if (ref.name === option.name) {
-        return {
-          ...blank,
-          selected: true,
-          quantity,
-          discount,
-          billingTiming,
-          periods,
-          ...supply,
-          currentKey,
-        };
-      }
-      if (snap?.spec?.basedOn === option.name && isFeeChargeType(snap.spec.chargeType)) {
-        return {
-          ...blank,
-          selected: true,
-          quantity,
-          discount,
-          billingTiming,
-          periods,
-          ...supply,
-          custom: true,
-          amount: snap.spec.amount ?? option.amount,
-          currentPricing: ref.name,
-          currentKey,
-        };
-      }
-    }
-    return blank;
   });
 };
 
@@ -286,6 +356,8 @@ export interface PlannedListFee {
   periods?: number;
   /** A one-time fee's supply date, when it isn't the day it's charged. */
   servicePeriod?: ServicePeriod;
+  /** A recurring fee's own dates, when it has any. */
+  dates?: ServiceDates;
   /** The pricing to refer to as it is: the list fee, or a kept customer fee. */
   existingPricing?: string;
   /** For a customer fee to create: the list fee it's based on. */
@@ -306,6 +378,10 @@ export const listFeeRowAmount = (row: ListFeeRow, option: ListFeeOption) =>
  * What the ticked rows charge: the list fee itself when its amount is
  * kept, the contract's current customer fee when that amount is kept, or
  * else a new customer fee based on the list one.
+ *
+ * A contract charges the list fee itself once at a place: billing and the
+ * portal tell a contract's fees apart by their pricing. Another one of it is
+ * a customer fee based on it, at the same amount.
  */
 export const buildListFeePlan = (
   rows: ListFeeRow[],
@@ -314,6 +390,25 @@ export const buildListFeePlan = (
 ): PlannedListFee[] => {
   const optionByKey = new Map(options.map((option) => [feeOptionKey(option), option]));
   const snapshots = new Map((current?.spec?.servicePricings ?? []).map((s) => [s.name, s]));
+  // The row that has each list fee itself: the one that has it now, if it's
+  // still ticked at the list price, or else the first. A copy never takes it
+  // over: billing would see the fee it was before, not a new one.
+  const listed = new Map<string, ListFeeRow>();
+  const atListPrice = (row: ListFeeRow) => {
+    const option = optionByKey.get(feeOptionKey(row));
+    return (
+      row.selected &&
+      option !== undefined &&
+      listFeeRowAmount(row, option) === Number.parseFloat(option.amount)
+    );
+  };
+  const hasListFee = (row: ListFeeRow) =>
+    row.currentKey !== undefined && row.currentPricing === undefined;
+  [...rows.filter(hasListFee), ...rows.filter((row) => !row.copy)]
+    .filter(atListPrice)
+    .forEach((row) => {
+      if (!listed.has(feeOptionKey(row))) listed.set(feeOptionKey(row), row);
+    });
   return rows.flatMap((row): PlannedListFee[] => {
     const option = optionByKey.get(feeOptionKey(row));
     if (!row.selected || !option) return [];
@@ -335,10 +430,11 @@ export const buildListFeePlan = (
             interval: option.interval ?? 'monthly',
             billingTiming: row.billingTiming,
             periods: parsePeriods(row.periods),
+            dates: rowServiceDates(row),
           }
         : { servicePeriod: rowServicePeriod(row) }),
     };
-    if (!row.custom || amount === Number.parseFloat(option.amount)) {
+    if (listed.get(feeOptionKey(row)) === row) {
       return [{ ...fee, existingPricing: option.name }];
     }
     const kept = row.currentPricing ? snapshots.get(row.currentPricing) : undefined;

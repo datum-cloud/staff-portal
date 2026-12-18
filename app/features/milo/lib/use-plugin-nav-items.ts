@@ -30,6 +30,8 @@ function childNavItem(slug: string, item: NavPlatformItem): NavSubItem {
  * `href` keeps the entry's `path` for the top-bar dropdown, which lists the
  * entry as a link. The rail picks the active child by longest prefix, so the
  * mount-root item (`href` = the mount) only wins when no other child matches.
+ * It also owns the rail (`ownsRail`): on the plugin's pages the rail shows
+ * only this entry, not the rest of Operations.
  */
 export function toPluginNavItems(plugin: PublicPlugin): NavSubItem[] {
   return getNavExtensions(plugin.manifest).map((ext) => {
@@ -44,6 +46,7 @@ export function toPluginNavItems(plugin: PublicPlugin): NavSubItem[] {
     return {
       ...item,
       match: pluginRoutes.mount(plugin.slug),
+      ownsRail: true,
       children: sortNavItems(items).map((child) => childNavItem(plugin.slug, child)),
     };
   });

@@ -25,12 +25,15 @@ import type { FieldValues, UseFormReturn } from 'react-hook-form';
  */
 export function ItemOptions({
   open,
+  title,
   onToggle,
   summary,
   className,
   children,
 }: {
   open: boolean;
+  /** What's in it, when it isn't a mix: "Item options" unless it says. */
+  title?: ReactNode;
   onToggle: () => void;
   summary?: ReactNode;
   className?: string;
@@ -44,7 +47,7 @@ export function ItemOptions({
         aria-expanded={open}
         onClick={onToggle}>
         <Icon icon={open ? ChevronDown : ChevronRight} size={14} />
-        <Trans>Item options</Trans>
+        {title ?? <Trans>Item options</Trans>}
         {!open && summary ? (
           <Text as="span" size="sm" textColor="muted" className="font-normal">
             · {summary}
@@ -144,9 +147,10 @@ export function SupplyDateField({
 
 /**
  * A single UTC day for a YYYY-MM-DD field, with the contract editor's
- * date picker. `minFrom` names a field the day can't be before.
+ * date picker. `minFrom` names a field the day can't be before, and
+ * `placeholder` says what it means left empty.
  */
-export function UtcDayPicker({ minFrom }: { minFrom?: string }) {
+export function UtcDayPicker({ minFrom, placeholder }: { minFrom?: string; placeholder?: string }) {
   const { id, name, fieldState } = Form.useFieldContext();
   // Without a minimum, it watches its own field rather than none.
   const min = Form.useWatch(minFrom ?? name) as string | undefined;
@@ -159,7 +163,7 @@ export function UtcDayPicker({ minFrom }: { minFrom?: string }) {
         fieldState?.change(date ? isoDayFromLocalDate(date) : '');
         fieldState?.blur();
       }}
-      placeholder={t`Pick a date`}
+      placeholder={placeholder ?? t`Pick a date`}
       modal
       commit="immediate"
       minDate={minDate ?? undefined}

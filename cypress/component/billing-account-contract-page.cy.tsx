@@ -329,11 +329,27 @@ const stubApi = ({
   pendingChange = false,
   currency = 'USD',
   offersFail = false,
+  services = undefined as Record<string, unknown>[] | undefined,
 } = {}) => {
   cy.intercept('GET', '**/billingaccounts/*', proxy(account(contract, currency)));
   cy.intercept('GET', '**/offers/payg*', proxy(payg));
   cy.intercept('GET', '**/serviceconfigurations/*', proxy({ spec: { defaultOffer: 'free' } }));
   cy.intercept('GET', '**/billingentitlements*', proxyList([entitlement(contract, pendingChange)]));
+  // Where billing invoices the account, it says when each service renews.
+  if (services) {
+    const billed = entitlement(contract);
+    cy.intercept(
+      'GET',
+      '**/billingentitlements*',
+      proxyList([
+        {
+          ...billed,
+          spec: { ...billed.spec, invoiceDay: 1 },
+          status: { conditions: [{ type: 'InvoiceRun', status: 'True' }], services },
+        },
+      ])
+    );
+  }
   cy.intercept('GET', `**/offers/${OFFER}*`, proxy(offer));
   // The account's contract offers: a draft is found here, and the versions
   // of its fees, which say whether they were changed after it started.
@@ -852,6 +868,52 @@ describe('BillingAccountContractPage', () => {
       'href',
       `/customers/billing-accounts/${ORG}/${ACCOUNT}/contract/edit`
     );
+  });
+
+  it('shows the dates billing has for each service, on an account it invoices', () => {
+    const at = (day: string) => `${day}T00:00:00Z`;
+    stubApi({
+      services: [
+        {
+          key: 'fee-cabinet',
+          startsAt: at('2026-09-01'),
+          lastBilledPeriod: { start: at('2026-12-01'), end: at('2027-01-01') },
+          nextRenewalAt: at('2027-01-01'),
+        },
+        {
+          key: 'fee-power',
+          startsAt: at('2026-11-12'),
+          lastBilledPeriod: { start: at('2026-11-12'), end: at('2026-12-12') },
+          nextRenewalAt: at('2026-12-12'),
+        },
+        { key: 'fee-xc', startsAt: at('2027-01-10'), nextRenewalAt: at('2027-01-10') },
+        {
+          key: 'fee-support',
+          startsAt: at('2026-09-15'),
+          endsAt: at('2026-12-15'),
+          lastBilledPeriod: { start: at('2026-09-15'), end: at('2026-12-15') },
+        },
+      ],
+    });
+    mountPage();
+
+    cy.contains('invoiced on day 1 of each month, and each renews on its own date').should('exist');
+    feeRow('Committed power').within(() => {
+      cy.contains('Nov 12, 2026').should('exist');
+      cy.contains('for Nov 12 – Dec 11').should('exist');
+      cy.contains('Dec 12, 2026').should('exist');
+      cy.contains('Active').should('exist');
+    });
+    feeRow('Cross connect, fiber').within(() => {
+      cy.contains('Not billed yet').should('exist');
+      cy.contains('Starts Jan 10').should('exist');
+    });
+    feeRow('Managed network support').within(() => {
+      cy.contains('No more renewals').should('exist');
+      cy.contains('Dec 15, 2026').should('exist');
+    });
+    cy.contains('≈').should('not.exist');
+    cy.screenshot('contract-page-billing-dates', { capture: 'fullPage' });
   });
 
   it('shows the offer an account without a custom one is billed on, the same way', () => {

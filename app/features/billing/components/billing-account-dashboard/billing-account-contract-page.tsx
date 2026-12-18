@@ -17,8 +17,10 @@ import {
   contractVersions,
   getContractTerm,
   offerVersionPeriods,
+  withBillingServices,
   type ContractTerm,
 } from '../../lib/contract-view';
+import { isInvoicedByBilling } from '../../lib/invoice-drafts';
 import {
   DEFAULT_SERVICE_PRICING_NAMESPACE,
   getBillingAccountDisplayName,
@@ -52,6 +54,7 @@ import { Button, LinkButton } from '@datum-cloud/datum-ui/button';
 import { Icon } from '@datum-cloud/datum-ui/icons';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
+import type { ComMiloapisBillingV1Alpha1BillingEntitlement } from '@openapi/billing.miloapis.com/v1alpha1';
 import { ArrowRight, FilePenLine, FileSearch, Handshake } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
 import { Link } from 'react-router';
@@ -262,6 +265,7 @@ export function BillingAccountContractPage({
           account={account}
           contract={contract}
           term={term}
+          entitlement={entitlement}
           offerName={entitlement?.spec?.offerRef?.name ?? ''}
           now={now}
         />
@@ -271,6 +275,7 @@ export function BillingAccountContractPage({
           account={account}
           contract={standard}
           term={null}
+          entitlement={entitlement}
           offerName={entitlement?.spec?.offerRef?.name ?? ''}
           now={now}
         />
@@ -346,6 +351,7 @@ function ContractDetails({
   contract,
   term,
   offerName,
+  entitlement,
   now,
 }: {
   orgName: string;
@@ -353,6 +359,8 @@ function ContractDetails({
   contract: ContractState;
   term: ContractTerm | null;
   offerName: string;
+  /** None for an account without one, shown the default offer. */
+  entitlement?: ComMiloapisBillingV1Alpha1BillingEntitlement | null;
   now: Date;
 }) {
   const offerQuery = useOfferDetailQuery(offerName);
@@ -387,7 +395,13 @@ function ContractDetails({
     () => contractInvoicesSince(contract.startsAt, contractOffers),
     [contract.startsAt, contractOffers]
   );
-  const view = useMemo(
+  // Where billing invoices the account, it says when each fee renews.
+  const invoicedOn = isInvoicedByBilling(entitlement)
+    ? entitlement?.status?.services?.some((service) => service.startsAt)
+      ? entitlement.spec?.invoiceDay
+      : undefined
+    : undefined;
+  const scheduled = useMemo(
     () =>
       feesLoading || feesMissing
         ? null
@@ -403,6 +417,13 @@ function ContractDetails({
             now,
           }),
     [feesLoading, feesMissing, contract, account, offer, billsUsage, invoiceDay, term, version, now]
+  );
+  const view = useMemo(
+    () =>
+      scheduled && invoicedOn !== undefined
+        ? withBillingServices(scheduled, entitlement, now)
+        : scheduled,
+    [scheduled, invoicedOn, entitlement, now]
   );
 
   // Every published version of the services, oldest first; one to pick
@@ -488,6 +509,7 @@ function ContractDetails({
           view={view}
           contract={contract}
           invoiceDay={invoiceDay}
+          invoicedOn={invoicedOn}
           invoices={invoices}
           invoicesSince={invoicesSince}
           serviceName={serviceName}

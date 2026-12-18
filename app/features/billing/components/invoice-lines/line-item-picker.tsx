@@ -1,8 +1,9 @@
 import type { ListFeeOption } from '../../lib/contract-list-fees';
-import type { LineFormValues } from '../../lib/invoice-drafts';
+import { isNeverTaxed, isTaxedAtFacility, type LineFormValues } from '../../lib/invoice-drafts';
 import {
   CATALOG_ITEM_PREFIX,
   catalogPricingName,
+  chargeItem,
   formatUnitPrice,
   pricingUnitAmount,
   pricingUnitForCharge,
@@ -62,7 +63,7 @@ export function LineItemPicker({
   options: ChargeItemOptions;
   /** The heading over the account's own contract prices. */
   accountPricesLabel: string;
-  /** Called when a catalog item brings a tax code or isn't taxable, to show the item options. */
+  /** Called when a catalog item brings a tax that staff can change, to show the item options. */
   onCatalogTax: () => void;
 }) {
   const { id, fieldState } = Form.useFieldContext();
@@ -102,16 +103,19 @@ export function LineItemPicker({
     const pricingName = catalogPricingName(next);
     const fee = pricingName ? feeByName.get(pricingName) : undefined;
     if (fee) {
-      const notTaxable = fee.tax?.taxable === false;
+      const notTaxable = isNeverTaxed(fee);
+      // Only one place to pick is picked.
+      set('location', fee.locations.length === 1 ? fee.locations[0] : '');
       set('description', fee.label);
       set('unitAmount', pricingUnitAmount(fee.amount));
       set('pricingUnit', pricingUnitForCharge(fee.pricingUnit));
       set('taxCode', notTaxable ? '' : (fee.tax?.code ?? ''));
       set('notTaxable', notTaxable);
-      if (fee.tax?.code || notTaxable) onCatalogTax();
+      if ((fee.tax?.code || notTaxable) && !isTaxedAtFacility(fee)) onCatalogTax();
       return;
     }
     set('description', next);
+    set('location', '');
     // A custom item has no list price or tax of its own: clear what a
     // catalog item picked before filled in.
     if (catalogPricingName(previous)) {
@@ -146,7 +150,7 @@ export function LineItemPicker({
             {[
               itemPriceText(option.fee),
               option.fee.sku ? t`SKU ${option.fee.sku}` : null,
-              option.fee.tax?.taxable === false
+              isNeverTaxed(option.fee)
                 ? t`not taxable`
                 : option.fee.tax?.code
                   ? t`tax ${option.fee.tax.code}`
@@ -172,10 +176,7 @@ export function LineItemPicker({
  */
 export function PickedItemInfo({ options }: { options: ChargeItemOptions }) {
   const item = (Form.useWatch('item') as string | undefined) ?? '';
-  const pricingName = catalogPricingName(item);
-  const fee = pricingName
-    ? [...options.accountPrices, ...options.catalog].find((option) => option.name === pricingName)
-    : undefined;
+  const fee = chargeItem(options, item);
   if (!fee) return null;
   return <PricingInfo description={fee.description} notes={fee.notes} className="-mt-2" />;
 }

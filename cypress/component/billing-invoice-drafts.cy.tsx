@@ -77,6 +77,8 @@ const offer = {
   },
 };
 
+const CITIES: Record<string, string> = { 'us-central-1': 'Dallas', 'us-central-2': 'Chicago' };
+
 /** A small stand-in for billing: it fills lines in, adds them up and previews tax at 10%. */
 const fakeBilling = (drafts: InvoiceDraft[]) => {
   cy.intercept('GET', '**/offers/halcyon-contract*', ok(offer));
@@ -92,6 +94,8 @@ const fakeBilling = (drafts: InvoiceDraft[]) => {
       const discount = (amount * Number(line.discountPercent ?? 0)) / 100;
       return {
         ...line,
+        // It names a line at a location after its item and the city.
+        description: line.description ?? `Colocation Rack · ${CITIES[line.location ?? '']}`,
         amount: amount.toFixed(2),
         ...(discount ? { discount: discount.toFixed(2) } : {}),
         period: line.period ?? { start: '2026-12-01T00:00:00Z', end: '2027-01-01T00:00:00Z' },
@@ -170,6 +174,20 @@ const fakeBilling = (drafts: InvoiceDraft[]) => {
             launchStage: 'GA',
           },
         },
+        {
+          metadata: { name: 'rack-v2', namespace: 'milo-system' },
+          spec: {
+            chargeType: 'Recurring',
+            interval: 'monthly',
+            displayName: 'Colocation Rack',
+            amount: '0',
+            currency: 'USD',
+            sku: 'COLO-RACK',
+            launchStage: 'GA',
+            tax: { code: 'txcd_20030000', location: 'Facility' },
+            locations: [{ name: 'us-central-1' }, { name: 'us-central-2' }],
+          },
+        },
       ],
     })
   );
@@ -187,7 +205,10 @@ const upcoming = (lines: InvoiceDraftLine[]) =>
     },
   }) as InvoiceDraft;
 
-const mountCards = (switched = true) => {
+const mountCards = (
+  switched = true,
+  over: { account?: BillingAccount; entitlement?: BillingEntitlement | null } = {}
+) => {
   client.setConfig({ axios: httpClient });
   // The app wraps every form in RHFAdapter (app/root.tsx).
   cy.mount(
@@ -195,8 +216,8 @@ const mountCards = (switched = true) => {
       <div className="flex flex-col gap-4 p-4">
         <InvoiceDraftCards
           orgName="halcyon"
-          account={account}
-          entitlement={entitlement(switched)}
+          account={over.account ?? account}
+          entitlement={over.entitlement === undefined ? entitlement(switched) : over.entitlement}
           now={NOW}
         />
       </div>
@@ -245,6 +266,39 @@ describe('InvoiceDraftCards', () => {
     fakeBilling([upcoming([cabinets])]);
     mountCards(false);
     cy.contains('Upcoming invoice').should('not.exist');
+  });
+
+  it('lets staff invoice an account with no Offer, which has no upcoming invoice', () => {
+    fakeBilling([]);
+    mountCards(false, { entitlement: null });
+    cy.contains('This account has no Offer').should('be.visible');
+    cy.contains('Upcoming invoice').should('not.exist');
+    cy.contains('button', 'Invoice services now').should('not.exist');
+
+    cy.contains('button', 'New invoice').click();
+    typeCustomItem('Cage build', '1000');
+    cy.contains('[role="dialog"] button', 'Add line').click();
+    cy.wait('@create')
+      .its('request.body.spec')
+      .should((spec) => {
+        expect(spec.send).to.equal('Manual');
+        expect(spec.billingAccountRef.name).to.equal('halcyon');
+      });
+    cy.contains('tr', 'To pay').should('contain.text', '$1,100.00');
+    cy.contains('button', 'Review and send').click();
+    cy.contains('[role="dialog"] button', 'Send invoice').click();
+    cy.wait('@patch').its('request.body.spec.send').should('equal', 'Now');
+  });
+
+  it('shows nothing for an account with no Offer that can’t be invoiced', () => {
+    fakeBilling([]);
+    cy.intercept('GET', '**/invoicedrafts?*', ok({ items: [] })).as('drafts');
+    mountCards(false, {
+      account: { ...account, status: { conditions: [] } } as unknown as BillingAccount,
+      entitlement: null,
+    });
+    cy.wait('@drafts');
+    cy.contains('Separate invoices').should('not.exist');
   });
 
   it('adds a line to the upcoming invoice, keeping billing’s', () => {
@@ -300,6 +354,50 @@ describe('InvoiceDraftCards', () => {
     cy.contains('[role="dialog"] button', 'Remove line').click();
     cy.get('[aria-label="Remove Remote hands"]').should('not.exist');
     cy.contains('Cabinet, 42U').should('be.visible');
+  });
+
+  it('asks where an item sold by location is supplied, and moves it', () => {
+    fakeBilling([upcoming([])]);
+    mountCards();
+    cy.contains('button', 'Add line').click();
+    cy.contains('[role="dialog"] button', 'Search the catalog, or type a name').click();
+    cy.get('[placeholder="Search by name, SKU or tax code"]').type('rack');
+    cy.contains('SKU COLO-RACK').click();
+    cy.get('[placeholder="Search by name, SKU or tax code"]').should('not.exist');
+    cy.contains("It's taxed there, not at the customer's address.").should('be.visible');
+    // Its tax can't be changed, so the options stay closed until asked for.
+    cy.get('input[name="taxCode"]').should('not.be.visible');
+    cy.contains('[role="dialog"] button', 'Item options').click();
+    cy.get('input[name="taxCode"]').should('be.disabled').and('have.value', 'txcd_20030000');
+    cy.get('input[name="unitAmount"]').clear().type('900');
+    cy.contains('[role="dialog"] button', 'Add line').click();
+    cy.contains("Pick where it's supplied.").should('be.visible');
+
+    const pick = (shown: string, location: string) => {
+      cy.contains('[role="dialog"] button[role="combobox"]', shown).click();
+      cy.contains('[role="option"]', location).click();
+    };
+    pick('Pick a location', 'us-central-2');
+    cy.screenshot('line-location', { capture: 'viewport' });
+    cy.contains('[role="dialog"] button', 'Add line').click();
+    cy.wait('@patch').its('request.body.spec.lines.0').should('deep.equal', {
+      source: 'Staff',
+      servicePricing: 'rack-v2',
+      location: 'us-central-2',
+      quantity: '1',
+      unitAmount: '900.00',
+      taxCode: 'txcd_20030000',
+    });
+    cy.contains('Colocation Rack · Chicago').should('be.visible');
+    cy.contains('us-central-2 · sam@datum.example').should('be.visible');
+
+    // Moved, it's named after the new city, not the old one.
+    cy.get('[aria-label="Change Colocation Rack · Chicago"]').click();
+    cy.get('input[name="description"]').should('have.value', 'Colocation Rack · Chicago');
+    pick('us-central-2', 'us-central-1');
+    cy.get('input[name="description"]').should('have.value', 'Colocation Rack');
+    cy.contains('[role="dialog"] button', 'Save line').click();
+    cy.contains('Colocation Rack · Dallas').should('be.visible');
   });
 
   it('puts what billing refuses on the field it is about', () => {

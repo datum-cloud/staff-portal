@@ -23,6 +23,7 @@ import {
 import type {
   FeedbackSubmission,
   FeedbackSubmissionReview,
+  FeedbackSource,
 } from '@/resources/request/client/apis/feedback.api';
 import { describe, expect, it } from 'vitest';
 
@@ -155,19 +156,47 @@ describe('decision progress', () => {
 });
 
 describe('getWriteBackRepositories', () => {
-  it('lists every source’s repositories once, in order', () => {
+  // A source lists its own org's repositories by name; a review needs org/repo.
+  const source = (org: string | undefined, writeBackRepositories?: string[]) =>
+    ({
+      spec: org ? { github: { org } } : undefined,
+      status: { writeBackRepositories },
+    }) as FeedbackSource;
+
+  it('names each repository with its source’s org, once, in order', () => {
     expect(
       getWriteBackRepositories([
-        {
-          status: {
-            writeBackRepositories: ['datum-cloud/enhancements', 'datum-cloud/cloud-portal'],
-          },
-        },
-        { status: { writeBackRepositories: ['milo-os/feedback', 'datum-cloud/enhancements'] } },
-        { status: {} },
-        {},
+        source('datum-cloud', ['enhancements', 'cloud-portal']),
+        source('milo-os', ['feedback']),
+        source('datum-cloud', ['enhancements']),
+        source('datum-feedback-sandbox'),
       ])
     ).toEqual(['datum-cloud/cloud-portal', 'datum-cloud/enhancements', 'milo-os/feedback']);
+  });
+
+  it('keeps the same repository name in two orgs apart', () => {
+    expect(
+      getWriteBackRepositories([
+        source('datum-feedback-sandbox', ['enhancements']),
+        source('datum-cloud', ['enhancements']),
+      ])
+    ).toEqual(['datum-cloud/enhancements', 'datum-feedback-sandbox/enhancements']);
+  });
+
+  it('every name it offers is one a review accepts', () => {
+    // SubmissionReview.spec.repository's pattern in the API.
+    const pattern = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,100}$/;
+    for (const name of getWriteBackRepositories([
+      source('datum-feedback-sandbox', ['changelog', 'enhancements', 'datum.net']),
+    ])) {
+      expect(name).toMatch(pattern);
+    }
+  });
+
+  it('leaves out a source that doesn’t say which org it is', () => {
+    expect(
+      getWriteBackRepositories([source(undefined, ['enhancements']), {} as FeedbackSource])
+    ).toEqual([]);
   });
 });
 

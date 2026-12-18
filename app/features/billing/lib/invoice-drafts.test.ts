@@ -1,3 +1,4 @@
+import type { ListFeeOption } from './contract-list-fees';
 import {
   billsServices,
   canSend,
@@ -8,6 +9,7 @@ import {
   defaultLinePeriod,
   emptyLineFormValues,
   formFromLine,
+  hasNoOffer,
   heldInvoices,
   holdReasons,
   isInvoicedByBilling,
@@ -241,6 +243,29 @@ describe('a line and the form', () => {
     expect(formFromLine(sent)).toEqual(values);
   });
 
+  it('leaves the name of an item at a location to billing, which adds the city', () => {
+    const rack = { label: 'Colocation Rack' } as ListFeeOption;
+    const values = {
+      ...emptyLineFormValues(),
+      item: 'pricing:rack-v2',
+      location: 'us-central-2',
+      description: 'Colocation Rack',
+      unitAmount: '900',
+    };
+    expect(lineFromForm(values, rack)).toEqual({
+      source: 'Staff',
+      servicePricing: 'rack-v2',
+      location: 'us-central-2',
+      quantity: '1',
+      unitAmount: '900.00',
+    });
+    const own = lineFromForm({ ...values, description: 'Rack 4' }, rack);
+    expect(own.description).toBe('Rack 4');
+    expect(formFromLine(own).location).toBe('us-central-2');
+    // One that isn't at a location keeps its name.
+    expect(lineFromForm({ ...values, location: '' }, rack).description).toBe('Colocation Rack');
+  });
+
   it('gives the same line back when staff change nothing', () => {
     const saved: InvoiceDraftLine = {
       source: 'Staff',
@@ -300,6 +325,22 @@ describe('an account billing invoices', () => {
     expect(isInvoicedByBilling(entitlement('True'))).toBe(true);
     expect(isInvoicedByBilling(entitlement('False'))).toBe(false);
     expect(isInvoicedByBilling(null)).toBe(false);
+  });
+
+  it('has no Offer only once its entitlement is known to name none', () => {
+    expect(hasNoOffer(undefined)).toBe(false);
+    expect(hasNoOffer(null)).toBe(true);
+    expect(hasNoOffer({ spec: {} } as Parameters<typeof hasNoOffer>[0])).toBe(true);
+    expect(
+      hasNoOffer({ spec: { offerRef: { name: 'payg' } } } as Parameters<typeof hasNoOffer>[0])
+    ).toBe(false);
+  });
+
+  it('counts a line’s default period from the account with no Offer', () => {
+    expect(defaultLinePeriod(account, null, now)).toEqual({
+      start: '2026-12-03',
+      end: '2027-01-02',
+    });
   });
 
   it('counts a line’s default period from its own invoice day', () => {
