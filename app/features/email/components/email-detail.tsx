@@ -1,11 +1,19 @@
 import { BadgeCondition, BadgeState } from '@/components/badge';
 import { DateTime } from '@/components/date';
 import {
-  extractTemplateName,
+  EmailFailureReason,
+  EmailProviderTemplateChip,
+} from '@/features/email/components/email-row-parts';
+import {
+  deliveryStatusLabel,
+  emailTitle,
   getEmailCondition,
   normalizeBody,
+  providerTemplateLabel,
+  templateDisplayName,
 } from '@/features/email/email-utils';
 import { SectionCard } from '@/features/milo';
+import { useEmailTemplatesQuery } from '@/resources/request/client';
 import { startCase } from '@/utils/helpers';
 import { Table, TableBody, TableCell, TableRow } from '@datum-cloud/datum-ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@datum-cloud/datum-ui/tabs';
@@ -19,13 +27,16 @@ interface EmailDetailProps {
 }
 
 export function EmailDetail({ email }: EmailDetailProps) {
+  const templateRef = email?.spec?.templateRef?.name;
+  const templates = useEmailTemplatesQuery(templateRef ? [templateRef] : []);
   if (!email) return null;
 
+  const template = templateRef ? templates[templateRef] : undefined;
   const recipient = email.status?.emailAddress || email.spec?.recipient?.emailAddress || '-';
-  const subject = email.status?.subject || '-';
+  const subject = emailTitle(email, template) || '-';
   const condition = getEmailCondition(email);
-  const templateRef = email.spec?.templateRef?.name;
-  const templateName = templateRef ? extractTemplateName(templateRef) : '-';
+  const templateName = templateRef ? templateDisplayName(templateRef, template) : '-';
+  const providerTemplate = providerTemplateLabel(template);
   const priority = email.spec?.priority ?? '-';
   const providerId = email.status?.providerID ?? '-';
   const sentAt = email.metadata?.creationTimestamp;
@@ -57,11 +68,16 @@ export function EmailDetail({ email }: EmailDetailProps) {
                 </Text>
               </TableCell>
               <TableCell>
-                <BadgeState
-                  state={condition?.status?.toLowerCase() ?? ''}
-                  message={startCase(condition?.reason ?? '')}
-                  tooltip={condition?.message}
-                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <BadgeState
+                    state={condition?.status?.toLowerCase() ?? ''}
+                    message={
+                      deliveryStatusLabel(condition?.status) || startCase(condition?.reason ?? '')
+                    }
+                    tooltip={condition?.message}
+                  />
+                  <EmailFailureReason condition={condition} />
+                </div>
               </TableCell>
             </TableRow>
             <TableRow>
@@ -71,7 +87,10 @@ export function EmailDetail({ email }: EmailDetailProps) {
                 </Text>
               </TableCell>
               <TableCell>
-                <Text>{templateName}</Text>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Text>{templateName}</Text>
+                  <EmailProviderTemplateChip label={providerTemplate} />
+                </div>
               </TableCell>
             </TableRow>
             <TableRow>

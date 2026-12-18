@@ -74,7 +74,7 @@ msgstr "(current)"
 msgid "(default)"
 msgstr "(default)"
 
-#: app/features/contact/components/contact-emails-card.tsx:93
+#: app/features/contact/components/contact-emails-card.tsx:98
 msgid "(no subject)"
 msgstr "(no subject)"
 
@@ -803,6 +803,10 @@ msgstr "{spend} spent so far this cycle against a {limit} per-cycle credit limit
 msgid "{stageCount} {0}"
 msgstr "{stageCount} {0}"
 
+#: app/features/email/components/email-row-parts.tsx:43
+msgid "{template} · to {to}"
+msgstr "{template} · to {to}"
+
 #. placeholder {0}: entries.length
 #: app/features/billing/components/contract-editor/price-list-table.tsx:481
 msgid "{ticked} of {0} ticked"
@@ -880,7 +884,7 @@ msgstr "{unread, plural, one {# project's activity couldn't be read.} other {# p
 msgid "{unread, plural, one {# project's events couldn't be read, so this list may be incomplete.} other {# projects' events couldn't be read, so this list may be incomplete.}}"
 msgstr "{unread, plural, one {# project's events couldn't be read, so this list may be incomplete.} other {# projects' events couldn't be read, so this list may be incomplete.}}"
 
-#: app/features/contact/components/timeline/timeline-item.tsx:212
+#: app/features/contact/components/timeline/timeline-item.tsx:219
 msgid "{verb} {target}"
 msgstr "{verb} {target}"
 
@@ -1148,7 +1152,7 @@ msgid "Access State"
 msgstr "Access State"
 
 #: app/features/contact/components/timeline/timeline-filters.tsx:18
-#: app/features/contact/components/timeline/timeline-item.tsx:222
+#: app/features/contact/components/timeline/timeline-item.tsx:229
 #: app/features/organization/components/org-account-card.tsx:106
 #: app/features/project/components/project-billing-card.tsx:49
 msgid "Account"
@@ -1397,7 +1401,7 @@ msgid "Added by staff, shared"
 msgstr "Added by staff, shared"
 
 #. placeholder {0}: event.group
-#: app/features/contact/components/timeline/timeline-item.tsx:125
+#: app/features/contact/components/timeline/timeline-item.tsx:132
 msgid "Added to contact group “{0}”"
 msgstr "Added to contact group “{0}”"
 
@@ -2194,6 +2198,10 @@ msgstr "Bills on day {day} of each month."
 msgid "Blocks saving"
 msgstr "Blocks saving"
 
+#: app/features/email/email-utils.ts:230
+msgid "Bounced"
+msgstr "Bounced"
+
 #: app/features/feedback/components/submission-labels.tsx:29
 msgid "Bug"
 msgstr "Bug"
@@ -2218,15 +2226,15 @@ msgstr "Business name is too long (256 characters max)"
 msgid "by"
 msgstr "by"
 
-#: app/features/contact/components/timeline/timeline-item.tsx:146
+#: app/features/contact/components/timeline/timeline-item.tsx:153
 msgid "By {actor}"
 msgstr "By {actor}"
 
-#: app/features/contact/components/timeline/timeline-item.tsx:144
+#: app/features/contact/components/timeline/timeline-item.tsx:151
 msgid "By staff ({actor})"
 msgstr "By staff ({actor})"
 
-#: app/features/contact/components/timeline/timeline-item.tsx:142
+#: app/features/contact/components/timeline/timeline-item.tsx:149
 msgid "By the system ({actor})"
 msgstr "By the system ({actor})"
 
@@ -2747,7 +2755,7 @@ msgstr "Consumers"
 msgid "Contact"
 msgstr "Contact"
 
-#: app/features/contact/components/timeline/timeline-item.tsx:239
+#: app/features/contact/components/timeline/timeline-item.tsx:246
 msgid "Contact created"
 msgstr "Contact created"
 
@@ -2954,7 +2962,7 @@ msgstr "Couldn't load {0}, so the offer can't be changed safely right now."
 msgid "Couldn't load {resourceLabel}"
 msgstr "Couldn't load {resourceLabel}"
 
-#: app/features/contact/components/timeline/timeline-item.tsx:164
+#: app/features/contact/components/timeline/timeline-item.tsx:171
 msgid "Couldn't load access history, so this shows the current state and when it was last set."
 msgstr "Couldn't load access history, so this shows the current state and when it was last set."
 
@@ -3573,6 +3581,10 @@ msgstr "Default tax"
 msgid "Degraded"
 msgstr "Degraded"
 
+#: app/features/email/email-utils.ts:234
+msgid "Delayed"
+msgstr "Delayed"
+
 #: app/components/button/button-delete-action.tsx:42
 #: app/components/button/button-delete-action.tsx:49
 #: app/components/danger-zone-card/index.tsx:42
@@ -3726,9 +3738,9 @@ msgstr "Deleting since"
 msgid "Deletion started"
 msgstr "Deletion started"
 
-#: app/features/contact/components/contact-emails-card.tsx:48
-#: app/features/contact/components/timeline/timeline-item.tsx:98
-#: app/features/email/components/email-list.tsx:67
+#: app/features/contact/components/timeline/timeline-item.tsx:102
+#: app/features/email/components/email-list.tsx:88
+#: app/features/email/email-utils.ts:181
 msgid "Delivered"
 msgstr "Delivered"
 
@@ -4197,7 +4209,8 @@ msgstr "Egress"
 #: app/features/contact/components/contact-form.tsx:137
 #: app/features/contact/components/contact-list.tsx:92
 #: app/features/contact/components/contact-list.tsx:175
-#: app/features/contact/components/timeline/timeline-item.tsx:80
+#: app/features/contact/components/timeline/timeline-item.tsx:81
+#: app/features/email/components/email-list.tsx:95
 #: app/features/feedback/components/submission-labels.tsx:43
 #: app/features/organization/components/org-account-card.tsx:154
 #: app/features/organization/components/org-contact-card.tsx:52
@@ -4214,7 +4227,7 @@ msgstr "Egress"
 msgid "Email"
 msgstr "Email"
 
-#: app/features/contact/components/contact-emails-card.tsx:56
+#: app/features/contact/components/contact-emails-card.tsx:61
 #: app/features/contact/components/contact-overview-summary.tsx:137
 #: app/routes/customer/project/detail/email-activity.tsx:8
 #: app/routes/customer/user/detail/email-activity.tsx:9
@@ -4239,7 +4252,7 @@ msgstr "Email Domain"
 msgid "Email First Seen"
 msgstr "Email First Seen"
 
-#: app/features/email/components/email-detail.tsx:127
+#: app/features/email/components/email-detail.tsx:146
 msgid "Email HTML preview"
 msgstr "Email HTML preview"
 
@@ -4251,7 +4264,7 @@ msgstr "Email is required"
 msgid "Email not verified — ask the user to sign up again to get a fresh verification link"
 msgstr "Email not verified — ask the user to sign up again to get a fresh verification link"
 
-#: app/features/contact/components/timeline/timeline-item.tsx:83
+#: app/features/contact/components/timeline/timeline-item.tsx:84
 msgid "Email sent · “{subject}”"
 msgstr "Email sent · “{subject}”"
 
@@ -4605,15 +4618,15 @@ msgid "Export Policy"
 msgstr "Export Policy"
 
 #: app/features/billing/components/ledger/invoice-drawer.tsx:165
-#: app/features/contact/components/contact-emails-card.tsx:49
 #: app/features/dns/components/dns-zone-status.tsx:40
-#: app/features/email/components/email-list.tsx:68
+#: app/features/email/components/email-list.tsx:89
+#: app/features/email/email-utils.ts:183
 #: app/features/organization/components/org-onboarding-card.tsx:71
 msgid "Failed"
 msgstr "Failed"
 
 #. placeholder {0}: event.code
-#: app/features/contact/components/timeline/timeline-item.tsx:227
+#: app/features/contact/components/timeline/timeline-item.tsx:234
 msgid "Failed ({0})"
 msgstr "Failed ({0})"
 
@@ -4665,7 +4678,7 @@ msgstr "Failed to update theme"
 msgid "Failed to update timezone"
 msgstr "Failed to update timezone"
 
-#: app/features/contact/components/timeline/timeline-item.tsx:208
+#: app/features/contact/components/timeline/timeline-item.tsx:215
 msgid "Failed: {verb} {target}"
 msgstr "Failed: {verb} {target}"
 
@@ -4938,7 +4951,7 @@ msgstr "Fraud Assessment"
 msgid "Fraud check"
 msgstr "Fraud check"
 
-#: app/features/contact/components/timeline/timeline-item.tsx:182
+#: app/features/contact/components/timeline/timeline-item.tsx:189
 msgid "Fraud check · score {score}"
 msgstr "Fraud check · score {score}"
 
@@ -5220,7 +5233,7 @@ msgstr "Hide the rates for {meter}"
 msgid "Hide this post?"
 msgstr "Hide this post?"
 
-#: app/features/email/components/email-list.tsx:63
+#: app/features/email/components/email-list.tsx:84
 msgid "High"
 msgstr "High"
 
@@ -5274,7 +5287,7 @@ msgstr "How many periods the fee is charged for, counted from the offer's start:
 msgid "How to update your GitHub email"
 msgstr "How to update your GitHub email"
 
-#: app/features/email/components/email-detail.tsx:118
+#: app/features/email/components/email-detail.tsx:137
 msgid "HTML"
 msgstr "HTML"
 
@@ -5430,6 +5443,10 @@ msgstr "Internal notes"
 #: app/routes/customer/user/index.tsx:181
 msgid "Invalid email address"
 msgstr "Invalid email address"
+
+#: app/features/email/email-utils.ts:213
+msgid "Invalid link in email"
+msgstr "Invalid link in email"
 
 #: app/features/activity/components/activity-list.tsx:397
 #: app/features/activity/components/activity-list.tsx:496
@@ -5703,13 +5720,13 @@ msgid "Joined"
 msgstr "Joined"
 
 #. placeholder {0}: event.org
-#: app/features/contact/components/timeline/timeline-item.tsx:121
+#: app/features/contact/components/timeline/timeline-item.tsx:128
 msgid "Joined {0}"
 msgstr "Joined {0}"
 
 #. placeholder {0}: event.org
 #. placeholder {1}: event.role
-#: app/features/contact/components/timeline/timeline-item.tsx:117
+#: app/features/contact/components/timeline/timeline-item.tsx:124
 msgid "Joined {0} as {1}"
 msgstr "Joined {0} as {1}"
 
@@ -6150,7 +6167,7 @@ msgstr "Log out of GitHub"
 msgid "Lost, so the amount is written off"
 msgstr "Lost, so the amount is written off"
 
-#: app/features/email/components/email-list.tsx:64
+#: app/features/email/components/email-list.tsx:85
 msgid "Low"
 msgstr "Low"
 
@@ -6198,6 +6215,10 @@ msgstr "Manually sync this description with the one in Loops (used for opt-in pa
 #: app/features/feedback/components/submission-review.tsx:537
 msgid "Markdown. Starts as what the submitter wrote."
 msgstr "Markdown. Starts as what the submitter wrote."
+
+#: app/features/email/email-utils.ts:232
+msgid "Marked as spam"
+msgstr "Marked as spam"
 
 #: app/routes/marketing/layout.tsx:7
 msgid "Marketing"
@@ -6760,15 +6781,15 @@ msgstr "No domains found."
 msgid "No draft yet"
 msgstr "No draft yet"
 
-#: app/features/contact/components/contact-emails-card.tsx:73
+#: app/features/contact/components/contact-emails-card.tsx:78
 msgid "No email activity"
 msgstr "No email activity"
 
-#: app/features/email/components/email-list.tsx:127
+#: app/features/email/components/email-list.tsx:148
 msgid "No email activity found."
 msgstr "No email activity found."
 
-#: app/features/contact/components/contact-emails-card.tsx:74
+#: app/features/contact/components/contact-emails-card.tsx:79
 msgid "No emails have been sent to this contact yet."
 msgstr "No emails have been sent to this contact yet."
 
@@ -7074,7 +7095,7 @@ msgstr "No quotas"
 msgid "No reCAPTCHA score was recorded at sign-up."
 msgstr "No reCAPTCHA score was recorded at sign-up."
 
-#: app/features/contact/components/timeline/timeline-item.tsx:169
+#: app/features/contact/components/timeline/timeline-item.tsx:176
 msgid "No recorded changes were found in the audit log, so this shows the current state and when it was last set."
 msgstr "No recorded changes were found in the audit log, so this shows the current state and when it was last set."
 
@@ -7237,7 +7258,7 @@ msgstr "None still running"
 msgid "Nonprofit"
 msgstr "Nonprofit"
 
-#: app/features/email/components/email-list.tsx:62
+#: app/features/email/components/email-list.tsx:83
 msgid "Normal"
 msgstr "Normal"
 
@@ -7273,6 +7294,10 @@ msgstr "Not billed."
 #: app/routes/admin/offer/index.tsx:129
 msgid "Not default"
 msgstr "Not default"
+
+#: app/features/contact/components/timeline/timeline-item.tsx:104
+msgid "Not delivered"
+msgstr "Not delivered"
 
 #: app/features/billing/components/billing-account-dashboard/account-price-list.tsx:101
 #: app/features/billing/components/billing-account-dashboard/contract-services-card.tsx:490
@@ -7368,7 +7393,7 @@ msgid "Note added successfully"
 msgstr "Note added successfully"
 
 #. placeholder {0}: event.creator || t`someone`
-#: app/features/contact/components/timeline/timeline-item.tsx:70
+#: app/features/contact/components/timeline/timeline-item.tsx:71
 msgid "Note by {0}"
 msgstr "Note by {0}"
 
@@ -7600,7 +7625,7 @@ msgid "Offers bundle prices that already exist as ServicePricings. Prices are Se
 msgstr "Offers bundle prices that already exist as ServicePricings. Prices are ServicePricing manifests in each service's repo; once Flux applies them, refresh to select them here."
 
 #. placeholder {0}: event.code
-#: app/features/contact/components/timeline/timeline-item.tsx:227
+#: app/features/contact/components/timeline/timeline-item.tsx:234
 msgid "OK ({0})"
 msgstr "OK ({0})"
 
@@ -7984,15 +8009,15 @@ msgstr "Passive Health Checks"
 msgid "Passkey Recovery"
 msgstr "Passkey Recovery"
 
-#: app/features/contact/components/timeline/timeline-item.tsx:87
+#: app/features/contact/components/timeline/timeline-item.tsx:88
 msgid "Passkey recovery link requested by the user"
 msgstr "Passkey recovery link requested by the user"
 
-#: app/features/contact/components/timeline/timeline-item.tsx:89
+#: app/features/contact/components/timeline/timeline-item.tsx:90
 msgid "Passkey recovery link sent"
 msgstr "Passkey recovery link sent"
 
-#: app/features/contact/components/timeline/timeline-item.tsx:85
+#: app/features/contact/components/timeline/timeline-item.tsx:86
 msgid "Passkey recovery link sent by support"
 msgstr "Passkey recovery link sent by support"
 
@@ -8119,9 +8144,9 @@ msgid "pays invoices on terms"
 msgstr "pays invoices on terms"
 
 #: app/features/billing/components/application-labels.tsx:24
-#: app/features/contact/components/contact-emails-card.tsx:50
 #: app/features/dns/components/dns-zone-status.tsx:39
-#: app/features/email/components/email-list.tsx:69
+#: app/features/email/components/email-list.tsx:90
+#: app/features/email/email-utils.ts:185
 #: app/features/organization/components/org-onboarding-card.tsx:72
 #: app/routes/customer/fraud/index.tsx:279
 msgid "Pending"
@@ -8298,7 +8323,7 @@ msgstr "Picked up"
 msgid "Pipeline Stages"
 msgstr "Pipeline Stages"
 
-#: app/features/email/components/email-detail.tsx:117
+#: app/features/email/components/email-detail.tsx:136
 msgid "Plain Text"
 msgstr "Plain Text"
 
@@ -8322,15 +8347,15 @@ msgstr "Platform"
 msgid "Platform access"
 msgstr "Platform access"
 
-#: app/features/contact/components/timeline/timeline-item.tsx:133
+#: app/features/contact/components/timeline/timeline-item.tsx:140
 msgid "Platform access changed from {previous} to {state}"
 msgstr "Platform access changed from {previous} to {state}"
 
-#: app/features/contact/components/timeline/timeline-item.tsx:131
+#: app/features/contact/components/timeline/timeline-item.tsx:138
 msgid "Platform access is {state}"
 msgstr "Platform access is {state}"
 
-#: app/features/contact/components/timeline/timeline-item.tsx:137
+#: app/features/contact/components/timeline/timeline-item.tsx:144
 msgid "Platform access set to {state}"
 msgstr "Platform access set to {state}"
 
@@ -8479,7 +8504,7 @@ msgstr "Posts voted for"
 msgid "Prepare invoice"
 msgstr "Prepare invoice"
 
-#: app/features/email/components/email-detail.tsx:116
+#: app/features/email/components/email-detail.tsx:135
 msgid "Preview"
 msgstr "Preview"
 
@@ -8564,9 +8589,9 @@ msgstr "Prices no item shows. Tick one to leave it off the pricing page on purpo
 msgid "Pricing"
 msgstr "Pricing"
 
-#: app/features/email/components/email-detail.tsx:92
-#: app/features/email/components/email-list.tsx:137
-#: app/features/email/components/email-list.tsx:165
+#: app/features/email/components/email-detail.tsx:111
+#: app/features/email/components/email-list.tsx:158
+#: app/features/email/components/email-list.tsx:186
 msgid "Priority"
 msgstr "Priority"
 
@@ -8668,7 +8693,7 @@ msgid "Provider error"
 msgstr "Provider error"
 
 #: app/features/contact-group/components/contact-group-form.tsx:69
-#: app/features/email/components/email-detail.tsx:102
+#: app/features/email/components/email-detail.tsx:121
 msgid "Provider ID"
 msgstr "Provider ID"
 
@@ -8901,8 +8926,8 @@ msgstr "Reason must be at least {REASON_MIN_LENGTH} characters"
 
 #. placeholder {0}: event.reason
 #. placeholder {0}: recovery.reason
-#: app/features/contact/components/timeline/timeline-item.tsx:108
-#: app/features/contact/components/timeline/timeline-item.tsx:158
+#: app/features/contact/components/timeline/timeline-item.tsx:115
+#: app/features/contact/components/timeline/timeline-item.tsx:165
 msgid "Reason: {0}"
 msgstr "Reason: {0}"
 
@@ -8918,8 +8943,7 @@ msgstr "reCAPTCHA score at sign-up: likely human (0.0 bot to 1.0 human)"
 msgid "Receives invoices as well as the billing contact."
 msgstr "Receives invoices as well as the billing contact."
 
-#: app/features/email/components/email-list.tsx:74
-#: app/features/email/components/email-list.tsx:152
+#: app/features/email/components/email-list.tsx:173
 msgid "Recipient"
 msgstr "Recipient"
 
@@ -9465,7 +9489,7 @@ msgstr "Search DNS zones..."
 msgid "Search domains..."
 msgstr "Search domains..."
 
-#: app/features/email/components/email-list.tsx:126
+#: app/features/email/components/email-list.tsx:147
 msgid "Search email activity..."
 msgstr "Search email activity..."
 
@@ -9755,9 +9779,9 @@ msgstr "Sending the invoice. It shows under invoices once Stripe has it."
 msgid "Sending…"
 msgstr "Sending…"
 
-#: app/features/email/components/email-detail.tsx:80
-#: app/features/email/components/email-list.tsx:112
-#: app/features/email/components/email-list.tsx:178
+#: app/features/email/components/email-detail.tsx:99
+#: app/features/email/components/email-list.tsx:133
+#: app/features/email/components/email-list.tsx:199
 #: app/features/feedback/components/submission-list.tsx:118
 #: app/features/feedback/components/submission-list.tsx:159
 #: app/features/feedback/components/submission-review.tsx:355
@@ -9774,7 +9798,7 @@ msgstr "Sent back to the customer · {why}"
 
 #. placeholder {0}: email.metadata?.annotations?.[RECOVERY_REQUESTER_ANNOTATION] ?? '—'
 #. placeholder {0}: recovery.requester
-#: app/features/contact/components/timeline/timeline-item.tsx:103
+#: app/features/contact/components/timeline/timeline-item.tsx:110
 #: app/features/user/components/user-recovery-links-dialog.tsx:77
 msgid "Sent by {0}"
 msgstr "Sent by {0}"
@@ -10030,7 +10054,7 @@ msgstr "Signals"
 msgid "Signed up"
 msgstr "Signed up"
 
-#: app/features/contact/components/timeline/timeline-item.tsx:237
+#: app/features/contact/components/timeline/timeline-item.tsx:244
 msgid "Signed up · contact created"
 msgstr "Signed up · contact created"
 
@@ -10087,7 +10111,7 @@ msgstr "Some data couldn't be loaded"
 msgid "Some projects couldn't be loaded, so this list may be missing items from: {names}"
 msgstr "Some projects couldn't be loaded, so this list may be missing items from: {names}"
 
-#: app/features/contact/components/timeline/timeline-item.tsx:70
+#: app/features/contact/components/timeline/timeline-item.tsx:71
 msgid "someone"
 msgstr "someone"
 
@@ -10303,10 +10327,10 @@ msgstr "State or region is too long (128 characters max)"
 #: app/features/domain/components/domain-list.tsx:102
 #: app/features/edge/components/detail/edge-general-card.tsx:24
 #: app/features/edge/components/edge-list.tsx:148
-#: app/features/email/components/email-detail.tsx:56
-#: app/features/email/components/email-list.tsx:86
-#: app/features/email/components/email-list.tsx:142
-#: app/features/email/components/email-list.tsx:158
+#: app/features/email/components/email-detail.tsx:67
+#: app/features/email/components/email-list.tsx:116
+#: app/features/email/components/email-list.tsx:163
+#: app/features/email/components/email-list.tsx:179
 #: app/features/feedback/components/insights-top-requests.tsx:56
 #: app/features/feedback/components/post-detail.tsx:243
 #: app/features/feedback/components/post-list.tsx:64
@@ -10369,9 +10393,8 @@ msgstr "Stripe balance"
 msgid "Stripe didn't make a draft."
 msgstr "Stripe didn't make a draft."
 
-#: app/features/email/components/email-detail.tsx:46
-#: app/features/email/components/email-list.tsx:98
-#: app/features/email/components/email-list.tsx:172
+#: app/features/email/components/email-detail.tsx:57
+#: app/features/email/components/email-list.tsx:193
 msgid "Subject"
 msgstr "Subject"
 
@@ -10515,9 +10538,21 @@ msgstr "Tax ID is too long (64 characters max)"
 msgid "Tax IDs"
 msgstr "Tax IDs"
 
-#: app/features/email/components/email-detail.tsx:70
+#: app/features/email/components/email-detail.tsx:86
 msgid "Template"
 msgstr "Template"
+
+#: app/features/email/email-utils.ts:207
+msgid "Template not found in Resend"
+msgstr "Template not found in Resend"
+
+#: app/features/email/email-utils.ts:209
+msgid "Template not published in Resend"
+msgstr "Template not published in Resend"
+
+#: app/features/email/email-utils.ts:211
+msgid "Template variables don't match"
+msgstr "Template variables don't match"
 
 #: app/features/project/components/project-suspension-card.tsx:160
 msgid "Temporarily pause this project's instances and served traffic without deleting any data. It can be reinstated at any time."
@@ -11136,6 +11171,10 @@ msgstr "TLS Ready"
 msgid "To"
 msgstr "To"
 
+#: app/features/email/components/email-row-parts.tsx:47
+msgid "to {to}"
+msgstr "to {to}"
+
 #: app/features/billing/components/invoice-lines/draft-lines.tsx:202
 msgid "To pay"
 msgstr "To pay"
@@ -11186,7 +11225,7 @@ msgid "Trigger {0}"
 msgstr "Trigger {0}"
 
 #. placeholder {0}: event.trigger
-#: app/features/contact/components/timeline/timeline-item.tsx:188
+#: app/features/contact/components/timeline/timeline-item.tsx:195
 msgid "Trigger: {0}"
 msgstr "Trigger: {0}"
 
@@ -11568,7 +11607,7 @@ msgid "View activity logs"
 msgstr "View activity logs"
 
 #: app/features/billing/components/org-billing-accounts-card.tsx:86
-#: app/features/contact/components/contact-emails-card.tsx:60
+#: app/features/contact/components/contact-emails-card.tsx:65
 #: app/features/organization/components/org-members-preview-card.tsx:84
 #: app/features/organization/components/org-usage-card.tsx:70
 #: app/features/project/components/project-quotas-card.tsx:66
@@ -11581,7 +11620,7 @@ msgstr "View all"
 msgid "View contact groups"
 msgstr "View contact groups"
 
-#: app/features/contact/components/timeline/timeline-item.tsx:197
+#: app/features/contact/components/timeline/timeline-item.tsx:204
 msgid "View evaluation"
 msgstr "View evaluation"
 

@@ -3,6 +3,7 @@ export * from './apis/membership.api';
 export * from './apis/metrics.api';
 export * from './queries/metrics.queries';
 export * from './apis/email.api';
+export * from './queries/email.queries';
 export * from './apis/contact-membership.api';
 export * from './apis/note.api';
 export * from './queries/note.queries';
