@@ -1177,6 +1177,13 @@ export const previewNextInvoice = async (
   });
   const name = created?.metadata?.name;
   if (!name) throw new Error('The preview request was not created.');
+  // A billing version that can't preview a change of offer drops the field
+  // it doesn't know, and would answer with the invoice as it stands.
+  if (offerChange && !created?.spec?.offerChange?.offerRef?.name) {
+    throw new Error(
+      "Billing can't preview a change of offer here yet, so it would only show the invoice as it stands."
+    );
+  }
   for (let i = 0; i < attempts; i++) {
     const request = await invoiceRequestDetailQuery(orgName, name);
     const phase = request?.status?.phase;

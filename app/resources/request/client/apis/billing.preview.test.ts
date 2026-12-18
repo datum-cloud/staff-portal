@@ -17,8 +17,9 @@ describe('invoice previews', () => {
   beforeEach(() => {
     vi.mocked(createBillingMiloapisComV1Alpha1NamespacedInvoiceRequest).mockReset();
     vi.mocked(readBillingMiloapisComV1Alpha1NamespacedInvoiceRequest).mockReset();
-    vi.mocked(createBillingMiloapisComV1Alpha1NamespacedInvoiceRequest).mockResolvedValue(
-      created as never
+    // The API server returns what it stored: what was sent, with a name.
+    vi.mocked(createBillingMiloapisComV1Alpha1NamespacedInvoiceRequest).mockImplementation(
+      async ({ body }) => ({ data: { data: { ...body, ...created.data.data } } }) as never
     );
   });
 
@@ -76,5 +77,24 @@ describe('invoice previews', () => {
       },
     });
     expect((await sent())?.offerChange).toEqual({ offerRef: { name: 'contract-acme-ops-1' } });
+  });
+
+  it('says so when billing drops the change of offer, instead of showing the invoice as it stands', async () => {
+    vi.mocked(createBillingMiloapisComV1Alpha1NamespacedInvoiceRequest).mockImplementation(
+      async ({ body }) =>
+        ({
+          data: {
+            data: { ...body, spec: { ...body.spec, offerChange: undefined }, ...created.data.data },
+          },
+        }) as never
+    );
+
+    await expect(
+      previewNextInvoice('acme', 'acme-ops', {
+        intervalMs: 0,
+        offerChange: { offerName: 'contract-acme-ops-1' },
+      })
+    ).rejects.toThrow("Billing can't preview a change of offer here yet");
+    expect(readBillingMiloapisComV1Alpha1NamespacedInvoiceRequest).not.toHaveBeenCalled();
   });
 });
