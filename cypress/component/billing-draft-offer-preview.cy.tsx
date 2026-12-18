@@ -53,7 +53,7 @@ const draft = {
   },
 };
 
-const mountCard = (invoicedByBilling = true) => {
+const mountCard = (invoicedByBilling = true, { keepsOfferChange = true } = {}) => {
   cy.viewport(900, 900);
   cy.intercept('GET', '**/offers?*', ok({ items: [draft] }));
   cy.intercept('GET', '**/services*', ok({ items: [] }));
@@ -64,9 +64,13 @@ const mountCard = (invoicedByBilling = true) => {
     '**/servicepricings*',
     ok({ items: [{ metadata: { name: 'rack-v2' }, spec: rack }] })
   );
-  cy.intercept('POST', '**/invoicerequests*', ok({ metadata: { name: 'preview-1' } }, 201)).as(
-    'preview'
-  );
+  // The API server returns what it stored. A billing version that can't
+  // preview a change of offer drops the field.
+  cy.intercept('POST', '**/invoicerequests*', (req) => {
+    const spec = { ...req.body.spec };
+    if (!keepsOfferChange) delete spec.offerChange;
+    req.reply(ok({ ...req.body, spec, metadata: { name: 'preview-1' } }, 201));
+  }).as('preview');
   cy.intercept(
     'GET',
     '**/invoicerequests/preview-1*',
@@ -138,6 +142,13 @@ describe('previewing a draft offer', () => {
         draft: true,
         offerChange: { offerRef: { name: DRAFT }, from: '2027-01-10T00:00:00Z' },
       });
+  });
+
+  it('says so when billing can’t preview a change of offer', () => {
+    mountCard(true, { keepsOfferChange: false });
+    cy.contains('button', 'Preview next invoice').click();
+    cy.contains("Billing can't preview a change of offer here yet").should('be.visible');
+    cy.contains('$1,082.50').should('not.exist');
   });
 
   it('isn’t offered on an account OpenMeter invoices', () => {
