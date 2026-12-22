@@ -2138,7 +2138,7 @@ msgstr "Billing contact updated. Upcoming invoices use the new details."
 msgid "Billing could not be read"
 msgstr "Billing could not be read"
 
-#: app/features/billing/components/price-list/price-list-view.tsx:217
+#: app/features/billing/components/price-list/price-list-view.tsx:250
 msgid "Billing has not resolved this price list against an Offer yet."
 msgstr "Billing has not resolved this price list against an Offer yet."
 
@@ -2846,7 +2846,7 @@ msgstr "Contact name"
 msgid "Contact updated successfully"
 msgstr "Contact updated successfully"
 
-#: app/features/billing/components/price-list/price-list-view.tsx:63
+#: app/features/billing/components/price-list/price-list-view.tsx:70
 msgid "Contact us"
 msgstr "Contact us"
 
@@ -5193,7 +5193,7 @@ msgid "Hidden"
 msgstr "Hidden"
 
 #: app/features/billing/components/price-list/price-list-editor.tsx:259
-#: app/features/billing/components/price-list/price-list-view.tsx:235
+#: app/features/billing/components/price-list/price-list-view.tsx:268
 msgid "Hidden from the page"
 msgstr "Hidden from the page"
 
@@ -7283,7 +7283,7 @@ msgid "Not billable: terms have ended"
 msgstr "Not billable: terms have ended"
 
 #: app/features/billing/components/billing-account-dashboard/contract-fees-card.tsx:522
-#: app/features/billing/components/price-list/price-list-view.tsx:141
+#: app/features/billing/components/price-list/price-list-view.tsx:154
 msgid "Not billed yet"
 msgstr "Not billed yet"
 
@@ -7520,7 +7520,7 @@ msgstr "Nothing refunded"
 msgid "Nothing since billing started building this account's invoices"
 msgstr "Nothing since billing started building this account's invoices"
 
-#: app/features/billing/components/price-list/price-list-view.tsx:215
+#: app/features/billing/components/price-list/price-list-view.tsx:248
 msgid "Nothing to show yet"
 msgstr "Nothing to show yet"
 
@@ -10377,7 +10377,7 @@ msgstr "Stay"
 msgid "Step {0}"
 msgstr "Step {0}"
 
-#: app/features/billing/components/price-list/price-list-view.tsx:236
+#: app/features/billing/components/price-list/price-list-view.tsx:269
 msgid "Still billed, and shown by datumctl, Patch and estimates."
 msgstr "Still billed, and shown by datumctl, Patch and estimates."
 
