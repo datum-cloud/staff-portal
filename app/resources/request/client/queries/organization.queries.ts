@@ -6,10 +6,12 @@ import {
   listAllOrgProjects,
   listOrgMembers,
   listOrgProjects,
+  orgBusinessNameUpdateMutation,
   orgInvitationDeleteMutation,
   orgInvitationResendMutation,
   organizationBusinessNamesQuery,
 } from '../apis/organization.api';
+import { projectQueryKeys } from './project.queries';
 import { retryOnceUnlessClientError } from '@/modules/tanstack/query';
 import { ListQueryParams } from '@/resources/schemas';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -107,6 +109,22 @@ export const useOrgMemberListQuery = (orgName: string, params?: ListQueryParams)
     queryKey: organizationQueryKeys.members.list(orgName, params),
     queryFn: () => listOrgMembers(orgName),
     enabled: !!orgName,
+  });
+};
+
+/** Sets or removes (`null`) an organization's company name. */
+export const useUpdateOrgBusinessNameMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ orgName, businessName }: { orgName: string; businessName: string | null }) =>
+      orgBusinessNameUpdateMutation(orgName, businessName),
+    // The name also shows in the organization and project lists.
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: organizationQueryKeys.all }),
+        queryClient.invalidateQueries({ queryKey: projectQueryKeys.all }),
+      ]);
+    },
   });
 };
 

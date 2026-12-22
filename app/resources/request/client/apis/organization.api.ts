@@ -20,6 +20,7 @@ import {
   listResourcemanagerMiloapisComV1Alpha1NamespacedOrganizationMembership,
   listResourcemanagerMiloapisComV1Alpha1Organization,
   listResourcemanagerMiloapisComV1Alpha1Project,
+  patchResourcemanagerMiloapisComV1Alpha1Organization,
   readResourcemanagerMiloapisComV1Alpha1Organization,
 } from '@openapi/resourcemanager.miloapis.com/v1alpha1';
 import { addDays, formatRFC3339 } from 'date-fns';
@@ -199,6 +200,25 @@ export const orgInvitationResendMutation = async (orgName: string, name: string)
     },
     { [INVITATION_RESENT_FROM_ANNOTATION]: name }
   );
+};
+
+/**
+ * Sets the organization's company name, or removes it with `null`. A merge
+ * patch of that one field, so the rest of the contact info stays as it is.
+ */
+export const orgBusinessNameUpdateMutation = async (
+  orgName: string,
+  businessName: string | null
+) => {
+  const response = await patchResourcemanagerMiloapisComV1Alpha1Organization({
+    path: { name: orgName },
+    query: { fieldManager: 'datum-staff-portal' },
+    headers: { 'Content-Type': 'application/merge-patch+json' },
+    // Merge patch uses null to remove a field, which the generated body type
+    // (the full resource) doesn't allow for.
+    body: { spec: { contactInfo: { businessName } } } as never,
+  });
+  return response.data.data;
 };
 
 export const orgDeleteMutation = (orgName: string) => {
