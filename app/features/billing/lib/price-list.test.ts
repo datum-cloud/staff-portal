@@ -285,6 +285,45 @@ describe('priceRows', () => {
     const free = { name: 'ingress', kind: 'Free', title: 'Ingress', display: 'Always free' };
     expect(priceRows(free as PriceListItemStatus)).toEqual([{ price: 'Always free' }]);
   });
+  it("leads with staff's written price and keeps the exact tiers under it", () => {
+    const written = { ...egress, display: 'From $0.03 per GB' };
+    expect(priceRows(written, { written: true })).toEqual([
+      { price: 'From $0.03 per GB', written: true },
+      { label: '0 – 200 GB', price: 'Free', exact: true },
+      { label: '200 – 10,240 GB', price: '$0.05 per GB', exact: true },
+      { label: '10,240 – 153,600 GB', price: '$0.04 per GB', exact: true },
+      { label: '153,600 GB+', price: '$0.03 per GB', exact: true },
+    ]);
+  });
+
+  it("ignores billing's own display when staff wrote nothing", () => {
+    expect(priceRows({ ...egress, display: 'From $0.03 per GB' })).toEqual(priceRows(egress));
+  });
+
+  it('adds billing\'s "Contact us" note under a flat rate', () => {
+    const storage = {
+      ...vcpu,
+      display: 'Cached, billed monthly',
+      contactUsAbove: '10000',
+      contactUsNote: 'Above 10K tokens a month: contact us for volume pricing.',
+      price: { rates: [{ display: '$3.75 per million tokens', tiers: [] }] },
+    } as unknown as PriceListItemStatus;
+    expect(priceRows(storage)).toEqual([
+      { price: '$3.75 per million tokens' },
+      { price: 'Above 10K tokens a month: contact us for volume pricing.', note: true },
+    ]);
+    expect(priceRows(storage, { written: true })).toEqual([
+      { price: 'Cached, billed monthly', written: true },
+      { price: '$3.75 per million tokens', exact: true },
+      { price: 'Above 10K tokens a month: contact us for volume pricing.', note: true },
+    ]);
+  });
+
+  it('keeps the "Contact us" row, not the note, on a tiered price', () => {
+    const rows = priceRows({ ...egress, contactUsAbove: '500000', contactUsNote: 'Above 500 TB.' });
+    expect(rows.filter((row) => row.note)).toEqual([]);
+    expect(rows.at(-1)).toMatchObject({ contactUs: true });
+  });
 });
 
 describe('priceSegments', () => {

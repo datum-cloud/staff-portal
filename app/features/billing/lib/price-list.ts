@@ -141,6 +141,12 @@ export interface PriceRow {
   perHour?: string;
   /** Usage at this level says "Contact us" on the page (still billed at the rate). */
   contactUs?: boolean;
+  /** Staff's own wording of the price ("Write the price as"); the exact rows follow it. */
+  written?: boolean;
+  /** An exact rate or tier under staff's wording, which the page keeps visible. */
+  exact?: boolean;
+  /** Billing's note near the price, e.g. where "Contact us" starts on a flat rate. */
+  note?: boolean;
 }
 
 const formatAmount = (value: string): string =>
@@ -149,12 +155,36 @@ const formatAmount = (value: string): string =>
 /**
  * An item's rows, the way datum.net lays out its price cards: one row per
  * tier, per named rate, or a single row. Usage above the item's "Contact us"
- * amount becomes one "Contact us" row; it's still billed at the Offer's rate.
+ * amount becomes one "Contact us" row on a tiered price, and billing's note
+ * on a flat one; it's still billed at the Offer's rate.
+ *
+ * `written` says staff wrote their own wording for the price (`priceDisplay`,
+ * which billing puts in `display`). It leads, and the exact rows stay under it.
+ * Billing fills `display` for every item, so only the spec says it was written.
  */
-export function priceRows(item: PriceListItemStatus): PriceRow[] {
+export function priceRows(
+  item: PriceListItemStatus,
+  { written = false }: { written?: boolean } = {}
+): PriceRow[] {
   const rates = item.kind === 'Priced' ? (item.price?.rates ?? []) : [];
   if (rates.length === 0) return [{ price: item.display }];
 
+  const exact = exactRows(item, rates);
+  const hasContactRow = exact.some((row) => row.contactUs);
+  const note: PriceRow[] =
+    item.contactUsNote && !hasContactRow ? [{ price: item.contactUsNote, note: true }] : [];
+  if (!written) return [...exact, ...note];
+  return [
+    { price: item.display, written: true },
+    ...exact.map((row): PriceRow => ({ ...row, exact: true })),
+    ...note,
+  ];
+}
+
+type PriceListRate = NonNullable<NonNullable<PriceListItemStatus['price']>['rates']>[number];
+
+/** The Offer's rates and tiers as rows, cut at the item's "Contact us" amount. */
+function exactRows(item: PriceListItemStatus, rates: PriceListRate[]): PriceRow[] {
   const above = item.contactUsAbove ? Number(item.contactUsAbove) : undefined;
   const unit = item.price?.pricingUnit ?? '';
   const named = rates.length > 1;

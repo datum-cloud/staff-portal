@@ -57,6 +57,13 @@ function Tag({ children }: { children: ReactNode }) {
 
 /** A price as the pricing page writes it: monospace, amounts in bold. */
 function PriceText({ row, free }: { row: PriceRow; free: boolean }) {
+  if (row.note) {
+    return (
+      <Text size="xs" textColor="muted">
+        {row.price}
+      </Text>
+    );
+  }
   if (row.contactUs) {
     return (
       <Text size="sm" className="text-primary underline underline-offset-2">
@@ -66,7 +73,11 @@ function PriceText({ row, free }: { row: PriceRow; free: boolean }) {
   }
   if (free || row.price === 'Free') {
     return (
-      <Text size="sm" weight="semibold" textColor="muted" className="font-mono uppercase">
+      <Text
+        size={row.exact ? 'xs' : 'sm'}
+        weight="semibold"
+        textColor="muted"
+        className="font-mono uppercase">
         {row.price}
       </Text>
     );
@@ -81,13 +92,15 @@ function PriceText({ row, free }: { row: PriceRow; free: boolean }) {
         <span key={index}>{segment.text}</span>
       )
     );
+  // The exact rates under staff's wording are smaller, so the wording leads.
+  const size = row.exact ? 'xs' : 'sm';
   return (
     <div className="flex flex-col">
-      <Text size="sm" textColor="muted" className="font-mono">
+      <Text size={size} textColor="muted" className="font-mono">
         {line(row.price)}
       </Text>
       {row.perHour ? (
-        <Text size="sm" textColor="muted" className="font-mono">
+        <Text size={size} textColor="muted" className="font-mono">
           {line(row.perHour)}
         </Text>
       ) : null}
@@ -119,8 +132,8 @@ function ItemTitle({ title, tooltip }: { title: string; tooltip?: string }) {
  * One item: its name and its rows (a tier, a rate, or a single price). The
  * name goes on top in a narrow card and beside its rows in a wide one.
  */
-function PriceListItemBlock({ item }: { item: PriceListItemStatus }) {
-  const rows = priceRows(item);
+function PriceListItemBlock({ item, written }: { item: PriceListItemStatus; written: boolean }) {
+  const rows = priceRows(item, { written });
   const free = item.kind === 'Free';
   // One unlabelled price sits on the name's line instead of a line of its own.
   const inline = rows.length === 1 && !rows[0].label;
@@ -144,31 +157,45 @@ function PriceListItemBlock({ item }: { item: PriceListItemStatus }) {
         </div>
         {item.description ? <Description text={item.description} className="text-xs" /> : null}
       </div>
-      {rows.map((row, index) => (
-        <Fragment key={index}>
-          <div
-            className={cn(
-              'items-center px-4 py-2 @xl/card:flex @xl/card:px-3',
-              inline ? 'hidden' : 'flex',
-              index > 0 && 'border-t'
-            )}>
-            {row.label ? (
-              <Text size="xs" textColor="muted">
-                {row.label}
-              </Text>
-            ) : null}
-          </div>
-          <div className={cn('flex items-center py-2 pr-4', index > 0 && 'border-t')}>
-            <PriceText row={row} free={free} />
-          </div>
-        </Fragment>
-      ))}
+      {rows.map((row, index) => {
+        // The exact rows and the note belong to the line above: no rule between them.
+        const joined = row.exact || row.note;
+        const rule = index > 0 && !joined && 'border-t';
+        const padding = joined ? 'pt-0 pb-2' : 'py-2';
+        return (
+          <Fragment key={index}>
+            <div
+              className={cn(
+                'items-center px-4 @xl/card:flex @xl/card:px-3',
+                inline ? 'hidden' : 'flex',
+                padding,
+                rule
+              )}>
+              {row.label ? (
+                <Text size="xs" textColor="muted">
+                  {row.label}
+                </Text>
+              ) : null}
+            </div>
+            <div className={cn('flex items-center pr-4', padding, rule)}>
+              <PriceText row={row} free={free} />
+            </div>
+          </Fragment>
+        );
+      })}
     </div>
   );
 }
 
 /** A section as a card: a grey header band, then its items. */
-function PriceListSectionCard({ section }: { section: SectionStatus }) {
+function PriceListSectionCard({
+  section,
+  writtenItems,
+}: {
+  section: SectionStatus;
+  /** The items staff wrote their own price wording for. */
+  writtenItems: ReadonlySet<string>;
+}) {
   return (
     // Two rows of the grid, shared with the cards beside it (subgrid): every
     // header band in a row is as tall as the tallest, so the items line up
@@ -191,7 +218,7 @@ function PriceListSectionCard({ section }: { section: SectionStatus }) {
           container can't be a subgrid. */}
       <div className="divide-border @container/card flex flex-col divide-y">
         {(section.items ?? []).map((item) => (
-          <PriceListItemBlock key={item.name} item={item} />
+          <PriceListItemBlock key={item.name} item={item} written={writtenItems.has(item.name)} />
         ))}
       </div>
     </div>
@@ -206,6 +233,12 @@ function PriceListSectionCard({ section }: { section: SectionStatus }) {
 export function PriceListView({ priceList }: { priceList: PriceList }) {
   const sections = priceList.status?.sections ?? [];
   const hidden = priceList.status?.hiddenPrices ?? [];
+  const writtenItems = new Set(
+    (priceList.spec?.sections ?? [])
+      .flatMap((section) => section.items ?? [])
+      .filter((item) => item.kind === 'Priced' && item.priceDisplay?.trim())
+      .map((item) => item.name)
+  );
 
   if (sections.length === 0) {
     return (
@@ -227,7 +260,7 @@ export function PriceListView({ priceList }: { priceList: PriceList }) {
     <div className="@container">
       <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-2 @5xl:grid-cols-3">
         {sections.map((section) => (
-          <PriceListSectionCard key={section.name} section={section} />
+          <PriceListSectionCard key={section.name} section={section} writtenItems={writtenItems} />
         ))}
         {hidden.length > 0 ? (
           <SectionCard
