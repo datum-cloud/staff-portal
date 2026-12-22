@@ -1,4 +1,5 @@
 import { useOrgAccountSummary } from '../hooks/use-org-account-summary';
+import { EditCompanyNameDialog } from './edit-company-name-dialog';
 import { OnboardingSteps } from './org-onboarding-card';
 import { BadgeState } from '@/components/badge';
 import { FraudDecisionBadge, FraudScore } from '@/features/fraud';
@@ -81,7 +82,8 @@ function Row({
 /**
  * The organization overview's Account card (#770): onboarding, billing,
  * payment method, the highest fraud score among the owners, members and
- * contact, each linking to its full details where a page exists.
+ * contact, each linking to its full details where a page exists. The company
+ * name opens a dialog to edit it (#1026).
  */
 export function OrgAccountCard({
   orgName,
@@ -96,6 +98,12 @@ export function OrgAccountCard({
   const { onboarding, billing, paymentMethod, fraud, members, contact } = summary;
   const billingLink = billing && billingAccountRoutes.detail(orgName, billing.accountName);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [companyNameOpen, setCompanyNameOpen] = useState(false);
+  const contactInfo = onboardingDetails.org?.contactInfo;
+  const companyName = contactInfo?.businessName?.trim() || undefined;
+  // Milo refuses contact info without a contact name and email, so a company
+  // name can't be saved on its own.
+  const canEditCompanyName = Boolean(contactInfo?.name?.trim() && contactInfo?.email?.trim());
   const orgDisplayName =
     onboardingDetails.org?.contactInfo?.businessName ||
     onboardingDetails.org?.displayName ||
@@ -142,6 +150,24 @@ export function OrgAccountCard({
               {members.count} · <Plural value={members.owners} one="# owner" other="# owners" />
             </Text>
           </Row>
+          <Row
+            label={<Trans>Company name</Trans>}
+            loading={loading.org}
+            onClick={canEditCompanyName ? () => setCompanyNameOpen(true) : undefined}>
+            {companyName ? (
+              <Text as="span" size="sm" title={companyName}>
+                {companyName}
+              </Text>
+            ) : canEditCompanyName ? (
+              <Muted>
+                <Trans>Add</Trans>
+              </Muted>
+            ) : (
+              <Muted>
+                <Trans>Needs a contact first</Trans>
+              </Muted>
+            )}
+          </Row>
           <Row label={<Trans>Contact</Trans>} loading={loading.org}>
             {contact.name ? (
               <Text as="span" size="sm">
@@ -171,6 +197,13 @@ export function OrgAccountCard({
           </Row>
         </ul>
       </SectionCard>
+
+      <EditCompanyNameDialog
+        orgName={orgName}
+        companyName={companyName}
+        open={companyNameOpen}
+        onOpenChange={setCompanyNameOpen}
+      />
 
       {/* The onboarding steps from the old Onboarding card. */}
       <Dialog open={onboardingOpen} onOpenChange={setOnboardingOpen}>

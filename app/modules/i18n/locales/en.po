@@ -128,7 +128,7 @@ msgid "{0, plural, one {# one-time fee · {oneTimeTotal}, charged when the offer
 msgstr "{0, plural, one {# one-time fee · {oneTimeTotal}, charged when the offer started} other {# one-time fees · {oneTimeTotal}, charged when the offer started}}"
 
 #. placeholder {0}: members.owners
-#: app/features/organization/components/org-account-card.tsx:142
+#: app/features/organization/components/org-account-card.tsx:150
 msgid "{0, plural, one {# owner} other {# owners}}"
 msgstr "{0, plural, one {# owner} other {# owners}}"
 
@@ -244,7 +244,7 @@ msgstr "{0} not due yet"
 
 #. placeholder {0}: onboarding.complete
 #. placeholder {1}: onboarding.total
-#: app/features/organization/components/org-account-card.tsx:113
+#: app/features/organization/components/org-account-card.tsx:121
 msgid "{0} of {1} complete"
 msgstr "{0} of {1} complete"
 
@@ -1153,7 +1153,7 @@ msgstr "Access State"
 
 #: app/features/contact/components/timeline/timeline-filters.tsx:18
 #: app/features/contact/components/timeline/timeline-item.tsx:229
-#: app/features/organization/components/org-account-card.tsx:106
+#: app/features/organization/components/org-account-card.tsx:114
 #: app/features/project/components/project-billing-card.tsx:49
 msgid "Account"
 msgstr "Account"
@@ -1264,6 +1264,7 @@ msgstr "Activity"
 #: app/features/contact/components/contact-groups-table.tsx:149
 #: app/features/contact/components/contact-groups-table.tsx:171
 #: app/features/contact/components/contact-notes-table.tsx:157
+#: app/features/organization/components/org-account-card.tsx:163
 #: app/routes/admin/group/detail/member.tsx:152
 #: app/routes/admin/group/detail/member.tsx:175
 #: app/routes/marketing/contact-group/detail/member.tsx:335
@@ -2086,7 +2087,7 @@ msgstr "Billing"
 #: app/features/billing/components/application-review.tsx:411
 #: app/features/billing/components/application-review.tsx:415
 #: app/features/billing/components/held-invoice-list.tsx:75
-#: app/features/organization/components/org-account-card.tsx:118
+#: app/features/organization/components/org-account-card.tsx:126
 #: app/features/organization/components/org-onboarding-card.tsx:56
 msgid "Billing account"
 msgstr "Billing account"
@@ -2301,6 +2302,7 @@ msgstr "Can't go below {floor} here"
 #: app/features/fraud/policy/policy-form.tsx:314
 #: app/features/group/group-dialogs.tsx:71
 #: app/features/group/group-dialogs.tsx:126
+#: app/features/organization/components/edit-company-name-dialog.tsx:44
 #: app/features/project/components/project-suspension-card.tsx:85
 #: app/features/quota/components/create-grant-dialog.tsx:97
 #: app/features/quota/components/quota-bucket-list.tsx:211
@@ -2619,7 +2621,7 @@ msgstr "Clear filters"
 #: app/features/billing/components/billing-account-dashboard/billing-account-contract-card.tsx:510
 #: app/features/fraud/detail/evaluation-sections.tsx:72
 #: app/features/organization/components/compute-projects-dialog.tsx:316
-#: app/features/organization/components/org-account-card.tsx:191
+#: app/features/organization/components/org-account-card.tsx:224
 #: app/features/user/components/user-recovery-links-dialog.tsx:99
 msgid "Close"
 msgstr "Close"
@@ -2676,9 +2678,23 @@ msgstr "Company"
 msgid "Company / legal name"
 msgstr "Company / legal name"
 
+#: app/features/organization/components/edit-company-name-dialog.tsx:50
+#: app/features/organization/components/org-account-card.tsx:154
 #: app/features/organization/components/org-details-card.tsx:43
 msgid "Company name"
 msgstr "Company name"
+
+#: app/features/organization/components/edit-company-name-dialog.tsx:29
+msgid "Company name is too long (256 characters max)"
+msgstr "Company name is too long (256 characters max)"
+
+#: app/features/organization/components/edit-company-name-dialog.tsx:35
+msgid "Company name removed"
+msgstr "Company name removed"
+
+#: app/features/organization/components/edit-company-name-dialog.tsx:35
+msgid "Company name updated"
+msgstr "Company name updated"
 
 #: app/features/organization/components/org-onboarding-card.tsx:69
 #: app/routes/customer/fraud/index.tsx:277
@@ -2750,7 +2766,7 @@ msgstr "Consumers"
 
 #: app/features/billing/components/billing-account-dashboard/billing-account-details-cards.tsx:52
 #: app/features/fraud/detail/evaluation-sections.tsx:748
-#: app/features/organization/components/org-account-card.tsx:145
+#: app/features/organization/components/org-account-card.tsx:171
 #: app/routes/marketing/contact-group/detail/member.tsx:67
 msgid "Contact"
 msgstr "Contact"
@@ -4125,6 +4141,10 @@ msgstr "Edit billing contact"
 msgid "Edit change"
 msgstr "Edit change"
 
+#: app/features/organization/components/edit-company-name-dialog.tsx:42
+msgid "Edit company name"
+msgstr "Edit company name"
+
 #: app/features/contact/components/edit-contact-dialog.tsx:44
 msgid "Edit contact"
 msgstr "Edit contact"
@@ -4212,7 +4232,7 @@ msgstr "Egress"
 #: app/features/contact/components/timeline/timeline-item.tsx:81
 #: app/features/email/components/email-list.tsx:95
 #: app/features/feedback/components/submission-labels.tsx:43
-#: app/features/organization/components/org-account-card.tsx:154
+#: app/features/organization/components/org-account-card.tsx:180
 #: app/features/organization/components/org-contact-card.tsx:52
 #: app/features/organization/components/org-members-preview-card.tsx:57
 #: app/routes/customer/fraud/index.tsx:124
@@ -4983,7 +5003,7 @@ msgstr "Fraud Providers"
 msgid "fraud reviews"
 msgstr "fraud reviews"
 
-#: app/features/organization/components/org-account-card.tsx:125
+#: app/features/organization/components/org-account-card.tsx:133
 msgid "Fraud score (highest owner)"
 msgstr "Fraud score (highest owner)"
 
@@ -6137,7 +6157,7 @@ msgstr "Local Time"
 
 #: app/features/billing/components/invoice-lines/line-dialog.tsx:315
 #: app/features/fraud/detail/maxmind-rows.tsx:178
-#: app/features/organization/components/org-account-card.tsx:163
+#: app/features/organization/components/org-account-card.tsx:189
 #: app/features/organization/components/org-needs-attention.tsx:151
 #: app/routes/customer/user/detail/account-risk.tsx:270
 msgid "Location"
@@ -6248,7 +6268,7 @@ msgstr "Member added successfully"
 msgid "Member deleted successfully"
 msgstr "Member deleted successfully"
 
-#: app/features/organization/components/org-account-card.tsx:138
+#: app/features/organization/components/org-account-card.tsx:146
 #: app/features/organization/components/org-members-preview-card.tsx:79
 #: app/routes/admin/group/detail/member.tsx:35
 #: app/routes/customer/organization/detail/member.tsx:27
@@ -6463,6 +6483,10 @@ msgstr "Navigation"
 #: app/features/billing/components/billing-contact/edit-contact-dialog.tsx:209
 msgid "Needed with an address. Sets the account's tax."
 msgstr "Needed with an address. Sets the account's tax."
+
+#: app/features/organization/components/org-account-card.tsx:167
+msgid "Needs a contact first"
+msgstr "Needs a contact first"
 
 #: app/features/organization/components/org-needs-attention.tsx:452
 msgid "Needs attention"
@@ -7645,7 +7669,7 @@ msgstr "On Datum"
 msgid "On deck"
 msgstr "On deck"
 
-#: app/features/organization/components/org-account-card.tsx:109
+#: app/features/organization/components/org-account-card.tsx:117
 #: app/features/organization/components/org-onboarding-card.tsx:285
 msgid "Onboarding"
 msgstr "Onboarding"
@@ -7655,7 +7679,7 @@ msgstr "Onboarding"
 msgid "Onboarding incomplete"
 msgstr "Onboarding incomplete"
 
-#: app/features/organization/components/org-account-card.tsx:180
+#: app/features/organization/components/org-account-card.tsx:213
 msgid "Onboarding steps and status"
 msgstr "Onboarding steps and status"
 
@@ -8065,7 +8089,7 @@ msgstr "Pay by invoice"
 msgid "Payment"
 msgstr "Payment"
 
-#: app/features/organization/components/org-account-card.tsx:121
+#: app/features/organization/components/org-account-card.tsx:129
 #: app/features/organization/components/org-onboarding-card.tsx:57
 msgid "Payment method"
 msgstr "Payment method"
@@ -9332,6 +9356,7 @@ msgstr "Same as this point last cycle"
 #: app/features/billing/components/payment-terms.tsx:212
 #: app/features/contact/components/contact-notes-table.tsx:175
 #: app/features/group/group-dialogs.tsx:125
+#: app/features/organization/components/edit-company-name-dialog.tsx:43
 #: app/features/profile/components/profile-form.tsx:58
 #: app/routes/admin/offer/detail.tsx:448
 msgid "Save"
@@ -10850,6 +10875,10 @@ msgstr "The offer this account is billed on, at its published prices: each servi
 #: app/features/billing/components/contract-editor/fee-supply-date.tsx:54
 msgid "The offer's start date."
 msgstr "The offer's start date."
+
+#: app/features/organization/components/edit-company-name-dialog.tsx:51
+msgid "The organization's legal entity or company name. Leave it empty to remove it."
+msgstr "The organization's legal entity or company name. Leave it empty to remove it."
 
 #: app/features/organization/components/org-warning-events.tsx:181
 msgid "The organization's own events couldn't be read."

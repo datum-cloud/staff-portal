@@ -1,9 +1,10 @@
-import { orgInvitationResendMutation } from './organization.api';
+import { orgBusinessNameUpdateMutation, orgInvitationResendMutation } from './organization.api';
 import {
   createIamMiloapisComV1Alpha1NamespacedUserInvitation,
   deleteIamMiloapisComV1Alpha1NamespacedUserInvitation,
   readIamMiloapisComV1Alpha1NamespacedUserInvitation,
 } from '@openapi/iam.miloapis.com/v1alpha1';
+import { patchResourcemanagerMiloapisComV1Alpha1Organization } from '@openapi/resourcemanager.miloapis.com/v1alpha1';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@openapi/iam.miloapis.com/v1alpha1', () => ({
@@ -11,6 +12,10 @@ vi.mock('@openapi/iam.miloapis.com/v1alpha1', () => ({
   deleteIamMiloapisComV1Alpha1NamespacedUserInvitation: vi.fn(),
   listIamMiloapisComV1Alpha1NamespacedUserInvitation: vi.fn(),
   readIamMiloapisComV1Alpha1NamespacedUserInvitation: vi.fn(),
+}));
+
+vi.mock('@openapi/resourcemanager.miloapis.com/v1alpha1', () => ({
+  patchResourcemanagerMiloapisComV1Alpha1Organization: vi.fn(),
 }));
 
 const readInvitation = vi.mocked(readIamMiloapisComV1Alpha1NamespacedUserInvitation);
@@ -96,4 +101,28 @@ describe('orgInvitationResendMutation', () => {
     expect(deleteInvitation).not.toHaveBeenCalled();
     expect(createInvitation).not.toHaveBeenCalled();
   });
+});
+
+describe('orgBusinessNameUpdateMutation', () => {
+  const patchOrganization = vi.mocked(patchResourcemanagerMiloapisComV1Alpha1Organization);
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    patchOrganization.mockResolvedValue(envelope({ metadata: { name: 'acme' } }));
+  });
+
+  it.each([['Acme Ltd'], [null]])(
+    'merge-patches only the company name (%s)',
+    async (businessName) => {
+      await orgBusinessNameUpdateMutation('acme', businessName);
+
+      expect(patchOrganization).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: { name: 'acme' },
+          headers: { 'Content-Type': 'application/merge-patch+json' },
+          body: { spec: { contactInfo: { businessName } } },
+        })
+      );
+    }
+  );
 });
