@@ -70,7 +70,8 @@ export function useAppSearch() {
     isError,
   } = useQuery({
     queryKey: ['search', 'all', debouncedSearch],
-    queryFn: () => searchAllQuery(debouncedSearch),
+    // React Query aborts the signal when the term changes, cancelling the old search.
+    queryFn: ({ signal }) => searchAllQuery(debouncedSearch, signal),
     enabled: open && debouncedSearch.length >= 3,
     staleTime: 30000,
     refetchOnWindowFocus: false,
