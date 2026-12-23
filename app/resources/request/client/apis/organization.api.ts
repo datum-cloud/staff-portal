@@ -167,6 +167,10 @@ export const INVITATION_LIFETIME_DAYS = 7;
  */
 export const INVITATION_RESENT_FROM_ANNOTATION = 'iam.miloapis.com/resent-from';
 
+/** Label Milo puts on an invitation it made because of the person's email domain. */
+const JOIN_METHOD_LABEL = 'iam.miloapis.com/join-method';
+const JOIN_METHOD_EMAIL_DOMAIN = 'EmailDomain';
+
 /**
  * Resends an invitation: replaces it with a fresh one that expires in 24 hours.
  *
@@ -174,15 +178,22 @@ export const INVITATION_RESENT_FROM_ANNOTATION = 'iam.miloapis.com/resent-from';
  * because the list carries role names only and Milo rejects a role without its
  * namespace. Milo also refuses a second pending invitation for the same email,
  * so the old one has to go first.
+ *
+ * Email domain offers are refused: resending one would turn it into an ordinary
+ * invitation that expires.
  */
 export const orgInvitationResendMutation = async (orgName: string, name: string) => {
   const namespace = `organization-${orgName}`;
   const response = await readIamMiloapisComV1Alpha1NamespacedUserInvitation({
     path: { namespace, name },
   });
-  const spec = response.data.data?.spec;
+  const invitation = response.data.data;
+  const spec = invitation?.spec;
   if (!spec) {
     throw new Error(`Invitation ${name} has no spec to resend`);
+  }
+  if (invitation.metadata?.labels?.[JOIN_METHOD_LABEL] === JOIN_METHOD_EMAIL_DOMAIN) {
+    throw new Error(`Invitation ${name} is an email domain offer and can't be resent`);
   }
 
   await orgInvitationDeleteMutation(orgName, name);

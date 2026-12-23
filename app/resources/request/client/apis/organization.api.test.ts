@@ -94,6 +94,27 @@ describe('orgInvitationResendMutation', () => {
     );
   });
 
+  it('leaves an email domain offer alone', async () => {
+    readInvitation.mockResolvedValue(
+      envelope({
+        ...stored,
+        metadata: {
+          ...stored.metadata,
+          labels: {
+            'iam.miloapis.com/join-method': 'EmailDomain',
+            'iam.miloapis.com/email-domain': 'example.com',
+          },
+        },
+      })
+    );
+
+    await expect(orgInvitationResendMutation('acme', 'inv-1')).rejects.toThrow(
+      'email domain offer'
+    );
+    expect(deleteInvitation).not.toHaveBeenCalled();
+    expect(createInvitation).not.toHaveBeenCalled();
+  });
+
   it('leaves the invitation alone when it cannot be read', async () => {
     readInvitation.mockRejectedValue(new Error('not found'));
 

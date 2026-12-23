@@ -1,5 +1,7 @@
 import { useOrgAccountSummary } from '../hooks/use-org-account-summary';
+import { getEmailDomainJoining } from '../lib/email-domain-joining';
 import { EditCompanyNameDialog } from './edit-company-name-dialog';
+import { EmailDomainJoiningBadge, EmailDomainJoiningDialog } from './email-domain-joining-dialog';
 import { OnboardingSteps } from './org-onboarding-card';
 import { BadgeState } from '@/components/badge';
 import { FraudDecisionBadge, FraudScore } from '@/features/fraud';
@@ -83,7 +85,8 @@ function Row({
  * The organization overview's Account card (#770): onboarding, billing,
  * payment method, the highest fraud score among the owners, members and
  * contact, each linking to its full details where a page exists. The company
- * name opens a dialog to edit it (#1026).
+ * name opens a dialog to edit it (#1026), and email domain joining opens its
+ * domains and role once it's set up (#1027).
  */
 export function OrgAccountCard({
   orgName,
@@ -99,6 +102,8 @@ export function OrgAccountCard({
   const billingLink = billing && billingAccountRoutes.detail(orgName, billing.accountName);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [companyNameOpen, setCompanyNameOpen] = useState(false);
+  const [joiningOpen, setJoiningOpen] = useState(false);
+  const joining = getEmailDomainJoining(k8sOrg);
   const contactInfo = onboardingDetails.org?.contactInfo;
   const companyName = contactInfo?.businessName?.trim() || undefined;
   // Milo refuses contact info without a contact name and email, so a company
@@ -149,6 +154,11 @@ export function OrgAccountCard({
             <Text as="span" size="sm">
               {members.count} · <Plural value={members.owners} one="# owner" other="# owners" />
             </Text>
+          </Row>
+          <Row
+            label={<Trans>Email domain joining</Trans>}
+            onClick={joining.state === 'Off' ? undefined : () => setJoiningOpen(true)}>
+            <EmailDomainJoiningBadge state={joining.state} />
           </Row>
           <Row
             label={<Trans>Company name</Trans>}
@@ -203,6 +213,12 @@ export function OrgAccountCard({
         companyName={companyName}
         open={companyNameOpen}
         onOpenChange={setCompanyNameOpen}
+      />
+
+      <EmailDomainJoiningDialog
+        joining={joining}
+        open={joiningOpen}
+        onOpenChange={setJoiningOpen}
       />
 
       {/* The onboarding steps from the old Onboarding card. */}

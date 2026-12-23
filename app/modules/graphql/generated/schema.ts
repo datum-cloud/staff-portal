@@ -1,8 +1,8 @@
 export type Scalars = {
   ID: string;
   String: string;
-  Int: number;
   Boolean: boolean;
+  Int: number;
 };
 
 export interface Query {
@@ -30,6 +30,21 @@ export interface Query {
    * the cross-user lookup via SubjectAccessReview against
    * iam.miloapis.com/users/<userID> — callers without that permission get
    * an empty list (the underlying 403 is logged).
+   *
+   * When activeOnly is true, the request adds a status.active=true field
+   * selector so milo returns only live sessions (not expired, not idle).
+   * The default (false) returns every session, expired ones included, which
+   * staff tooling relies on for audit.
+   *
+   * When recentOnly is true, the request adds a status.recent=true field
+   * selector so only sessions inside the identity provider's recent window
+   * are returned (14 days by default, measured from the session's creation
+   * date). It combines with userID and activeOnly. The default (false)
+   * applies no recency filter. Unlike the other modes, a failed upstream
+   * list with recentOnly is not hidden as an empty list: the query fails
+   * with SESSIONS_LIST_FAILED, carrying the upstream HTTP status in the
+   * error extensions when there is one (an older milo answers 400 for the
+   * unknown selector).
    */
   sessions: ExtendedSession[];
   /**
@@ -104,6 +119,8 @@ export interface ExtendedSession {
   fingerprintID?: Scalars['String'];
   createdAt: Scalars['String'];
   lastUpdatedAt?: Scalars['String'];
+  /** When the identity provider will end this session (RFC 3339). Null when the provider reports no expiry. */
+  expiresAt?: Scalars['String'];
   userAgent?: ParsedUserAgent;
   location?: GeoLocation;
   __typename: 'ExtendedSession';
@@ -391,6 +408,8 @@ export interface OrgMember {
   invitationState?: Scalars['String'];
   /** Only set for invitations: when it stops being accepted (RFC 3339). */
   expiresAt?: Scalars['String'];
+  /** Only set for email domain offers: the domain that lets this person join. Null for members and for invitations someone sent. */
+  emailDomain?: Scalars['String'];
   createdAt?: Scalars['String'];
   /** The member's user resource name. Null for invitations, which have no user yet. */
   userName?: Scalars['String'];
@@ -504,8 +523,32 @@ export interface QueryRequest {
    * the cross-user lookup via SubjectAccessReview against
    * iam.miloapis.com/users/<userID> — callers without that permission get
    * an empty list (the underlying 403 is logged).
+   *
+   * When activeOnly is true, the request adds a status.active=true field
+   * selector so milo returns only live sessions (not expired, not idle).
+   * The default (false) returns every session, expired ones included, which
+   * staff tooling relies on for audit.
+   *
+   * When recentOnly is true, the request adds a status.recent=true field
+   * selector so only sessions inside the identity provider's recent window
+   * are returned (14 days by default, measured from the session's creation
+   * date). It combines with userID and activeOnly. The default (false)
+   * applies no recency filter. Unlike the other modes, a failed upstream
+   * list with recentOnly is not hidden as an empty list: the query fails
+   * with SESSIONS_LIST_FAILED, carrying the upstream HTTP status in the
+   * error extensions when there is one (an older milo answers 400 for the
+   * unknown selector).
    */
-  sessions?: [{ userID?: Scalars['ID'] | null }, ExtendedSessionRequest] | ExtendedSessionRequest;
+  sessions?:
+    | [
+        {
+          userID?: Scalars['ID'] | null;
+          activeOnly?: Scalars['Boolean'] | null;
+          recentOnly?: Scalars['Boolean'] | null;
+        },
+        ExtendedSessionRequest,
+      ]
+    | ExtendedSessionRequest;
   /**
    * Lists ContactGroupMemberships across all namespaces, enriched with full
    * Contact data for each membership. Resolves all contacts in parallel.
@@ -645,6 +688,8 @@ export interface ExtendedSessionRequest {
   fingerprintID?: boolean | number;
   createdAt?: boolean | number;
   lastUpdatedAt?: boolean | number;
+  /** When the identity provider will end this session (RFC 3339). Null when the provider reports no expiry. */
+  expiresAt?: boolean | number;
   userAgent?: ParsedUserAgentRequest;
   location?: GeoLocationRequest;
   __typename?: boolean | number;
@@ -1018,6 +1063,8 @@ export interface OrgMemberRequest {
   invitationState?: boolean | number;
   /** Only set for invitations: when it stops being accepted (RFC 3339). */
   expiresAt?: boolean | number;
+  /** Only set for email domain offers: the domain that lets this person join. Null for members and for invitations someone sent. */
+  emailDomain?: boolean | number;
   createdAt?: boolean | number;
   /** The member's user resource name. Null for invitations, which have no user yet. */
   userName?: boolean | number;
