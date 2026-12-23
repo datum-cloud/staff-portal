@@ -1,40 +1,42 @@
 export default {
-  scalars: [1, 2, 3, 20],
+  scalars: [1, 2, 3, 4],
   types: {
     Query: {
       serviceConsumers: [
-        8,
+        9,
         {
           producerProject: [1, 'ID!'],
           serviceNames: [2, '[String!]'],
         },
       ],
       sessions: [
-        6,
+        7,
         {
           userID: [1],
+          activeOnly: [3],
+          recentOnly: [3],
         },
       ],
       contactGroupMembershipsWithContacts: [
-        16,
-        {
-          namespace: [2],
-          fieldSelector: [2],
-          limit: [3],
-          cursor: [2],
-        },
-      ],
-      contactMembershipsWithGroups: [
         17,
         {
           namespace: [2],
           fieldSelector: [2],
-          limit: [3],
+          limit: [4],
+          cursor: [2],
+        },
+      ],
+      contactMembershipsWithGroups: [
+        18,
+        {
+          namespace: [2],
+          fieldSelector: [2],
+          limit: [4],
           cursor: [2],
         },
       ],
       userSummaries: [
-        18,
+        19,
         {
           names: [2, '[String!]!'],
         },
@@ -42,7 +44,7 @@ export default {
       users: [
         21,
         {
-          limit: [3],
+          limit: [4],
           cursor: [2],
           search: [2],
           platformAccess: [2],
@@ -51,7 +53,7 @@ export default {
       organizations: [
         25,
         {
-          limit: [3],
+          limit: [4],
           cursor: [2],
           search: [2],
         },
@@ -66,7 +68,7 @@ export default {
         27,
         {
           orgName: [2, 'String!'],
-          limit: [3],
+          limit: [4],
           cursor: [2],
         },
       ],
@@ -79,7 +81,7 @@ export default {
       projects: [
         27,
         {
-          limit: [3],
+          limit: [4],
           cursor: [2],
           search: [2],
         },
@@ -118,6 +120,7 @@ export default {
     },
     ID: {},
     String: {},
+    Boolean: {},
     Int: {},
     ParsedUserAgent: {
       browser: [2],
@@ -140,8 +143,9 @@ export default {
       fingerprintID: [2],
       createdAt: [2],
       lastUpdatedAt: [2],
-      userAgent: [4],
-      location: [5],
+      expiresAt: [2],
+      userAgent: [5],
+      location: [6],
       __typename: [2],
     },
     ConsumerProject: {
@@ -158,7 +162,7 @@ export default {
       approvalDecision: [2],
       approvalMessage: [2],
       requestedAt: [2],
-      consumerProject: [7],
+      consumerProject: [8],
       __typename: [2],
     },
     ContactRef: {
@@ -181,11 +185,11 @@ export default {
       reason: [2],
       message: [2],
       lastTransitionTime: [2],
-      observedGeneration: [3],
+      observedGeneration: [4],
       __typename: [2],
     },
     EnrichedContactGroupStatus: {
-      conditions: [11],
+      conditions: [12],
       __typename: [2],
     },
     EnrichedContactGroup: {
@@ -193,31 +197,31 @@ export default {
       namespace: [2],
       displayName: [2],
       visibility: [2],
-      status: [12],
+      status: [13],
       __typename: [2],
     },
     ContactGroupMembershipEnriched: {
       name: [2],
       namespace: [2],
-      contactRef: [9],
-      contact: [10],
+      contactRef: [10],
+      contact: [11],
       __typename: [2],
     },
     ContactMembershipEnriched: {
       name: [2],
       namespace: [2],
       creationTimestamp: [2],
-      contactGroupRef: [9],
-      contactGroup: [13],
+      contactGroupRef: [10],
+      contactGroup: [14],
       __typename: [2],
     },
     EnrichedContactGroupMembershipList: {
-      items: [14],
+      items: [15],
       continue: [2],
       __typename: [2],
     },
     EnrichedContactMembershipList: {
-      items: [15],
+      items: [16],
       continue: [2],
       __typename: [2],
     },
@@ -238,22 +242,21 @@ export default {
       createdAt: [2],
       theme: [2],
       timezone: [2],
-      newsletter: [20],
+      newsletter: [3],
       onboardedAt: [2],
       registrationApproval: [2],
       state: [2],
       avatarUrl: [2],
       lastLoginProvider: [2],
-      nameReviewRequired: [20],
+      nameReviewRequired: [3],
       platformAccess: [2],
       fraudScore: [2],
       fraudDecision: [2],
       fraudEvaluatedAt: [2],
       __typename: [2],
     },
-    Boolean: {},
     UserList: {
-      items: [19],
+      items: [20],
       continueToken: [2],
       __typename: [2],
     },
@@ -269,7 +272,7 @@ export default {
       reason: [2],
       message: [2],
       lastTransitionTime: [2],
-      observedGeneration: [3],
+      observedGeneration: [4],
       __typename: [2],
     },
     Organization: {
@@ -279,7 +282,7 @@ export default {
       createdAt: [2],
       state: [2],
       contactInfo: [22],
-      onboardingComplete: [20],
+      onboardingComplete: [3],
       onboardingReason: [2],
       onboardingMessage: [2],
       conditions: [23],
@@ -287,7 +290,7 @@ export default {
       projects: [
         27,
         {
-          limit: [3],
+          limit: [4],
           cursor: [2],
         },
       ],
@@ -304,7 +307,7 @@ export default {
       organizationName: [2],
       organizationDisplayName: [2],
       organizationBusinessName: [2],
-      hasActiveBillingAccount: [20],
+      hasActiveBillingAccount: [3],
       billingAccountName: [2],
       createdAt: [2],
       state: [2],
@@ -327,6 +330,7 @@ export default {
       type: [2],
       invitationState: [2],
       expiresAt: [2],
+      emailDomain: [2],
       createdAt: [2],
       userName: [2],
       avatarUrl: [2],
@@ -339,9 +343,9 @@ export default {
       consumerKind: [2],
       consumerName: [2],
       consumerApiGroup: [2],
-      allocated: [3],
-      limit: [3],
-      available: [3],
+      allocated: [4],
+      limit: [4],
+      available: [4],
       displayName: [2],
       description: [2],
       registrationType: [2],
@@ -357,7 +361,7 @@ export default {
       resourceType: [2],
       displayName: [2],
       serviceDisplayName: [2],
-      amount: [3],
+      amount: [4],
       __typename: [2],
     },
     QuotaCondition: {
@@ -370,7 +374,7 @@ export default {
       name: [2],
       namespace: [2],
       createdAt: [2],
-      autoCreated: [20],
+      autoCreated: [3],
       allowances: [31],
       conditions: [32],
       __typename: [2],

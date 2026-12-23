@@ -5,6 +5,7 @@ import { DateTime } from '@/components/date';
 import { DialogConfirm } from '@/components/dialog';
 import { DisplayName, DisplayText } from '@/components/display';
 import { ListColumnHeader, ListTable } from '@/features/milo';
+import { canResendInvitation } from '@/features/organization';
 import type { GqlOrgMember } from '@/resources/gql/organization.gql';
 import {
   useOrgInvitationDeleteMutation,
@@ -54,7 +55,7 @@ export default function Page() {
     {
       label: t`Resend`,
       icon: <MailIcon className="size-4" />,
-      hidden: (row) => row.invitationState !== 'Pending',
+      hidden: (row) => !canResendInvitation(row),
       onClick: (row) => {
         if (row.createdAt) {
           const minutesSinceCreation = differenceInMinutes(new Date(), new Date(row.createdAt));
@@ -116,7 +117,17 @@ export default function Page() {
     }),
     columnHelper.accessor('invitationState', {
       header: () => '',
-      cell: ({ getValue }) => <BadgeState state={getValue() ?? ''} />,
+      cell: ({ getValue, row }) => {
+        const { emailDomain } = row.original;
+        return (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <BadgeState state={getValue() ?? ''} />
+            {emailDomain && (
+              <BadgeState state="info" message={t`Email domain offer: ${emailDomain}`} />
+            )}
+          </div>
+        );
+      },
       enableSorting: false,
     }),
     columnHelper.accessor('expiresAt', {
