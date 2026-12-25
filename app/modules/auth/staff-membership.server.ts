@@ -2,8 +2,17 @@ import { userGroupMembershipsQuery } from '@/resources/request/server/group.requ
 import { env } from '@/utils/config/env.server';
 import logger from '@/utils/logger';
 
+type GroupRef = { name?: string; namespace?: string } | undefined;
+
 /**
- * - `staff`: a membership points at the configured staff group.
+ * Whether `ref` is exactly the configured staff group: same name and same
+ * namespace. An empty name or namespace in the config matches nothing.
+ */
+export const isStaffGroupRef = (ref: GroupRef, name: string, namespace: string): boolean =>
+  name !== '' && namespace !== '' && ref?.name === name && ref?.namespace === namespace;
+
+/**
+ * - `staff`: a membership points at the configured staff group (name and namespace).
  * - `not-staff`: no such membership, or the lookup was forbidden (403).
  * - `token-rejected`: the API refused the access token (401), so the session
  *   is no longer usable, whatever its cookie says about expiry.
@@ -26,7 +35,9 @@ export async function checkStaffMembership(
 ): Promise<StaffMembership> {
   try {
     const memberships = await userGroupMembershipsQuery(token, userId);
-    const isStaff = memberships.some((m) => m.spec?.groupRef?.name === env.staffGroupName);
+    const isStaff = memberships.some((m) =>
+      isStaffGroupRef(m.spec?.groupRef, env.staffGroupName, env.staffGroupNamespace)
+    );
     return isStaff ? 'staff' : 'not-staff';
   } catch (error) {
     if (error instanceof Response && error.status === 401) {
