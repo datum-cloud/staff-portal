@@ -6,7 +6,12 @@ import type { GqlScope } from './types';
 import { fetchWithReauth } from '@/modules/auth/fetch-with-reauth';
 import { mapApiError } from '@/utils/errors/error-mapper';
 import { createClient, cacheExchange, fetchExchange } from '@urql/core';
-import type { Client as UrqlClient, OperationResult, SSRExchange } from '@urql/core';
+import type {
+  Client as UrqlClient,
+  OperationResult,
+  OperationResultSource,
+  SSRExchange,
+} from '@urql/core';
 
 function getRequestContext() {
   if (typeof window !== 'undefined') return undefined;
@@ -92,6 +97,42 @@ function isPartialResult(result: OperationResult): boolean {
 }
 
 /**
+ * The operation's final result, as `toPromise()` gives it. With a `signal`, an
+ * abort tears the operation down and rejects with the abort reason.
+ *
+ * urql's fetch uses its own AbortController (a `signal` in `fetchOptions` is
+ * replaced) and aborts it when the operation is torn down, so unsubscribing is
+ * how a caller cancels the request.
+ */
+function finalResult(
+  source: OperationResultSource<OperationResult>,
+  signal?: AbortSignal
+): Promise<OperationResult> {
+  if (!signal) return source.toPromise();
+  if (signal.aborted) return Promise.reject(signal.reason);
+
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let unsubscribe: (() => void) | undefined;
+    const settle = (finish: () => void) => {
+      if (settled) return;
+      settled = true;
+      signal.removeEventListener('abort', onAbort);
+      unsubscribe?.();
+      finish();
+    };
+    const onAbort = () => settle(() => reject(signal.reason));
+    signal.addEventListener('abort', onAbort, { once: true });
+    // Same filter as toPromise(): skip stale and incremental results.
+    unsubscribe = source.subscribe((result) => {
+      if (!result.stale && !result.hasNext) settle(() => resolve(result));
+    }).unsubscribe;
+    // A cached result can arrive before subscribe() returns.
+    if (settled) unsubscribe();
+  });
+}
+
+/**
  * Builds a named GraphQL operation with genql and runs it on a scoped urql
  * client, returning the typed result data.
  *
@@ -106,11 +147,12 @@ function isPartialResult(result: OperationResult): boolean {
 export async function runGqlQuery<R extends QueryRequest>(
   name: string,
   request: R,
-  scope: GqlScope = { type: 'global' }
+  scope: GqlScope = { type: 'global' },
+  signal?: AbortSignal
 ): Promise<FieldsSelection<Query, R> | null> {
   const client = createGqlClient(scope);
   const op = generateQueryOp({ __name: name, ...request });
-  const result = await client.query(op.query, op.variables).toPromise();
+  const result = await finalResult(client.query(op.query, op.variables), signal);
   if (result.error && !isPartialResult(result)) throw mapApiError(result.error);
   return (result.data as FieldsSelection<Query, R> | undefined) ?? null;
 }

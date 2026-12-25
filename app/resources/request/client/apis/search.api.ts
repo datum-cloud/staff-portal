@@ -60,17 +60,23 @@ export interface GroupedSearchResults {
  * Degrades gracefully — a gateway error yields an empty list rather than
  * throwing, so a summary lookup never fails the caller.
  */
-export const userSummariesQuery = async (names: string[]) => {
+export const userSummariesQuery = async (names: string[], signal?: AbortSignal) => {
   if (names.length === 0) return [];
-  const data = await userSummariesOp(names);
+  const data = await userSummariesOp(names, signal);
   return data?.userSummaries ?? [];
 };
 
 /**
  * Single search query that hits all resource types at once and groups the
  * results by kind client-side.
+ *
+ * `signal` cancels the search and its user lookup, so a search the user has
+ * typed past stops competing with the current one.
  */
-export async function searchAllQuery(queryString: string): Promise<GroupedSearchResults> {
+export async function searchAllQuery(
+  queryString: string,
+  signal?: AbortSignal
+): Promise<GroupedSearchResults> {
   const body: NetMiloapisGoSearchPkgApisSearchV1Alpha1ResourceSearchQuery = {
     apiVersion: 'search.miloapis.com/v1alpha1',
     kind: 'ResourceSearchQuery',
@@ -88,6 +94,7 @@ export async function searchAllQuery(queryString: string): Promise<GroupedSearch
     baseURL: PROXY_URL,
     body,
     headers: { 'Content-Type': 'application/json' },
+    signal,
   });
 
   const results = (response.data?.data?.status?.results ?? [])
@@ -154,7 +161,10 @@ export async function searchAllQuery(queryString: string): Promise<GroupedSearch
       .filter((name): name is string => !!name);
 
     if (userNames.length > 0) {
-      const summaryMap = new Map((await userSummariesQuery(userNames)).map((u) => [u.name, u]));
+      signal?.throwIfAborted();
+      const summaryMap = new Map(
+        (await userSummariesQuery(userNames, signal)).map((u) => [u.name, u])
+      );
 
       grouped.users = grouped.users.map((item) => {
         const name = item.resource.metadata?.name;
@@ -175,8 +185,10 @@ export async function searchAllQuery(queryString: string): Promise<GroupedSearch
         } as typeof item;
       });
     }
-  } catch {
-    // keep partial results
+  } catch (error) {
+    // A cancelled search is cancelled, not a search without enrichment.
+    if (signal?.aborted) throw error;
+    // Otherwise keep partial results.
   }
 
   return grouped;
