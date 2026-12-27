@@ -77,6 +77,8 @@ const NULL_BODY_STATUSES = new Set([101, 204, 205, 304]);
  * Replaces the proxy envelope with the upstream body: `data` on success, and a
  * Kubernetes `Status` carrying the proxy's `error` message on failure. The
  * status code is kept, and the proxy's request ID moves to `X-Request-Id`.
+ * Text (pod logs, YAML) arrives as a string in `data` and is returned as it is;
+ * the envelope drops its content type, so it is always `text/plain`.
  * A body that is not an envelope (a 499, an HTML error page) passes through.
  */
 export async function unwrapProxyResponse(response: Response): Promise<Response> {
@@ -97,8 +99,14 @@ export async function unwrapProxyResponse(response: Response): Promise<Response>
     });
   }
 
-  const headers = new Headers({ 'Content-Type': 'application/json' });
+  const isText = response.ok && typeof body.data === 'string';
+  const headers = new Headers({
+    'Content-Type': isText ? 'text/plain; charset=utf-8' : 'application/json',
+  });
   if (body.requestId) headers.set('X-Request-Id', body.requestId);
+
+  const init = { status: response.status, statusText: response.statusText, headers };
+  if (isText) return new Response(body.data as string, init);
 
   const payload = response.ok
     ? body.data
@@ -108,11 +116,7 @@ export async function unwrapProxyResponse(response: Response): Promise<Response>
         body.code
       );
 
-  return new Response(payload === undefined ? null : JSON.stringify(payload), {
-    status: response.status,
-    statusText: response.statusText,
-    headers,
-  });
+  return new Response(payload === undefined ? null : JSON.stringify(payload), init);
 }
 
 /**

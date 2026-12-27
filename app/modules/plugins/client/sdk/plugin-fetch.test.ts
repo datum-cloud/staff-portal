@@ -55,6 +55,15 @@ describe('unwrapProxyResponse', () => {
     expect(await res.json()).toEqual({ kind: 'List', items: [] });
   });
 
+  it.each(['line 1\n"line 2"\n', ''])('returns a text body as it is: %j', async (data) => {
+    const res = await unwrapProxyResponse(
+      envelope({ requestId: 'r1', code: 'API_REQUEST_SUCCESS', data })
+    );
+    expect(await res.text()).toBe(data);
+    expect(res.headers.get('Content-Type')).toBe('text/plain; charset=utf-8');
+    expect(res.headers.get('X-Request-Id')).toBe('r1');
+  });
+
   it('turns a proxy error into a Kubernetes Status with the same status code', async () => {
     const res = await unwrapProxyResponse(
       envelope(
