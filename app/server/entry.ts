@@ -1,5 +1,6 @@
 import { api, API_BASENAME } from './routes/api';
 import { authenticator, initializeAuthenticator } from '@/modules/auth';
+import { sessionUnavailableMiddleware } from '@/modules/plugins/server/session-unavailable';
 import { nodeAdapter } from '@/server/adapter/node';
 import { EnvVariables } from '@/server/iface';
 import {
@@ -27,6 +28,9 @@ if (env.isOtelEnabled) {
 }
 
 app.use(requestId());
+
+// Must wrap the refresh: it compares the request before and after it.
+app.use('/api/plugins/session', sessionUnavailableMiddleware());
 
 // Refresh an expiring session first, so everything after it reads the new token.
 app.use(sessionRefreshMiddleware());
