@@ -17,19 +17,23 @@ A plugin lists these in its federation `shared` config with
 runtime each import resolves to the host's own instance, so styling, React
 contexts and the router are the host's.
 
-| Module                                                        | Notes                                                                                                                                                                                                                                                                                                                                                                        |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `react`, `react-dom`, `react-dom/client`, `react/jsx-runtime` |                                                                                                                                                                                                                                                                                                                                                                              |
-| `react-router`                                                | `useParams`, `Link`, `useNavigate` work inside plugin pages                                                                                                                                                                                                                                                                                                                  |
-| `@tanstack/react-query`                                       | The host's QueryClient                                                                                                                                                                                                                                                                                                                                                       |
-| `@datum-cloud/portal-plugin-sdk`                              | Required: the hooks only find the host through this shared instance                                                                                                                                                                                                                                                                                                          |
-| `@datum-cloud/datum-ui/<subpath>`                             | `badge`, `breadcrumb`, `button`, `card`, `checkbox`, `data-table`, `date-time`, `dialog`, `dropdown`, `empty-content`, `grouped-table`, `hooks`, `icons`, `input`, `input-group`, `label`, `logs`, `multi-select`, `page-title`, `picker`, `popover`, `select`, `separator`, `skeleton`, `spinner`, `table`, `tabs`, `task-queue`, `toast`, `tooltip`, `typography`, `utils` |
-| `@datum-cloud/datum-ui/<subpath>`, loaded on first import     | `activity`, `assistant`, `chart`, `code-editor`                                                                                                                                                                                                                                                                                                                              |
+| Module                                                        | Notes                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `react`, `react-dom`, `react-dom/client`, `react/jsx-runtime` |                                                                                                                                                                                                                                                                                                                                                                      |
+| `react-router`                                                | `useParams`, `Link`, `useNavigate` work inside plugin pages                                                                                                                                                                                                                                                                                                          |
+| `@tanstack/react-query`                                       | The host's QueryClient                                                                                                                                                                                                                                                                                                                                               |
+| `@datum-cloud/portal-plugin-sdk`                              | Required: the hooks only find the host through this shared instance                                                                                                                                                                                                                                                                                                  |
+| `@datum-cloud/datum-ui/<subpath>`                             | `badge`, `breadcrumb`, `button`, `card`, `checkbox`, `data-table`, `date-time`, `dialog`, `dropdown`, `empty-content`, `grouped-table`, `hooks`, `icons`, `input`, `input-group`, `label`, `multi-select`, `page-title`, `picker`, `popover`, `select`, `separator`, `skeleton`, `spinner`, `table`, `tabs`, `task-queue`, `toast`, `tooltip`, `typography`, `utils` |
+| `@datum-cloud/datum-ui/<subpath>`, loaded on first import     | `activity`, `assistant`, `chart`, `code-editor`                                                                                                                                                                                                                                                                                                                      |
 
 This is the set cloud-portal shares, plus `task-queue`. Because the task queue
 module is shared, a plugin's `useTaskQueue().enqueue(...)` adds its batch to
 the milo layout's `TaskQueueProvider`, and the batch shows in the navbar's
 `TaskQueueDropdown` next to the host's own.
+
+Do not share `@datum-cloud/datum-ui/logs`; let the plugin bundle its own copy.
+Module Federation puts `lucide-react` and `date-fns` in the same chunk, and
+sharing it crashed Compute's workload pages.
 
 Entries are only ever added. Removing one needs an SDK major version.
 
@@ -60,19 +64,24 @@ Kubernetes `Status` whose `message` is the proxy's error. The proxy's request
 ID is in the `X-Request-Id` header. Watch requests (`?watch=true`) are not
 unwrapped.
 
-Two differences from cloud-portal:
+Differences from cloud-portal:
 
 - `usePluginFetch()` works on every mount. cloud-portal throws without a
   project; staff-portal reaches the platform API instead.
 - `useResourceWatch()` opens one watch stream per call, because staff-portal
   has no shared watch manager. Keep the number of watches on a page small.
+- A failed request's `Status.reason` is the proxy's error code, not the
+  Kubernetes reason such as `AlreadyExists`. Use the HTTP status instead.
+- `useResourceQuota()` can report `denied` for a `Feature` resource type, where
+  cloud-portal reports `isUnknown`.
 
 `useResourceWatch()` lists the resources and reports each as `ADDED`, then
 streams changes. When the stream ends or fails, the host reopens it from the
 last version it saw, after 1 second and then up to 30. If that version has
 expired, it lists again and reports only what changed, deletions included.
 `isConnected` is `false` in between, and `error` holds the last failure until
-the stream is open again.
+the stream is open again. When the signed-in user changes or signs out, the
+watch starts over and reports every object as `ADDED` again.
 
 ## Staff hooks
 
@@ -101,10 +110,11 @@ and tells plugins about it:
 
 On a tab return or a back-forward-cache restore, the host asks
 `GET /api/plugins/session`, which answers `{ "userId": "..." }`, 401 with no
-session, or 403 for a user outside the staff group. When the server cannot be
-reached, no event follows `checking`: the hold stays, and the host retries
-after 2, 5 and 15 seconds, then every 30 seconds while the tab is visible. A
-plugin whose `useSessionChange()` starts during a hold gets `checking` at once.
+session, 403 for a user outside the staff group, or 503 when the identity
+provider cannot be reached. On 503, or when the server cannot be reached, no
+event follows `checking`: the hold stays, and the host retries after 2, 5 and
+15 seconds, then every 30 seconds while the tab is visible. A plugin whose
+`useSessionChange()` starts during a hold gets `checking` at once.
 
 When the milo layout loader re-runs (it skips ordinary client navigation)
 and names another user or none, that is also sent as `changed` or `ended`.

@@ -1,7 +1,7 @@
 /**
- * `useResourceQuota` for staff plugins: the same fail-open verdict
- * cloud-portal gives, read from the project's or organization's
- * AllowanceBuckets with the staff member's credentials.
+ * `useResourceQuota` for staff plugins: a fail-open verdict read from the
+ * project's or organization's AllowanceBuckets with the staff member's
+ * credentials. Unlike cloud-portal, it does not read ResourceRegistrations.
  */
 import type { ResourceQuotaVerdict } from '@datum-cloud/portal-plugin-sdk';
 
