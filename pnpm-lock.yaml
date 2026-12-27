@@ -198,7 +198,7 @@ overrides:
   '@graphql-tools/utils': ^12.1.0
   ip-address: ^10.7.6
   '@hey-api/json-schema-ref-parser>js-yaml': ^5.5.0
-  axios: ^1.20.0
+  axios: ^1.22.0
   follow-redirects: ^1.16.3
   '@humanfs/node': ^0.17.0
   '@hono/node-server': 2.1.13
@@ -358,8 +358,8 @@ importers:
         specifier: ^8.20.0
         version: 8.20.0
       axios:
-        specifier: ^1.20.0
-        version: 1.21.1(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+        specifier: ^1.22.0
+        version: 1.23.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
@@ -456,7 +456,7 @@ importers:
         version: 3.4.2(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)(zen-observable@0.8.15)
       '@hey-api/client-axios':
         specifier: ^0.9.1
-        version: 0.9.1(@hey-api/openapi-ts@0.99.0(typescript@6.0.3))(axios@1.21.1(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1))
+        version: 0.9.1(@hey-api/openapi-ts@0.99.0(typescript@6.0.3))(axios@1.23.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1))
       '@hey-api/openapi-ts':
         specifier: ^0.99.0
         version: 0.99.0(typescript@6.0.3)
@@ -1259,7 +1259,7 @@ packages:
     deprecated: Starting with v0.73.0, this package is bundled directly inside @hey-api/openapi-ts.
     peerDependencies:
       '@hey-api/openapi-ts': < 2
-      axios: ^1.20.0
+      axios: ^1.22.0
 
   '@hey-api/codegen-core@0.9.1':
     resolution: {integrity: sha512-s97jL1dgTMuiMHv2BZ1X4Tgd99Mf9GOvGdNqNcGwIMmnR+PgYNoraj4Zvp134MKsNCap/m7k0r0vKKnl56pj4w==}
@@ -4213,8 +4213,8 @@ packages:
     resolution: {integrity: sha512-Xm7bpRXnDSX2YE2YFfBk2FnF0ep6tmG7xPh8iHee8MIcrgq762Nkce856dYtJYLkuIoYZvGfTs/PbZhideTcEg==}
     engines: {node: '>=4'}
 
-  axios@1.21.1:
-    resolution: {integrity: sha512-6eI5Q/Y4u/Um9dDlsRoq5pY2rxnUTv+L4PpLitnbk/i4jb3MxLZ5CsN5Ih3IysbeRYK4pR+P7qfMsOQl9fwwFQ==}
+  axios@1.23.0:
+    resolution: {integrity: sha512-S/cGPf+AbgUwF3JU0/oGMEcYCKIcO7srHhHN+Y72g1cP/3pk/S0a7jF8plEXjc+d4QxmTshmK3m7tvSYnEYuCQ==}
 
   axobject-query@4.1.0:
     resolution: {integrity: sha512-qIj0G9wZbMGNLjLmg1PT6v2mE9AH2zlnADJD/2tC6E00hgmhUOfEB6greHPAfLRSufHqROIUTkw6E+M3lH0PTQ==}
@@ -6788,10 +6788,6 @@ packages:
   proxy-from-env@1.0.0:
     resolution: {integrity: sha512-F2JHgJQ1iqwnHDcQjVBsq3n/uoaFL+iPW/eAeL7kVxy/2RrWaN4WroKjjvbsoRtv0ftelNyC01bjRhn/bhcf4A==}
 
-  proxy-from-env@2.1.0:
-    resolution: {integrity: sha512-cJ+oHTW1VAEa8cJslgmUZrc+sjRKgAKl3Zyse6+PV38hZe/V6Z14TbCuXcan9F9ghlz4QrFr2c92TNF82UkYHA==}
-    engines: {node: '>=10'}
-
   pseudolocale@3.1.0:
     resolution: {integrity: sha512-jBidehQu5WO8zbFUod0ETJYoVPxZ0ixsdI9B8ilkE0eA+YTydxHA7ujNdU4YhTexD5yH5Griv9r5CuXx+nwFUA==}
     engines: {node: '>=24.0.0'}
@@ -8504,7 +8500,7 @@ snapshots:
 
   '@gqlts/runtime@3.4.2(debug@4.4.3(supports-color@8.1.1))(graphql@17.1.0)(supports-color@8.1.1)':
     dependencies:
-      axios: 1.21.1(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      axios: 1.23.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
       form-data: 4.0.6
       graphql: 17.1.0
       graphql-ws: 6.0.8(graphql@17.1.0)(ws@8.23.1)
@@ -8599,10 +8595,10 @@ snapshots:
     dependencies:
       '@hapi/hoek': 11.0.7
 
-  '@hey-api/client-axios@0.9.1(@hey-api/openapi-ts@0.99.0(typescript@6.0.3))(axios@1.21.1(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1))':
+  '@hey-api/client-axios@0.9.1(@hey-api/openapi-ts@0.99.0(typescript@6.0.3))(axios@1.23.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1))':
     dependencies:
       '@hey-api/openapi-ts': 0.99.0(typescript@6.0.3)
-      axios: 1.21.1(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      axios: 1.23.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
 
   '@hey-api/codegen-core@0.9.1':
     dependencies:
@@ -11553,12 +11549,11 @@ snapshots:
 
   axe-core@4.10.3: {}
 
-  axios@1.21.1(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1):
+  axios@1.23.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1):
     dependencies:
       follow-redirects: 1.16.3(debug@4.4.3(supports-color@8.1.1))
       form-data: 4.0.6
       https-proxy-agent: 5.0.1(supports-color@8.1.1)
-      proxy-from-env: 2.1.0
     transitivePeerDependencies:
       - debug
       - supports-color
@@ -14521,8 +14516,6 @@ snapshots:
 
   proxy-from-env@1.0.0: {}
 
-  proxy-from-env@2.1.0: {}
-
   pseudolocale@3.1.0:
     dependencies:
       commander: 13.1.0
@@ -15579,7 +15572,7 @@ snapshots:
 
   wait-on@9.5.1(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1):
     dependencies:
-      axios: 1.21.1(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
+      axios: 1.23.0(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
       joi: 18.3.2
       lodash: 4.18.1
       rxjs: 7.8.2
