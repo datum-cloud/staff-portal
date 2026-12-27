@@ -3,10 +3,12 @@ import {
   parseWatchLine,
   readWatchStream,
   resourceListPath,
+  restartOnUserChange,
   startResourceWatch,
   WATCH_HEALTHY_AFTER_MS,
   watchPath,
 } from './plugin-watch';
+import type { PluginSessionListener, PluginSessionEventType } from './staff-sdk.types';
 import type { PluginWatchEvent } from '@datum-cloud/portal-plugin-sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -295,5 +297,56 @@ describe('startResourceWatch', () => {
         onClose: vi.fn(),
       })
     ).toThrow(/group\/version\/plural/);
+  });
+});
+
+describe('restartOnUserChange', () => {
+  function setup() {
+    const listeners = new Set<PluginSessionListener>();
+    const stops: Array<ReturnType<typeof vi.fn>> = [];
+    const start = vi.fn(() => {
+      const stop = vi.fn();
+      stops.push(stop);
+      return stop;
+    });
+    const onRestart = vi.fn();
+    const stopAll = restartOnUserChange(
+      (listener) => {
+        listeners.add(listener);
+        return () => void listeners.delete(listener);
+      },
+      start,
+      onRestart
+    );
+    const emit = (type: PluginSessionEventType) =>
+      listeners.forEach((listener) => listener({ type, previous: 'u1', current: null }));
+    return { listeners, stops, start, onRestart, stopAll, emit };
+  }
+
+  it.each(['changed', 'ended'] as const)(
+    "closes the last user's watch and starts from nothing on %s",
+    (type) => {
+      const { stops, start, onRestart, emit } = setup();
+      emit(type);
+      expect(stops[0]).toHaveBeenCalledTimes(1);
+      expect(onRestart).toHaveBeenCalledTimes(1);
+      expect(start).toHaveBeenCalledTimes(2);
+      expect(stops[1]).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(['checking', 'confirmed'] as const)('keeps the watch on %s', (type) => {
+    const { stops, start, emit } = setup();
+    emit(type);
+    expect(stops[0]).not.toHaveBeenCalled();
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops the current watch and listens no more once stopped', () => {
+    const { listeners, stops, emit, stopAll } = setup();
+    emit('changed');
+    stopAll();
+    expect(stops[1]).toHaveBeenCalledTimes(1);
+    expect(listeners.size).toBe(0);
   });
 });

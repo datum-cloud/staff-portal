@@ -16,7 +16,7 @@ import { scopedApiBase, createScopedFetch } from './plugin-fetch';
 import { useOptionalPluginMount } from './plugin-mount';
 import { toQuotaVerdict } from './plugin-quota';
 import { getPluginSessionMonitor } from './plugin-session';
-import { startResourceWatch } from './plugin-watch';
+import { restartOnUserChange, startResourceWatch } from './plugin-watch';
 import type {
   PluginMount,
   PluginPlatformFetch,
@@ -93,46 +93,54 @@ function useResourceWatchBinding<T = unknown>(
   const { resourceType, namespace, name, labelSelector, fieldSelector } = options;
   useEffect(() => {
     if (!enabled) return;
-    // Kept across reconnects: reopening the stream does not fix the plugin's code.
-    let callbackError: Error | null = null;
+    const start = () => {
+      // Kept across reconnects: reopening the stream does not fix the plugin's code.
+      let callbackError: Error | null = null;
 
-    const deliver = (raw: PluginWatchEvent<unknown>) => {
-      const { transform, onEvent } = handlers.current;
-      try {
-        const event: PluginWatchEvent<T> = {
-          type: raw.type,
-          object:
-            transform && raw.type !== 'ERROR' && raw.type !== 'BOOKMARK'
-              ? transform(raw.object)
-              : (raw.object as T),
-        };
-        if (event.type !== 'ERROR') setLastEvent(event);
-        onEvent?.(event);
-      } catch (err) {
-        // The plugin's own callback failed; the watch itself is fine.
-        callbackError = err instanceof Error ? err : new Error(String(err));
-        setError(callbackError);
-      }
-    };
+      const deliver = (raw: PluginWatchEvent<unknown>) => {
+        const { transform, onEvent } = handlers.current;
+        try {
+          const event: PluginWatchEvent<T> = {
+            type: raw.type,
+            object:
+              transform && raw.type !== 'ERROR' && raw.type !== 'BOOKMARK'
+                ? transform(raw.object)
+                : (raw.object as T),
+          };
+          if (event.type !== 'ERROR') setLastEvent(event);
+          onEvent?.(event);
+        } catch (err) {
+          // The plugin's own callback failed; the watch itself is fine.
+          callbackError = err instanceof Error ? err : new Error(String(err));
+          setError(callbackError);
+        }
+      };
 
-    const stop = startResourceWatch({
-      target: { resourceType, namespace, name, labelSelector, fieldSelector },
-      fetch: createScopedFetch(scopedApiBase(projectName)),
-      onEvent: deliver,
-      onOpen: () => {
-        setError(callbackError);
-        setIsConnected(true);
-      },
-      onClose: (err) => {
+      const stop = startResourceWatch({
+        target: { resourceType, namespace, name, labelSelector, fieldSelector },
+        fetch: createScopedFetch(scopedApiBase(projectName)),
+        onEvent: deliver,
+        onOpen: () => {
+          setError(callbackError);
+          setIsConnected(true);
+        },
+        onClose: (err) => {
+          setIsConnected(false);
+          if (err) setError(err);
+        },
+      });
+
+      return () => {
+        stop();
         setIsConnected(false);
-        if (err) setError(err);
-      },
-    });
-
-    return () => {
-      stop();
-      setIsConnected(false);
+      };
     };
+
+    return restartOnUserChange(
+      (listener) => getPluginSessionMonitor().subscribe(listener),
+      start,
+      () => setLastEvent(null)
+    );
   }, [enabled, projectName, resourceType, namespace, name, labelSelector, fieldSelector]);
 
   return { lastEvent, isConnected: enabled && isConnected, error };

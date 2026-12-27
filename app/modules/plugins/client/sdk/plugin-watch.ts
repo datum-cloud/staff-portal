@@ -5,6 +5,7 @@
  * Kubernetes watch stream of newline-delimited JSON events and reopens it
  * whenever it ends.
  */
+import type { PluginSessionListener } from './staff-sdk.types';
 import type {
   PluginFetch,
   PluginWatchEvent,
@@ -260,4 +261,28 @@ async function watchLoop(
     await wait(WATCH_RETRY_DELAYS_MS[Math.min(attempt, WATCH_RETRY_DELAYS_MS.length - 1)], signal);
     attempt += 1;
   }
+}
+
+/**
+ * Runs a watch and starts it over when the signed-in user changes or signs
+ * out. The old stream was opened as the last user, and a plugin that discarded
+ * their data needs every object again, not only later changes. Returns the stop.
+ */
+export function restartOnUserChange(
+  subscribe: (listener: PluginSessionListener) => () => void,
+  start: () => () => void,
+  /** Drops what the last user's watch left behind. */
+  onRestart: () => void
+): () => void {
+  let stop = start();
+  const unsubscribe = subscribe(({ type }) => {
+    if (type !== 'changed' && type !== 'ended') return;
+    stop();
+    onRestart();
+    stop = start();
+  });
+  return () => {
+    unsubscribe();
+    stop();
+  };
 }
