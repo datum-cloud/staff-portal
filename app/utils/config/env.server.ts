@@ -60,7 +60,10 @@ const envSchema = z.object({
   FEEDBACK_UPLOADS_URL: z.url().optional(),
 
   // Staff access control
+  // The staff group is identified by name and namespace together; a group with
+  // the same name in any other namespace does not grant staff access.
   STAFF_GROUP_NAME: z.string().default('staff-users'),
+  STAFF_GROUP_NAMESPACE: z.string().default('milo-system'),
 
   // MaxMind minFraud account ID — used to deep-link from a fraud
   // evaluation's maxmind provider step into the MaxMind portal.
@@ -150,4 +153,5 @@ export const env = {
   wikiApiUrl: parsedEnv.WIKI_API_URL,
   wikiApiToken: parsedEnv.WIKI_API_TOKEN,
   staffGroupName: parsedEnv.STAFF_GROUP_NAME,
+  staffGroupNamespace: parsedEnv.STAFF_GROUP_NAMESPACE,
 };
