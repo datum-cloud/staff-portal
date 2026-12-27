@@ -87,7 +87,9 @@ export interface PluginSessionMonitorDeps {
 }
 
 export class PluginSessionMonitor {
+  /** Kept after the session ends, so whoever signs in next is compared with it. */
   private user: string | null = null;
+  private ended = false;
   private checking = false;
   private checkSeq = 0;
   private retainCount = 0;
@@ -97,7 +99,7 @@ export class PluginSessionMonitor {
 
   constructor(private readonly deps: PluginSessionMonitorDeps) {}
 
-  /** The user the page currently belongs to. */
+  /** The user the page's data belongs to, even after their session ended. */
   get currentUser(): string | null {
     return this.user;
   }
@@ -125,15 +127,17 @@ export class PluginSessionMonitor {
    * who the page belongs to; a later, different value is a change of user.
    */
   setUser(user: string | null): void {
-    if (user === this.user) return;
     const previous = this.user;
+    if (user === null) {
+      if (previous === null || this.ended) return;
+      this.ended = true;
+      this.emit({ type: 'ended', previous, current: null });
+      return;
+    }
     this.user = user;
-    if (previous === null) return;
-    this.emit(
-      user === null
-        ? { type: 'ended', previous, current: null }
-        : { type: 'changed', previous, current: user }
-    );
+    this.ended = false;
+    if (previous === null || previous === user) return;
+    this.emit({ type: 'changed', previous, current: user });
   }
 
   /**
@@ -171,7 +175,8 @@ export class PluginSessionMonitor {
     this.checking = false;
     this.retryAttempt = 0;
     const event = sessionCheckEvent(this.user, { user });
-    this.user = event.current;
+    this.user = event.current ?? this.user;
+    this.ended = event.type === 'ended';
     this.emit(event);
   }
 

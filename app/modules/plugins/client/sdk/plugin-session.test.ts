@@ -257,6 +257,41 @@ describe('PluginSessionMonitor', () => {
     expect(events).toHaveLength(1); // the others are not told twice
   });
 
+  it.each([
+    ['a check', (m: PluginSessionMonitor) => m.resume()],
+    ['the loader', async (m: PluginSessionMonitor) => m.setUser(null)],
+  ])('never confirms a different user after %s said the session ended', async (_, end) => {
+    const answers: Array<string | null> = [null, 'u2'];
+    const { monitor, events } = setup(async () => answers.shift() ?? null);
+    monitor.setUser('u1');
+    monitor.retain();
+    await end(monitor);
+    expect(events.at(-1)).toEqual({ type: 'ended', previous: 'u1', current: null });
+
+    answers.splice(0, answers.length, 'u2');
+    await monitor.resume();
+    expect(events.at(-1)).toEqual({ type: 'changed', previous: 'u1', current: 'u2' });
+  });
+
+  it('reports a different user the loader names after the session ended', async () => {
+    const { monitor, events } = setup(async () => null);
+    monitor.setUser('u1');
+    await monitor.resume();
+    monitor.setUser(null); // the loader re-runs and agrees: not told twice
+    expect(events.map((e) => e.type)).toEqual(['checking', 'ended']);
+    monitor.setUser('u2');
+    expect(events.at(-1)).toEqual({ type: 'changed', previous: 'u1', current: 'u2' });
+  });
+
+  it('confirms the same user signing in again after the session ended', async () => {
+    const answers: Array<string | null> = [null, 'u1'];
+    const { monitor, events } = setup(async () => answers.shift() ?? null);
+    monitor.setUser('u1');
+    await monitor.resume();
+    await monitor.resume();
+    expect(events.map((e) => e.type)).toEqual(['checking', 'ended', 'checking', 'confirmed']);
+  });
+
   it('keeps notifying when one listener throws', () => {
     const { monitor } = setup(async () => 'u1');
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
