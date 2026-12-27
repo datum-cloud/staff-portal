@@ -31,7 +31,8 @@ module is shared, a plugin's `useTaskQueue().enqueue(...)` adds its batch to
 the milo layout's `TaskQueueProvider`, and the batch shows in the navbar's
 `TaskQueueDropdown` next to the host's own.
 
-Do not share `@datum-cloud/datum-ui/logs`; let the plugin bundle its own copy.
+The host also provides `@datum-cloud/datum-ui/logs`, as cloud-portal does, but
+do not list it in your `shared` config; let the plugin bundle its own copy.
 Module Federation puts `lucide-react` and `date-fns` in the same chunk, and
 sharing it crashed Compute's workload pages.
 
