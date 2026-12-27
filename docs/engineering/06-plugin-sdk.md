@@ -67,6 +67,13 @@ Two differences from cloud-portal:
 - `useResourceWatch()` opens one watch stream per call, because staff-portal
   has no shared watch manager. Keep the number of watches on a page small.
 
+`useResourceWatch()` lists the resources and reports each as `ADDED`, then
+streams changes. When the stream ends or fails, the host reopens it from the
+last version it saw, after 1 second and then up to 30. If that version has
+expired, it lists again and reports only what changed, deletions included.
+`isConnected` is `false` in between, and `error` holds the last failure until
+the stream is open again.
+
 ## Staff hooks
 
 The host also passes these bindings to `PortalPluginHostProvider`. SDK 1.1.0
@@ -96,7 +103,8 @@ On a tab return or a back-forward-cache restore, the host asks
 `GET /api/plugins/session`, which answers `{ "userId": "..." }`, 401 with no
 session, or 403 for a user outside the staff group. When the server cannot be
 reached, no event follows `checking`: the hold stays, and the host retries
-after 2, 5 and 15 seconds, then every 30 seconds while the tab is visible.
+after 2, 5 and 15 seconds, then every 30 seconds while the tab is visible. A
+plugin whose `useSessionChange()` starts during a hold gets `checking` at once.
 
 When the milo layout loader re-runs (it skips ordinary client navigation)
 and names another user or none, that is also sent as `changed` or `ended`.

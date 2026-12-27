@@ -16,7 +16,7 @@ import { scopedApiBase, createScopedFetch } from './plugin-fetch';
 import { useOptionalPluginMount } from './plugin-mount';
 import { toQuotaVerdict } from './plugin-quota';
 import { getPluginSessionMonitor } from './plugin-session';
-import { readWatchStream, watchUrl } from './plugin-watch';
+import { startResourceWatch } from './plugin-watch';
 import type {
   PluginMount,
   PluginPlatformFetch,
@@ -93,53 +93,44 @@ function useResourceWatchBinding<T = unknown>(
   const { resourceType, namespace, name, labelSelector, fieldSelector } = options;
   useEffect(() => {
     if (!enabled) return;
-    const controller = new AbortController();
-    const url = watchUrl(scopedApiBase(projectName), {
-      resourceType,
-      namespace,
-      name,
-      labelSelector,
-      fieldSelector,
-    });
+    // Kept across reconnects: reopening the stream does not fix the plugin's code.
+    let callbackError: Error | null = null;
 
     const deliver = (raw: PluginWatchEvent<unknown>) => {
       const { transform, onEvent } = handlers.current;
-      const event: PluginWatchEvent<T> = {
-        type: raw.type,
-        object:
-          transform && raw.type !== 'ERROR' && raw.type !== 'BOOKMARK'
-            ? transform(raw.object)
-            : (raw.object as T),
-      };
-      if (event.type === 'ERROR') setError(new Error('Plugin resource watch error'));
-      else setLastEvent(event);
-      onEvent?.(event);
+      try {
+        const event: PluginWatchEvent<T> = {
+          type: raw.type,
+          object:
+            transform && raw.type !== 'ERROR' && raw.type !== 'BOOKMARK'
+              ? transform(raw.object)
+              : (raw.object as T),
+        };
+        if (event.type !== 'ERROR') setLastEvent(event);
+        onEvent?.(event);
+      } catch (err) {
+        // The plugin's own callback failed; the watch itself is fine.
+        callbackError = err instanceof Error ? err : new Error(String(err));
+        setError(callbackError);
+      }
     };
 
-    (async () => {
-      try {
-        const response = await fetch(url, {
-          credentials: 'include',
-          signal: controller.signal,
-          headers: { Accept: 'application/json' },
-        });
-        if (!response.ok || !response.body) {
-          throw new Error(`Watch request failed (${response.status})`);
-        }
-        setError(null);
+    const stop = startResourceWatch({
+      target: { resourceType, namespace, name, labelSelector, fieldSelector },
+      fetch: createScopedFetch(scopedApiBase(projectName)),
+      onEvent: deliver,
+      onOpen: () => {
+        setError(callbackError);
         setIsConnected(true);
-        await readWatchStream(response.body, deliver);
-      } catch (err) {
-        if (!controller.signal.aborted) {
-          setError(err instanceof Error ? err : new Error(String(err)));
-        }
-      } finally {
-        if (!controller.signal.aborted) setIsConnected(false);
-      }
-    })();
+      },
+      onClose: (err) => {
+        setIsConnected(false);
+        if (err) setError(err);
+      },
+    });
 
     return () => {
-      controller.abort();
+      stop();
       setIsConnected(false);
     };
   }, [enabled, projectName, resourceType, namespace, name, labelSelector, fieldSelector]);
