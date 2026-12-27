@@ -194,6 +194,69 @@ describe('PluginSessionMonitor', () => {
     expect(check).toHaveBeenCalledTimes(3);
   });
 
+  it('tells a later plugin to hold when the last one left during a failed check', async () => {
+    const check = vi
+      .fn<() => Promise<string | null>>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue('u1');
+    const { monitor, events, hide, show } = setup(check);
+    monitor.setUser('u1');
+    const release = monitor.retain();
+    hide();
+    show(); // check 1 starts
+    release(); // the last plugin leaves before check 1 fails
+    await flush();
+    expect(events.map((e) => e.type)).toEqual(['checking']);
+
+    events.length = 0;
+    monitor.retain(); // a later plugin: the user is still unconfirmed, so ask again
+    expect(events.map((e) => e.type)).toEqual(['checking']);
+    expect(check).toHaveBeenCalledTimes(2);
+    await flush();
+
+    hide();
+    show();
+    await flush();
+    expect(events.map((e) => e.type)).toEqual(['checking', 'confirmed']);
+
+    hide(); // the hold is released, so the next hide is announced again
+    expect(events.map((e) => e.type)).toEqual(['checking', 'confirmed', 'checking']);
+  });
+
+  it('waits for the tab to show before checking for a plugin mounted while hidden', async () => {
+    const check = vi
+      .fn<() => Promise<string | null>>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue('u1');
+    const { monitor, events, hide, show } = setup(check);
+    monitor.setUser('u1');
+    const release = monitor.retain();
+    await monitor.resume();
+    hide();
+    release();
+
+    events.length = 0;
+    monitor.retain();
+    expect(events.map((e) => e.type)).toEqual(['checking']);
+    expect(check).toHaveBeenCalledTimes(1);
+    show();
+    await flush();
+    expect(events.map((e) => e.type)).toEqual(['checking', 'confirmed']);
+  });
+
+  it('tells a listener that joins during a hold to hold too', () => {
+    const { monitor, events } = setup(() => new Promise(() => {}));
+    monitor.setUser('u1');
+    monitor.retain();
+    monitor.suspend();
+    // A plugin's component loads after its mount, so it can subscribe mid-hold.
+    const late: PluginSessionEvent[] = [];
+    monitor.subscribe((e) => late.push(e));
+    expect(late).toEqual([{ type: 'checking', previous: 'u1', current: null }]);
+    expect(events).toHaveLength(1); // the others are not told twice
+  });
+
   it('keeps notifying when one listener throws', () => {
     const { monitor } = setup(async () => 'u1');
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});

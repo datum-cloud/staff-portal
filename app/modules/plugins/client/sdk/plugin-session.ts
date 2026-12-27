@@ -107,8 +107,14 @@ export class PluginSessionMonitor {
     this.deps.onSessionLost = handler;
   }
 
+  /**
+   * A listener that joins during a hold hears `checking` at once: plugin code
+   * loads after its mount, so it can miss the event that started the hold.
+   * With no plugin mounted yet, {@link retain} announces the hold instead.
+   */
   subscribe(listener: PluginSessionListener): () => void {
     this.listeners.add(listener);
+    if (this.checking && this.retainCount > 0) this.notify(listener, this.checkingEvent());
     return () => {
       this.listeners.delete(listener);
     };
@@ -142,7 +148,7 @@ export class PluginSessionMonitor {
     this.cancelRetry();
     if (this.checking) return;
     this.checking = true;
-    this.emit({ type: 'checking', previous: this.user, current: null });
+    this.emit(this.checkingEvent());
   }
 
   /**
@@ -191,10 +197,17 @@ export class PluginSessionMonitor {
     this.retryHandle = undefined;
   }
 
-  /** Start listening while at least one plugin is mounted. Returns the release. */
+  /**
+   * Start listening while at least one plugin is mounted. Returns the release.
+   * If the last plugin left before the user was confirmed, the hold is still
+   * on and nothing is retrying, so the next one starts it afresh.
+   */
   retain(): () => void {
     this.retainCount += 1;
-    if (this.retainCount === 1) this.attach();
+    if (this.retainCount === 1) {
+      this.attach();
+      if (this.checking) this.restartHold();
+    }
     let released = false;
     return () => {
       if (released) return;
@@ -205,6 +218,13 @@ export class PluginSessionMonitor {
         this.detach();
       }
     };
+  }
+
+  private restartHold(): void {
+    this.checking = false;
+    this.retryAttempt = 0;
+    this.suspend();
+    if (this.deps.document?.visibilityState !== 'hidden') void this.resume();
   }
 
   private readonly onVisibilityChange = () => {
@@ -232,15 +252,21 @@ export class PluginSessionMonitor {
     this.deps.window?.removeEventListener('pageshow', this.onPageShow);
   }
 
+  private checkingEvent(): PluginSessionEvent {
+    return { type: 'checking', previous: this.user, current: null };
+  }
+
+  private notify(listener: PluginSessionListener, event: PluginSessionEvent): void {
+    try {
+      listener(event);
+    } catch (error) {
+      // One plugin's listener must not stop the others hearing the event.
+      console.error('Plugin session listener failed', error);
+    }
+  }
+
   private emit(event: PluginSessionEvent): void {
-    this.listeners.forEach((listener) => {
-      try {
-        listener(event);
-      } catch (error) {
-        // One plugin's listener must not stop the others hearing the event.
-        console.error('Plugin session listener failed', error);
-      }
-    });
+    this.listeners.forEach((listener) => this.notify(listener, event));
     if (this.deps.window?.dispatchEvent && typeof CustomEvent !== 'undefined') {
       this.deps.window.dispatchEvent(new CustomEvent(PLUGIN_SESSION_EVENT, { detail: event }));
     }
