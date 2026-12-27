@@ -139,7 +139,10 @@ function useResourceWatchBinding<T = unknown>(
     return restartOnUserChange(
       (listener) => getPluginSessionMonitor().subscribe(listener),
       start,
-      () => setLastEvent(null)
+      () => {
+        setLastEvent(null);
+        setError(null);
+      }
     );
   }, [enabled, projectName, resourceType, namespace, name, labelSelector, fieldSelector]);
 
