@@ -1002,3 +1002,60 @@ describe('getOrganizationOverview', () => {
     expect(await run('getOrganizationOverview', { orgName: 'org-nope' })).toEqual(notFound);
   });
 });
+
+describe('getProjectBillingBinding', () => {
+  const PROJECT = '/apis/resourcemanager.miloapis.com/v1alpha1/projects/web-x7k2';
+  const project = {
+    metadata: { name: 'web-x7k2', annotations: { 'kubernetes.io/description': 'Website' } },
+    spec: { ownerRef: { kind: 'Organization', name: 'org-acme' } },
+  };
+  const binding = (projectName: string, accountName: string, phase = 'Active') => ({
+    metadata: { name: `${projectName}-${accountName}` },
+    spec: { projectRef: { name: projectName }, billingAccountRef: { name: accountName } },
+    status: { phase },
+  });
+
+  it('names the billing account that pays for the project', async () => {
+    serve({
+      [PROJECT]: project,
+      [`${ORG_BILLING}/billingaccountbindings`]: {
+        items: [
+          binding('lab', 'other'),
+          binding('web-x7k2', 'old', 'Superseded'),
+          binding('web-x7k2', 'acme'),
+        ],
+      },
+      [`${ORG_BILLING}/billingaccounts/acme`]: account(),
+    });
+
+    expect(await run('getProjectBillingBinding', { projectName: 'web-x7k2' })).toMatchObject({
+      status: 'ok',
+      projectName: 'web-x7k2',
+      projectDisplayName: 'Website',
+      orgName: 'org-acme',
+      billingAccountName: 'acme',
+      billingAccountPhase: 'Ready',
+    });
+  });
+
+  it('says so when the project has no billing account', async () => {
+    serve({
+      [PROJECT]: project,
+      [`${ORG_BILLING}/billingaccountbindings`]: { items: [binding('lab', 'other')] },
+    });
+
+    expect(await run('getProjectBillingBinding', { projectName: 'web-x7k2' })).toMatchObject({
+      status: 'no-binding',
+      projectName: 'web-x7k2',
+    });
+  });
+
+  it("passes on the error when the bindings can't be read", async () => {
+    serve({
+      [PROJECT]: project,
+      [`${ORG_BILLING}/billingaccountbindings`]: forbidden,
+    });
+
+    expect(await run('getProjectBillingBinding', { projectName: 'web-x7k2' })).toEqual(forbidden);
+  });
+});
