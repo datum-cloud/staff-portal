@@ -305,3 +305,225 @@ describe('listOrgMembers', () => {
     });
   });
 });
+
+const HUGE = 'x'.repeat(200_000);
+
+describe('getUser', () => {
+  it('returns only the fields the assistant uses', async () => {
+    datumGet.mockResolvedValue({
+      metadata: {
+        name: '123456789',
+        uid: 'uid-1',
+        creationTimestamp: '2026-12-01T00:00:00Z',
+        managedFields: [{ manager: 'milo' }],
+        annotations: { internal: 'yes' },
+      },
+      spec: { email: 'casey@example.test', givenName: 'Casey', familyName: 'Example' },
+      status: {
+        avatarUrl: 'https://images.example.test/casey.png',
+        platformAccess: 'Approved',
+        state: 'Active',
+        emailVerification: 'Verified',
+        lastLoginProvider: 'github',
+        conditions: [
+          {
+            type: 'Ready',
+            status: 'True',
+            reason: 'Ready',
+            message: 'ok',
+            lastTransitionTime: 'x',
+          },
+        ],
+      },
+    });
+
+    expect(await runTool('getUser', { userId: 'users/123456789' })).toEqual({
+      name: '123456789',
+      email: 'casey@example.test',
+      givenName: 'Casey',
+      familyName: 'Example',
+      platformAccess: 'Approved',
+      state: 'Active',
+      emailVerification: 'Verified',
+      lastLoginProvider: 'github',
+      createdAt: '2026-12-01T00:00:00Z',
+      conditions: [{ type: 'Ready', status: 'True', reason: 'Ready', message: 'ok' }],
+      url: '/customers/users/123456789',
+    });
+  });
+
+  it('passes an API error back to the assistant', async () => {
+    datumGet.mockResolvedValue({ error: 'API 404: not found', status: 404 });
+
+    expect(await runTool('getUser', { userId: '1' })).toEqual({
+      error: 'API 404: not found',
+      status: 404,
+    });
+  });
+});
+
+describe('getOrganization', () => {
+  it('returns only the fields the assistant uses', async () => {
+    datumGet.mockResolvedValue({
+      ...acme,
+      metadata: { ...acme.metadata, uid: 'uid-1', creationTimestamp: '2026-12-01T00:00:00Z' },
+      spec: {
+        type: 'Standard',
+        contactInfo: {
+          businessName: 'Acme Corp Ltd',
+          name: 'Casey Example',
+          email: 'casey@example.test',
+          address: { line1: '1 Example Street', country: 'GB' },
+        },
+        emailDomainJoining: { domains: ['acme.test'], roles: [{ name: 'viewer' }] },
+      },
+    });
+
+    expect(await runTool('getOrganization', { orgName: 'acme-x7k2' })).toEqual({
+      name: 'acme-x7k2',
+      displayName: 'Acme',
+      businessName: 'Acme Corp Ltd',
+      type: 'Standard',
+      onboardingComplete: false,
+      onboardingReason: 'AwaitingPaymentMethod',
+      ready: true,
+      contactName: 'Casey Example',
+      contactEmail: 'casey@example.test',
+      emailDomainJoining: { domains: ['acme.test'], roles: ['viewer'] },
+      createdAt: '2026-12-01T00:00:00Z',
+      conditions: [
+        { type: 'Ready', status: 'True' },
+        { type: 'OnboardingComplete', status: 'False', reason: 'AwaitingPaymentMethod' },
+      ],
+      url: '/customers/organizations/acme-x7k2',
+    });
+  });
+
+  it('cuts text a customer made very long', async () => {
+    datumGet.mockResolvedValue(org('acme-x7k2', HUGE, HUGE));
+
+    const result = await runTool('getOrganization', { orgName: 'acme-x7k2' });
+
+    expect(JSON.stringify(result).length).toBeLessThan(30_000);
+    expect(result.displayName).toMatch(/^x+… \[truncated\]$/);
+  });
+});
+
+describe('getProject', () => {
+  it('returns only the fields the assistant uses', async () => {
+    datumGet.mockResolvedValue({
+      metadata: {
+        name: 'web-9f3a',
+        uid: 'uid-1',
+        creationTimestamp: '2026-12-01T00:00:00Z',
+        annotations: { 'kubernetes.io/display-name': 'Website' },
+      },
+      spec: { ownerRef: { kind: 'Organization', name: 'acme-x7k2' } },
+      status: {
+        conditions: [{ type: 'Ready', status: 'True', reason: 'Ready', message: '' }],
+        suspensions: [
+          {
+            reason: 'Billing',
+            reinstateAuthority: 'Operator',
+            suspendedAt: '2026-12-20T00:00:00Z',
+          },
+        ],
+      },
+    });
+
+    expect(await runTool('getProject', { projectName: 'projects/web-9f3a' })).toEqual({
+      name: 'web-9f3a',
+      displayName: 'Website',
+      orgName: 'acme-x7k2',
+      orgUrl: '/customers/organizations/acme-x7k2',
+      ready: true,
+      createdAt: '2026-12-01T00:00:00Z',
+      suspensions: [
+        { reason: 'Billing', reinstateAuthority: 'Operator', suspendedAt: '2026-12-20T00:00:00Z' },
+      ],
+      conditions: [{ type: 'Ready', status: 'True', reason: 'Ready', message: '' }],
+      url: '/customers/projects/web-9f3a',
+    });
+  });
+});
+
+describe('listOrgProjects', () => {
+  const project = (name: string, displayName: string) => ({
+    metadata: { name, annotations: { 'kubernetes.io/display-name': displayName } },
+    spec: { ownerRef: { kind: 'Organization', name: 'acme-x7k2' } },
+  });
+
+  it("returns each project's display name", async () => {
+    datumGet.mockResolvedValue({ items: [project('web-9f3a', 'Website')] });
+
+    const result = await runTool('listOrgProjects', { orgName: 'acme-x7k2' });
+
+    expect(result).toEqual({
+      projects: [
+        expect.objectContaining({
+          name: 'web-9f3a',
+          displayName: 'Website',
+          url: '/customers/projects/web-9f3a',
+        }),
+      ],
+    });
+  });
+
+  it('says so when it leaves projects out to stay within the size limit', async () => {
+    datumGet.mockResolvedValue({
+      items: Array.from({ length: 100 }, (_, i) => project(`p-${i}`, HUGE)),
+    });
+
+    const result = await runTool('listOrgProjects', { orgName: 'acme-x7k2' });
+
+    expect(result.projects.length).toBeGreaterThan(0);
+    expect(result).toMatchObject({ truncated: true, total: 100 });
+    expect(JSON.stringify(result).length).toBeLessThan(31_000);
+  });
+
+  it('says so when the API has more pages', async () => {
+    datumGet.mockResolvedValue({
+      metadata: { continue: 'next' },
+      items: [project('web-9f3a', 'Website')],
+    });
+
+    const result = await runTool('listOrgProjects', { orgName: 'acme-x7k2' });
+
+    expect(result.truncated).toBe(true);
+    expect(result).not.toHaveProperty('total');
+  });
+});
+
+describe('searches and user lists', () => {
+  const page = (count: number, resource: unknown) => ({
+    status: { results: Array.from({ length: count }, () => ({ resource })) },
+  });
+
+  it.each([
+    ['searchUsers', user('1', 'casey@example.test', HUGE)],
+    ['searchOrganizations', org('acme-x7k2', HUGE)],
+    [
+      'searchProjects',
+      { metadata: { name: 'p', annotations: { 'kubernetes.io/display-name': HUGE } } },
+    ],
+  ])('%s cuts long text and says when there may be more matches', async (name, resource) => {
+    datumPost.mockResolvedValue(page(20, resource));
+
+    const result = await runTool(name, { query: 'some thing' });
+
+    expect(result.results.length).toBeGreaterThan(0);
+    expect(result).toMatchObject({ truncated: true, query: 'some thing' });
+    expect(JSON.stringify(result).length).toBeLessThan(31_000);
+  });
+
+  it('listUsers says when there are more users than it returned', async () => {
+    datumGet.mockResolvedValue({ metadata: { continue: 'next' }, items: [casey] });
+
+    const result = await runTool('listUsers', { limit: 1 });
+
+    expect(result.users).toEqual([
+      expect.objectContaining({ name: '123456789', email: 'casey@example.test' }),
+    ]);
+    expect(result.truncated).toBe(true);
+  });
+});

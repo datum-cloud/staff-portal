@@ -1,4 +1,7 @@
 import { datumGet } from './api-helpers';
+import { toConditions } from './conditions';
+import { clipText, limitApiList } from './limit-result';
+import { resourceNameSchema } from './resource-name';
 import { fraudRoutes } from '@/utils/config/routes.config';
 import { tool } from 'ai';
 import { z } from 'zod';
@@ -17,6 +20,40 @@ async function fetchContactEmailMap(accessToken: string): Promise<Map<string, st
     if (userId && email) map.set(userId, email);
   }
   return map;
+}
+
+/** Earlier verdicts returned with an evaluation, newest kept. */
+const HISTORY_LIMIT = 10;
+
+const byNewest = (a: any, b: any): number =>
+  String(b?.timestamp ?? '').localeCompare(String(a?.timestamp ?? ''));
+
+/** An evaluation's verdict and signals. A provider's raw response is left out. */
+function toEvaluationResult({ metadata, spec, status }: any) {
+  return {
+    name: metadata?.name,
+    policy: spec?.policyRef?.name,
+    decision: status?.decision,
+    compositeScore: status?.compositeScore,
+    phase: status?.phase,
+    enforcementAction: status?.enforcementAction,
+    trigger: status?.trigger,
+    lastEvaluationTime: status?.lastEvaluationTime,
+    historyTotal: status?.history?.length ?? 0,
+    history: [...(status?.history ?? [])].sort(byNewest).slice(0, HISTORY_LIMIT),
+    stages: (status?.stageResults ?? []).map((stage: any) => ({
+      name: stage.name,
+      skipped: stage.skipped,
+      providers: (stage.providerResults ?? []).map((result: any) => ({
+        provider: result.provider,
+        score: result.score,
+        signals: result.signals,
+        error: result.error,
+        failurePolicyApplied: result.failurePolicyApplied,
+      })),
+    })),
+    conditions: toConditions(status),
+  };
 }
 
 export function createFraudTools({ accessToken }: FraudToolDeps) {
@@ -43,32 +80,27 @@ export function createFraudTools({ accessToken }: FraudToolDeps) {
           fetchContactEmailMap(accessToken),
         ]);
         if (result.error) return result;
-        const items = result?.items ?? [];
-        return {
-          evaluations: Array.isArray(items)
-            ? items.slice(0, limit).map((e: any) => {
-                const userId = e.spec?.userRef?.name;
-                return {
-                  name: e.metadata?.name,
-                  userId,
-                  email: userId ? emailMap.get(userId) : undefined,
-                  decision: e.status?.decision,
-                  compositeScore: e.status?.compositeScore,
-                  phase: e.status?.phase,
-                  enforcementAction: e.status?.enforcementAction,
-                  lastEvaluationTime: e.status?.lastEvaluationTime,
-                  url: fraudRoutes.evaluations.detail(encodeURIComponent(e.metadata?.name)),
-                };
-              })
-            : [],
-        };
+        return limitApiList('evaluations', result, (e) => {
+          const userId = e.spec?.userRef?.name;
+          return {
+            name: e.metadata?.name,
+            userId,
+            email: userId ? emailMap.get(userId) : undefined,
+            decision: e.status?.decision,
+            compositeScore: e.status?.compositeScore,
+            phase: e.status?.phase,
+            enforcementAction: e.status?.enforcementAction,
+            lastEvaluationTime: e.status?.lastEvaluationTime,
+            url: fraudRoutes.evaluations.detail(encodeURIComponent(e.metadata?.name)),
+          };
+        });
       },
     }),
 
     getFraudEvaluation: tool({
       description: 'Get details of a specific fraud evaluation including full verdict and signals.',
       inputSchema: z.object({
-        name: z.string().describe('The fraud evaluation resource name'),
+        name: resourceNameSchema('The fraud evaluation resource name'),
       }),
       execute: async ({ name }: { name: string }) => {
         const [result, emailMap] = await Promise.all([
@@ -80,12 +112,12 @@ export function createFraudTools({ accessToken }: FraudToolDeps) {
         ]);
         if (result.error) return result;
         const userId = result.spec?.userRef?.name;
-        return {
-          ...result,
+        return clipText({
+          ...toEvaluationResult(result),
           userId,
           email: userId ? emailMap.get(userId) : undefined,
           url: fraudRoutes.evaluations.detail(encodeURIComponent(name)),
-        };
+        });
       },
     }),
 

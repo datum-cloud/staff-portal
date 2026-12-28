@@ -31,6 +31,12 @@ import {
 } from './customer-tools';
 import { projectDisplayName } from './display-name';
 import {
+  optionalFilter,
+  organizationNameSchema,
+  projectNameSchema,
+  resourceNameSchema,
+} from './resource-name';
+import {
   CONTRACT_BILLING_ACCOUNT_LABEL,
   CONTRACT_ORGANIZATION_LABEL,
   isContractDraft,
@@ -74,6 +80,8 @@ import { z } from 'zod';
 interface BillingToolDeps {
   accessToken: string;
 }
+
+const billingAccountNameSchema = resourceNameSchema('The billing account resource name');
 
 function normalizeOrgName(orgName: string): string {
   return orgName.startsWith('organizations/') ? orgName.slice('organizations/'.length) : orgName;
@@ -312,10 +320,9 @@ export function createBillingTools({ accessToken }: BillingToolDeps) {
         'List billing accounts across the platform or within one organization.' +
         ' Use when the operator asks about billing accounts, funding, or which accounts exist.',
       inputSchema: z.object({
-        orgName: z
-          .string()
-          .optional()
-          .describe('Optional organization resource name to scope the list'),
+        orgName: optionalFilter(organizationNameSchema).describe(
+          'Optional organization resource name to scope the list'
+        ),
       }),
       execute: async ({ orgName }: { orgName?: string }) => {
         if (orgName) {
@@ -381,8 +388,8 @@ export function createBillingTools({ accessToken }: BillingToolDeps) {
         ' whether it can pay and is up to date with its invoices, its payment terms, its offer (and, for' +
         " an offer of the account's own, its dates), and what needs attention on it.",
       inputSchema: z.object({
-        orgName: z.string().describe('The organization resource name'),
-        billingAccountName: z.string().describe('The billing account resource name'),
+        orgName: organizationNameSchema,
+        billingAccountName: billingAccountNameSchema,
       }),
       execute: async ({
         orgName,
@@ -507,7 +514,7 @@ export function createBillingTools({ accessToken }: BillingToolDeps) {
         'Get the billing account that funds a project.' +
         ' Use when the operator asks which account pays for a project.',
       inputSchema: z.object({
-        projectName: z.string().describe('The project resource name'),
+        projectName: projectNameSchema,
       }),
       execute: async ({ projectName }: { projectName: string }) => {
         const name = normalizeProjectName(projectName);
@@ -571,11 +578,10 @@ export function createBillingTools({ accessToken }: BillingToolDeps) {
         'List payment methods for an organization, optionally filtered to one billing account.' +
         ' Use when the operator asks about cards or payment methods on file.',
       inputSchema: z.object({
-        orgName: z.string().describe('The organization resource name'),
-        billingAccountName: z
-          .string()
-          .optional()
-          .describe('Optional billing account name to filter payment methods'),
+        orgName: organizationNameSchema,
+        billingAccountName: optionalFilter(billingAccountNameSchema).describe(
+          'Optional billing account name to filter payment methods'
+        ),
       }),
       execute: async ({
         orgName,
@@ -628,11 +634,10 @@ export function createBillingTools({ accessToken }: BillingToolDeps) {
         " (the one printed on it), what's owed, credits applied and how overdue it is. Past-due" +
         ' invoices come first. Use for invoice history, balances owed, or "is this account paid up?".',
       inputSchema: z.object({
-        orgName: z.string().describe('The organization resource name'),
-        billingAccountName: z
-          .string()
-          .optional()
-          .describe('Optional billing account name to filter invoices'),
+        orgName: organizationNameSchema,
+        billingAccountName: optionalFilter(billingAccountNameSchema).describe(
+          'Optional billing account name to filter invoices'
+        ),
       }),
       execute: async ({
         orgName,
@@ -702,8 +707,8 @@ export function createBillingTools({ accessToken }: BillingToolDeps) {
         " or scheduled, earlier ones, and the customer's applications for terms." +
         ' Use when the operator asks about net days, credit limits, PO numbers, or a terms application.',
       inputSchema: z.object({
-        orgName: z.string().describe('The organization resource name'),
-        billingAccountName: z.string().describe('The billing account resource name'),
+        orgName: organizationNameSchema,
+        billingAccountName: billingAccountNameSchema,
       }),
       execute: async ({
         orgName,
@@ -787,8 +792,8 @@ export function createBillingTools({ accessToken }: BillingToolDeps) {
         ' amount before discounts and the discount when billing reports them.' +
         ' Use when the operator asks what an account is spending, what drives its bill, or how usage compares.',
       inputSchema: z.object({
-        orgName: z.string().describe('The organization resource name'),
-        billingAccountName: z.string().describe('The billing account resource name'),
+        orgName: organizationNameSchema,
+        billingAccountName: billingAccountNameSchema,
         cycle: z
           .enum(['current', 'previous'])
           .optional()
@@ -851,7 +856,7 @@ export function createBillingTools({ accessToken }: BillingToolDeps) {
         'Get an offer and every price it charges: usage rates, one-time and monthly fees, and discounts.' +
         ' Use when the operator asks what an offer or plan costs.',
       inputSchema: z.object({
-        offerName: z.string().describe('The offer resource name'),
+        offerName: resourceNameSchema('The offer resource name'),
       }),
       execute: async ({ offerName }: { offerName: string }) => {
         const [offerResult, defaultName] = await Promise.all([
@@ -872,8 +877,8 @@ export function createBillingTools({ accessToken }: BillingToolDeps) {
         ' whether usage is billed, the invoices still to come, and any draft contract or draft fee' +
         ' change not yet published.',
       inputSchema: z.object({
-        orgName: z.string().describe('The organization resource name'),
-        billingAccountName: z.string().describe('The billing account resource name'),
+        orgName: organizationNameSchema,
+        billingAccountName: billingAccountNameSchema,
       }),
       execute: async ({
         orgName,
@@ -985,8 +990,8 @@ export function createBillingTools({ accessToken }: BillingToolDeps) {
         ' on the next invoice, or whether a one-off line was added. Customers cannot see these until' +
         ' they are sent, and notes are staff-only.',
       inputSchema: z.object({
-        orgName: z.string().describe('The organization resource name'),
-        billingAccountName: z.string().describe('The billing account resource name'),
+        orgName: organizationNameSchema,
+        billingAccountName: billingAccountNameSchema,
       }),
       execute: async ({
         orgName,
@@ -1033,8 +1038,8 @@ export function createBillingTools({ accessToken }: BillingToolDeps) {
         ' Use when the operator asks about credits, a welcome or goodwill credit, or what an account' +
         ' will owe this period.',
       inputSchema: z.object({
-        orgName: z.string().describe('The organization resource name'),
-        billingAccountName: z.string().describe('The billing account resource name'),
+        orgName: organizationNameSchema,
+        billingAccountName: billingAccountNameSchema,
       }),
       execute: async ({
         orgName,
@@ -1083,13 +1088,10 @@ export function createBillingTools({ accessToken }: BillingToolDeps) {
         ' only staff are shown. Use for "what happened to this account\'s bills?".' +
         " It covers every billing account in the organization: the feed can't be narrowed to one.",
       inputSchema: z.object({
-        orgName: z.string().describe('The organization resource name'),
-        billingAccountName: z
-          .string()
-          .optional()
-          .describe(
-            "Optional billing account name. It doesn't narrow the feed; it links to that account's Activity page."
-          ),
+        orgName: organizationNameSchema,
+        billingAccountName: optionalFilter(billingAccountNameSchema).describe(
+          "Optional billing account name. It doesn't narrow the feed; it links to that account's Activity page."
+        ),
         limit: z
           .number()
           .int()
@@ -1221,7 +1223,7 @@ export function createBillingTools({ accessToken }: BillingToolDeps) {
         ' on, most urgent first. Use for "tell me about <org>", "what\'s going on with <org>" and' +
         ' "what needs doing for <org>". Find the organization with searchOrganizations first.',
       inputSchema: z.object({
-        orgName: z.string().describe('The organization resource name'),
+        orgName: organizationNameSchema,
       }),
       execute: async ({ orgName }: { orgName: string }) => {
         const name = normalizeOrgName(orgName);
