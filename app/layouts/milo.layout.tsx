@@ -7,6 +7,7 @@ import {
   staffAccessMiddleware,
   staffSessionContext,
 } from '@/modules/auth/require-staff.server';
+import { StaffPluginHost } from '@/modules/plugins/client/sdk/staff-plugin-host';
 import { AppProvider } from '@/providers/app.provider';
 import { metaObject, revalidateOnParamChange } from '@/utils/helpers';
 import { SidebarProvider } from '@datum-cloud/datum-ui/sidebar';
@@ -47,7 +48,12 @@ export default function MiloLayout() {
             plan's Phase 0a/2. Removed once pages migrate to the Milo page
             templates (#777). */}
         <SidebarProvider defaultOpen={false}>
-          <MiloShell sidePanel={env?.CHATBOT_ENABLED ? <AssistantPanel /> : undefined} />
+          {/* Plugin SDK bindings for every plugin surface. Inside the task
+              queue provider, so plugins' useTaskQueue() reaches the navbar's
+              TaskQueueDropdown. */}
+          <StaffPluginHost userName={data?.user?.metadata?.name}>
+            <MiloShell sidePanel={env?.CHATBOT_ENABLED ? <AssistantPanel /> : undefined} />
+          </StaffPluginHost>
         </SidebarProvider>
       </TaskQueueProvider>
     </AppProvider>

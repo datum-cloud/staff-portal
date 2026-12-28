@@ -16,6 +16,8 @@ import { LazyPluginComponent } from './lazy-plugin-component';
 import { normalizePagePath } from './match-extension';
 import { PAGE_FILL_WRAPPER_CLASSES, usePageFillPassthrough } from './page-fill';
 import { PluginErrorBoundary } from './plugin-error-boundary';
+import { PluginMountProvider } from './sdk/plugin-mount';
+import type { PluginMountScope } from './sdk/staff-sdk.types';
 import type { PublicPlugin } from '@/modules/plugins/types';
 import { Button } from '@datum-cloud/datum-ui/button';
 import { Card, CardContent } from '@datum-cloud/datum-ui/card';
@@ -83,9 +85,16 @@ function PluginNotFound() {
 export function PluginPageOutlet({
   plugin,
   pages,
+  scope,
+  projectName,
+  serviceName,
 }: {
   plugin: PublicPlugin;
   pages: PluginPageLike[];
+  /** Which mount this is; scopes the plugin SDK's hooks. */
+  scope: PluginMountScope;
+  projectName?: string;
+  serviceName?: string;
 }) {
   const location = useLocation();
   const [fillRef, fill] = usePageFillPassthrough();
@@ -106,26 +115,32 @@ export function PluginPageOutlet({
       ref={fillRef}
       data-page-fill={fill ? '' : undefined}
       className={`relative flex flex-1 flex-col ${PAGE_FILL_WRAPPER_CLASSES}`}>
-      <PluginErrorBoundary
+      <PluginMountProvider
         slug={plugin.slug}
-        displayName={plugin.displayName}
-        resetKey={location.pathname}>
-        <Routes>
-          {pages.map((page) => {
-            const path = normalizePagePath(page.properties.path);
-            const element = (
-              <PluginPage pluginRef={pluginRef} codeRef={page.properties.component.$codeRef} />
-            );
-            // An empty page path is the plugin's index at the mount root.
-            return path === '' ? (
-              <Route key="__index__" index element={element} />
-            ) : (
-              <Route key={path} path={path} element={element} />
-            );
-          })}
-          <Route path="*" element={<PluginNotFound />} />
-        </Routes>
-      </PluginErrorBoundary>
+        scope={scope}
+        projectName={projectName}
+        serviceName={serviceName}>
+        <PluginErrorBoundary
+          slug={plugin.slug}
+          displayName={plugin.displayName}
+          resetKey={location.pathname}>
+          <Routes>
+            {pages.map((page) => {
+              const path = normalizePagePath(page.properties.path);
+              const element = (
+                <PluginPage pluginRef={pluginRef} codeRef={page.properties.component.$codeRef} />
+              );
+              // An empty page path is the plugin's index at the mount root.
+              return path === '' ? (
+                <Route key="__index__" index element={element} />
+              ) : (
+                <Route key={path} path={path} element={element} />
+              );
+            })}
+            <Route path="*" element={<PluginNotFound />} />
+          </Routes>
+        </PluginErrorBoundary>
+      </PluginMountProvider>
     </div>
   );
 }
