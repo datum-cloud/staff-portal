@@ -19,6 +19,7 @@ import {
   smoothStream,
   stepCountIs,
   streamText,
+  type StreamTextResult,
   type UIMessage,
 } from 'ai';
 import { Hono } from 'hono';
@@ -124,6 +125,39 @@ function createStreamErrorHandler(context: { userId: string; model: string; prot
   };
 }
 
+/**
+ * Logs how a reply ended. `model` is the one requested; the gateway can fall
+ * back to another, so `answeredBy` lists the ones that replied.
+ */
+function logOutcome(
+  result: Pick<StreamTextResult<any, any, any>, 'steps' | 'usage'>,
+  signal: AbortSignal,
+  context: { userId: string; model: string; protocol: string; userMessage?: string }
+) {
+  Promise.all([result.steps, result.usage]).then(
+    ([steps, usage]) => {
+      logger.info('assistant request completed', {
+        ...context,
+        answeredBy: [...new Set(steps.map((step) => step.response.modelId))],
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
+        totalTokens: usage.totalTokens,
+      });
+    },
+    (err: unknown) => {
+      if (signal.aborted) {
+        logger.info('assistant request stopped', context);
+        return;
+      }
+      logger.error('assistant stream failed', {
+        ...context,
+        error: formatAssistantError(err),
+        stack: err instanceof Error ? err.stack : undefined,
+      });
+    }
+  );
+}
+
 function resolveDirectAnthropicModel(requested?: string): string {
   if (requested && ALLOWED_DIRECT_MODELS.has(requested)) return requested;
   if (env.anthropicModel && ALLOWED_DIRECT_MODELS.has(env.anthropicModel)) {
@@ -192,6 +226,7 @@ assistantRoutes.post('/', authMiddleware(), async (c) => {
         token,
         userId,
         userMessage,
+        signal: c.req.raw.signal,
       });
     }
 
@@ -203,6 +238,7 @@ assistantRoutes.post('/', authMiddleware(), async (c) => {
       token,
       userId,
       userMessage,
+      signal: c.req.raw.signal,
     });
   } catch (err) {
     logger.error('assistant request failed', {
@@ -223,8 +259,18 @@ async function streamViaGateway(args: {
   token: string;
   userId: string;
   userMessage?: string;
+  signal: AbortSignal;
 }) {
-  const { messages, clientOs, requestedModel, requestedEffort, token, userId, userMessage } = args;
+  const {
+    messages,
+    clientOs,
+    requestedModel,
+    requestedEffort,
+    token,
+    userId,
+    userMessage,
+    signal,
+  } = args;
 
   const selected = await resolveGatewayModel(requestedModel);
   const languageModel = createGatewayLanguageModel(selected.id, selected.protocol);
@@ -258,35 +304,17 @@ async function streamViaGateway(args: {
               user: userId,
             },
           },
+    abortSignal: signal,
     stopWhen: stepCountIs(10),
     tools: createAssistantTools({ accessToken: token }),
   });
 
-  result.response.then(undefined, (err: unknown) => {
-    logger.error('assistant stream failed', {
-      userId,
-      model: selected.id,
-      protocol: selected.protocol,
-      userMessage,
-      error: formatAssistantError(err),
-      stack: err instanceof Error ? err.stack : undefined,
-    });
+  logOutcome(result, signal, {
+    userId,
+    model: selected.id,
+    protocol: selected.protocol,
+    userMessage,
   });
-
-  result.usage.then(
-    (usage) => {
-      logger.info('assistant request completed', {
-        userId,
-        model: selected.id,
-        protocol: selected.protocol,
-        userMessage,
-        inputTokens: usage.inputTokens,
-        outputTokens: usage.outputTokens,
-        totalTokens: usage.totalTokens,
-      });
-    },
-    () => {}
-  );
 
   return result.toUIMessageStreamResponse({
     sendReasoning: true,
@@ -306,8 +334,18 @@ async function streamViaAnthropic(args: {
   token: string;
   userId: string;
   userMessage?: string;
+  signal: AbortSignal;
 }) {
-  const { messages, clientOs, requestedModel, requestedEffort, token, userId, userMessage } = args;
+  const {
+    messages,
+    clientOs,
+    requestedModel,
+    requestedEffort,
+    token,
+    userId,
+    userMessage,
+    signal,
+  } = args;
 
   if (!env.anthropicApiKey) {
     throw new Error('Anthropic API key is not configured');
@@ -334,35 +372,17 @@ async function streamViaAnthropic(args: {
         metadata: { userId },
       },
     },
+    abortSignal: signal,
     stopWhen: stepCountIs(10),
     tools: createAssistantTools({ accessToken: token }),
   });
 
-  result.response.then(undefined, (err: unknown) => {
-    logger.error('assistant stream failed', {
-      userId,
-      model: modelId,
-      protocol: 'anthropic-direct',
-      userMessage,
-      error: formatAssistantError(err),
-      stack: err instanceof Error ? err.stack : undefined,
-    });
+  logOutcome(result, signal, {
+    userId,
+    model: modelId,
+    protocol: 'anthropic-direct',
+    userMessage,
   });
-
-  result.usage.then(
-    (usage) => {
-      logger.info('assistant request completed', {
-        userId,
-        model: modelId,
-        protocol: 'anthropic-direct',
-        userMessage,
-        inputTokens: usage.inputTokens,
-        outputTokens: usage.outputTokens,
-        totalTokens: usage.totalTokens,
-      });
-    },
-    () => {}
-  );
 
   return result.toUIMessageStreamResponse({
     sendReasoning: true,

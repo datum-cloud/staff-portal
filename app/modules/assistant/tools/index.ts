@@ -9,6 +9,7 @@ import { createMetricsTools } from './metrics-tools';
 import { createResourceTools } from './resource-tools';
 import { createSentryTools } from './sentry-tools';
 import { createSpendTools } from './spend-tools';
+import { stopOnAbort } from './stop-on-abort';
 import { createUtilityTools } from './utility-tools';
 import { createWikiTools } from './wiki-tools';
 import { env } from '@/utils/config/env.server';
@@ -18,7 +19,7 @@ interface ToolDeps {
 }
 
 export function createAssistantTools({ accessToken }: ToolDeps) {
-  return {
+  return stopOnAbort({
     ...createCustomerTools({ accessToken }),
     ...createContactTools({ accessToken }),
     ...createBillingTools({ accessToken }),
@@ -33,5 +34,5 @@ export function createAssistantTools({ accessToken }: ToolDeps) {
     ...createSpendTools(),
     ...createUtilityTools(),
     ...createWikiTools(),
-  };
+  });
 }
