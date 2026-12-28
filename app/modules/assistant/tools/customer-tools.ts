@@ -1,5 +1,13 @@
 import { datumGet } from './api-helpers';
+import { toConditions, type Condition } from './conditions';
 import { projectDisplayName } from './display-name';
+import { clipText, LIST_LIMIT, limitApiList, limitList } from './limit-result';
+import {
+  organizationNameSchema,
+  projectNameSchema,
+  RESOURCE_NAME,
+  resourceNameSchema,
+} from './resource-name';
 import { SEARCH_LIMIT, searchIndex } from './search-index';
 import { tool } from 'ai';
 import { z } from 'zod';
@@ -9,9 +17,6 @@ interface CustomerToolDeps {
 }
 
 const RESOURCE_MANAGER = '/apis/resourcemanager.miloapis.com/v1alpha1';
-
-/** A Kubernetes resource name: worth an exact lookup when the index finds nothing. */
-const RESOURCE_NAME = /^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$/;
 
 /** Platform user IDs are the identity provider's numeric IDs. */
 const USER_ID = /^\d+$/;
@@ -24,8 +29,6 @@ const toUserResult = (u: any) => ({
   platformAccess: u?.status?.platformAccess,
   url: `/customers/users/${encodeURIComponent(u?.metadata?.name ?? '')}`,
 });
-
-type Condition = { type?: string; status?: string; reason?: string };
 
 const findCondition = (resource: any, type: string): Condition | undefined =>
   (resource?.status?.conditions as Condition[] | undefined)?.find((c) => c.type === type);
@@ -71,6 +74,35 @@ export const toProjectResult = (project: any) => {
     url: `/customers/projects/${encodeURIComponent(name)}`,
   };
 };
+
+const toUserDetail = (user: any) => ({
+  ...toUserResult(user),
+  state: user?.status?.state,
+  emailVerification: user?.status?.emailVerification,
+  lastLoginProvider: user?.status?.lastLoginProvider,
+  createdAt: user?.metadata?.creationTimestamp,
+  conditions: toConditions(user?.status),
+});
+
+const toOrganizationDetail = (org: any) => ({
+  ...toOrganizationResult(org),
+  contactName: org?.spec?.contactInfo?.name,
+  contactEmail: org?.spec?.contactInfo?.email,
+  emailDomainJoining: org?.spec?.emailDomainJoining && {
+    domains: org.spec.emailDomainJoining.domains,
+    roles: org.spec.emailDomainJoining.roles?.map((role: any) => role.name),
+  },
+  createdAt: org?.metadata?.creationTimestamp,
+  conditions: toConditions(org?.status),
+});
+
+const toProjectDetail = (project: any) => ({
+  ...toProjectResult(project),
+  createdAt: project?.metadata?.creationTimestamp,
+  suspensions: project?.status?.suspensions,
+  deletionAt: project?.status?.suspensionEscalation?.deletionAt,
+  conditions: toConditions(project?.status),
+});
 
 const stripPrefix = (value: string, prefix: string): string =>
   value.startsWith(prefix) ? value.slice(prefix.length) : value;
@@ -157,6 +189,12 @@ export async function listOrganizationMembers(
   return { members: await Promise.all(items.map((m) => toMember(m, token))) };
 }
 
+/** A search reads at most SEARCH_LIMIT matches, so a full page may not be all of them. */
+const searchResults = <T>(results: T[], query: string) => ({
+  ...limitList('results', results, results.length >= SEARCH_LIMIT),
+  query,
+});
+
 export function createCustomerTools({ accessToken }: CustomerToolDeps) {
   return {
     searchUsers: tool({
@@ -186,15 +224,15 @@ export function createCustomerTools({ accessToken }: CustomerToolDeps) {
           );
           if (result.error) return result;
           const items = Array.isArray(result?.items) ? result.items : [];
-          if (items.length > 0) return { results: items.map(toUserResult), query };
+          if (items.length > 0) return searchResults(items.map(toUserResult), query);
         }
 
         const search = await searchIndex('User', trimmed, accessToken);
         if ('error' in search) return search;
-        return {
-          results: search.hits.map((hit) => toUserResult(hit.resource)),
-          query,
-        };
+        return searchResults(
+          search.hits.map((hit) => toUserResult(hit.resource)),
+          query
+        );
       },
     }),
 
@@ -209,7 +247,7 @@ export function createCustomerTools({ accessToken }: CustomerToolDeps) {
       }),
       execute: async ({ query }: { query: string }) => {
         const found = await findOrganizations(query, accessToken);
-        return 'error' in found ? found : { results: found.results, query };
+        return 'error' in found ? found : searchResults(found.results, query);
       },
     }),
 
@@ -223,7 +261,9 @@ export function createCustomerTools({ accessToken }: CustomerToolDeps) {
       }),
       execute: async ({ query }: { query: string }) => {
         const found = await searchResourceManager('Project', query, accessToken);
-        return 'error' in found ? found : { results: found.resources.map(toProjectResult), query };
+        return 'error' in found
+          ? found
+          : searchResults(found.resources.map(toProjectResult), query);
       },
     }),
 
@@ -252,20 +292,10 @@ export function createCustomerTools({ accessToken }: CustomerToolDeps) {
           accessToken
         );
         if (result.error) return result;
-        const items = result?.items ?? [];
-        return {
-          users: Array.isArray(items)
-            ? items.map((u: any) => ({
-                name: u.metadata?.name,
-                email: u.spec?.email,
-                givenName: u.spec?.givenName,
-                familyName: u.spec?.familyName,
-                createdAt: u.metadata?.creationTimestamp,
-                platformAccess: u.status?.platformAccess,
-                url: `/customers/users/${encodeURIComponent(u.metadata?.name)}`,
-              }))
-            : [],
-        };
+        return limitApiList('users', result, (user) => ({
+          ...toUserResult(user),
+          createdAt: user.metadata?.creationTimestamp,
+        }));
       },
     }),
 
@@ -274,16 +304,13 @@ export function createCustomerTools({ accessToken }: CustomerToolDeps) {
         'Get detailed information about a single user including profile, approval status, and deactivation state.' +
         ' Use the user resource name (not email) as the userId.',
       inputSchema: z.object({
-        userId: z.string().describe('The user resource name (e.g. "users/abc123")'),
+        userId: resourceNameSchema('The user resource name (e.g. "users/abc123")', 'users/'),
       }),
       execute: async ({ userId }: { userId: string }) => {
         const name = userId.startsWith('users/') ? userId.slice('users/'.length) : userId;
         const user = await datumGet(`/apis/iam.miloapis.com/v1alpha1/users/${name}`, accessToken);
         if (user.error) return user;
-        return {
-          ...user,
-          url: `/customers/users/${encodeURIComponent(user.metadata?.name ?? name)}`,
-        };
+        return clipText(toUserDetail(user));
       },
     }),
 
@@ -292,7 +319,7 @@ export function createCustomerTools({ accessToken }: CustomerToolDeps) {
         'Get detailed information about a single organization.' +
         ' Use the organization resource name.',
       inputSchema: z.object({
-        orgName: z.string().describe('The organization resource name'),
+        orgName: organizationNameSchema,
       }),
       execute: async ({ orgName }: { orgName: string }) => {
         const name = orgName.startsWith('organizations/')
@@ -303,10 +330,7 @@ export function createCustomerTools({ accessToken }: CustomerToolDeps) {
           accessToken
         );
         if (org.error) return org;
-        return {
-          ...org,
-          url: `/customers/organizations/${encodeURIComponent(org.metadata?.name ?? name)}`,
-        };
+        return clipText(toOrganizationDetail(org));
       },
     }),
 
@@ -314,7 +338,7 @@ export function createCustomerTools({ accessToken }: CustomerToolDeps) {
       description:
         'Get detailed information about a single project.' + ' Use the project resource name.',
       inputSchema: z.object({
-        projectName: z.string().describe('The project resource name'),
+        projectName: projectNameSchema,
       }),
       execute: async ({ projectName }: { projectName: string }) => {
         const name = projectName.startsWith('projects/')
@@ -325,37 +349,25 @@ export function createCustomerTools({ accessToken }: CustomerToolDeps) {
           accessToken
         );
         if (project.error) return project;
-        return {
-          ...project,
-          url: `/customers/projects/${encodeURIComponent(project.metadata?.name ?? name)}`,
-        };
+        return clipText(toProjectDetail(project));
       },
     }),
 
     listOrgProjects: tool({
       description: 'List all projects belonging to an organization.',
       inputSchema: z.object({
-        orgName: z.string().describe('The organization resource name'),
+        orgName: organizationNameSchema,
       }),
       execute: async ({ orgName }: { orgName: string }) => {
         const name = orgName.startsWith('organizations/')
           ? orgName.slice('organizations/'.length)
           : orgName;
         const result = await datumGet(
-          `/apis/resourcemanager.miloapis.com/v1alpha1/organizations/${name}/control-plane/apis/resourcemanager.miloapis.com/v1alpha1/projects`,
+          `/apis/resourcemanager.miloapis.com/v1alpha1/organizations/${name}/control-plane/apis/resourcemanager.miloapis.com/v1alpha1/projects?limit=${LIST_LIMIT}`,
           accessToken
         );
         if (result.error) return result;
-        const items = result?.items ?? [];
-        return {
-          projects: Array.isArray(items)
-            ? items.map((p: any) => ({
-                name: p.metadata?.name,
-                displayName: p.spec?.displayName,
-                url: `/customers/projects/${encodeURIComponent(p.metadata?.name)}`,
-              }))
-            : [],
-        };
+        return limitApiList('projects', result, toProjectResult);
       },
     }),
 
@@ -363,10 +375,12 @@ export function createCustomerTools({ accessToken }: CustomerToolDeps) {
       description:
         'List the members of an organization: each user with their email, name and roles.',
       inputSchema: z.object({
-        orgName: z.string().describe('The organization resource name'),
+        orgName: organizationNameSchema,
       }),
-      execute: async ({ orgName }: { orgName: string }) =>
-        listOrganizationMembers(orgName, accessToken),
+      execute: async ({ orgName }: { orgName: string }) => {
+        const found = await listOrganizationMembers(orgName, accessToken);
+        return 'error' in found ? found : limitList('members', found.members);
+      },
     }),
 
     listUserOrganizations: tool({
@@ -374,7 +388,7 @@ export function createCustomerTools({ accessToken }: CustomerToolDeps) {
         'List all organizations a user belongs to.' +
         ' Use this after finding a user to see their org memberships.',
       inputSchema: z.object({
-        userId: z.string().describe('The user resource name (e.g. "327254604829956109")'),
+        userId: resourceNameSchema('The user resource name (e.g. "327254604829956109")', 'users/'),
       }),
       execute: async ({ userId }: { userId: string }) => {
         const name = userId.startsWith('users/') ? userId.slice('users/'.length) : userId;
@@ -383,21 +397,16 @@ export function createCustomerTools({ accessToken }: CustomerToolDeps) {
           accessToken
         );
         if (result.error) return result;
-        const items = result?.items ?? [];
-        return {
-          memberships: Array.isArray(items)
-            ? items.map((m: any) => {
-                const orgName = m.spec?.organizationRef?.name ?? '';
-                return {
-                  orgName,
-                  displayName: m.status?.organization?.displayName,
-                  orgType: m.status?.organization?.type,
-                  roles: m.spec?.roles,
-                  url: `/customers/organizations/${encodeURIComponent(orgName)}`,
-                };
-              })
-            : [],
-        };
+        return limitApiList('memberships', result, (m) => {
+          const orgName = m.spec?.organizationRef?.name ?? '';
+          return {
+            orgName,
+            displayName: m.status?.organization?.displayName,
+            orgType: m.status?.organization?.type,
+            roles: m.spec?.roles,
+            url: `/customers/organizations/${encodeURIComponent(orgName)}`,
+          };
+        });
       },
     }),
   };

@@ -1,3 +1,4 @@
+import { isSafePath } from './api-path';
 import { requestUserAgent } from '@/modules/axios/axios.server';
 import { withMiloKeepAlive } from '@/modules/axios/milo-keep-alive.server';
 import { env } from '@/utils/config/env.server';
@@ -8,7 +9,17 @@ interface ApiResponse {
   error?: string;
 }
 
+/** The last check on names that came from the model, for tools whose input schema let one through. */
+function rejectUnsafePath(method: string, path: string): { error: string } | undefined {
+  if (isSafePath(path)) return undefined;
+  logger.warn('assistant tool API path rejected', { method, url: path });
+  return { error: 'Invalid API path' };
+}
+
 export async function datumGet(path: string, token: string): Promise<any> {
+  const rejected = rejectUnsafePath('GET', path);
+  if (rejected) return rejected;
+
   const url = `${env.API_URL}${path}`;
   const res = await fetch(
     url,
@@ -42,6 +53,9 @@ export async function datumGet(path: string, token: string): Promise<any> {
 }
 
 export async function datumPost(path: string, body: unknown, token: string): Promise<any> {
+  const rejected = rejectUnsafePath('POST', path);
+  if (rejected) return rejected;
+
   const url = `${env.API_URL}${path}`;
   const res = await fetch(
     url,

@@ -6,6 +6,9 @@ import { readFileSync } from 'node:fs';
 
 const MODELS_CACHE_TTL_MS = 10 * 60 * 1000;
 
+/** How long to wait for the gateway's model list, which a chat request can block on. */
+const MODELS_TIMEOUT_MS = 10_000;
+
 /** Which gateway wire protocol to use for a given model id. */
 export type GatewayProtocol = 'anthropic' | 'openai';
 
@@ -143,6 +146,7 @@ async function fetchModelsJson(
       Authorization: `Bearer ${token}`,
       Accept: 'application/json',
     },
+    signal: AbortSignal.timeout(MODELS_TIMEOUT_MS),
   });
   if (!res.ok) {
     const body = await res.text().catch(() => '');

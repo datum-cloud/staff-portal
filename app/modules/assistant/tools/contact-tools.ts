@@ -1,4 +1,5 @@
 import { datumGet, datumPost } from './api-helpers';
+import { resourceNameSchema } from './resource-name';
 import { contactPageHref } from '@/features/contact/lib/contact-routing';
 import { contactRoutes } from '@/utils/config/routes.config';
 import { tool } from 'ai';
@@ -83,10 +84,9 @@ export function createContactTools({ accessToken }: ContactToolDeps) {
         email: z.string().describe('Contact email address (required)'),
         givenName: z.string().optional().describe('First name'),
         familyName: z.string().optional().describe('Last name'),
-        namespace: z
-          .string()
-          .optional()
-          .describe("Namespace to create the contact in (defaults to 'default')"),
+        namespace: resourceNameSchema(
+          "Namespace to create the contact in (defaults to 'default')"
+        ).optional(),
       }),
       execute: async ({
         email,
@@ -131,14 +131,13 @@ export function createContactTools({ accessToken }: ContactToolDeps) {
         'Add an existing contact to a contact group (e.g. a newsletter list) by creating a' +
         ' group membership. Resolve the group with listContactGroups first.',
       inputSchema: z.object({
-        contactName: z
-          .string()
-          .describe('The contact resource name (from searchContacts/createContact)'),
-        groupName: z.string().describe('The contact group resource name (from listContactGroups)'),
-        namespace: z
-          .string()
-          .optional()
-          .describe("Namespace of the contact and group (defaults to 'default')"),
+        contactName: resourceNameSchema(
+          'The contact resource name (from searchContacts/createContact)'
+        ),
+        groupName: resourceNameSchema('The contact group resource name (from listContactGroups)'),
+        namespace: resourceNameSchema(
+          "Namespace of the contact and group (defaults to 'default')"
+        ).optional(),
       }),
       execute: async ({
         contactName,

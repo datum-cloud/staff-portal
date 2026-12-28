@@ -1,4 +1,5 @@
 import { datumGet, datumPost } from './api-helpers';
+import { resourceNameSchema } from './resource-name';
 import { feedbackRoutes, orgRoutes, projectRoutes, userRoutes } from '@/utils/config/routes.config';
 import { tool } from 'ai';
 import { z } from 'zod';
@@ -222,7 +223,7 @@ export function createFeedbackTools({ accessToken }: FeedbackToolDeps) {
         ' Use the text to summarise it, to search for posts that already cover it (`searchFeedbackPosts`), or to draft a public title and body for the operator to check.' +
         ' You cannot decide on a submission; decisions are made on its review page.',
       inputSchema: z.object({
-        name: z.string().describe('The submission name, e.g. sub-ctvw2'),
+        name: resourceNameSchema('The submission name, e.g. sub-ctvw2'),
       }),
       execute: async ({ name }: { name: string }) => {
         const id = encodeURIComponent(name);
@@ -278,7 +279,7 @@ export function createFeedbackTools({ accessToken }: FeedbackToolDeps) {
         'Get one public feedback post with its vote counts, delivery stage and, optionally, who voted for it on Datum (user IDs and their organizations, which are private to staff).' +
         ' The name is `<org>.<repo>.<issue number>`, e.g. datum-cloud.enhancements.912.',
       inputSchema: z.object({
-        name: z.string().describe('The post name, e.g. datum-cloud.enhancements.912'),
+        name: resourceNameSchema('The post name, e.g. datum-cloud.enhancements.912'),
         includeVoters: z.boolean().default(false).describe('Also list who voted for it on Datum'),
       }),
       execute: async ({ name, includeVoters }: { name: string; includeVoters: boolean }) => {
