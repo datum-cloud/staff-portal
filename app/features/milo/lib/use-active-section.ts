@@ -1,4 +1,10 @@
-import { NAV_SECTIONS, type NavSection, type NavSubItem, type NavSubNav } from './nav-config';
+import {
+  NAV_SECTIONS,
+  withEnabledItems,
+  type NavSection,
+  type NavSubItem,
+  type NavSubNav,
+} from './nav-config';
 import { usePluginNavItems } from './use-plugin-nav-items';
 import { type FeatureCheck, useFeatureCheck } from '@/hooks/use-features';
 import { useMemo } from 'react';
@@ -60,18 +66,13 @@ export function useNavSections(): NavSection[] {
 
 /** `sections` without the sub-nav items whose `feature` is off (pure; see {@link useNavSections}). */
 export function withEnabledFeatures(sections: NavSection[], isEnabled: FeatureCheck): NavSection[] {
-  const keep = (items: NavSubItem[]): NavSubItem[] =>
-    items
-      .filter((item) => isEnabled(item.feature))
-      .map((item) => (item.children ? { ...item, children: keep(item.children) } : item));
-
   return sections.map((section) => {
     if (!section.subNav) return section;
     return {
       ...section,
       subNav: {
         ...section.subNav,
-        groups: section.subNav.groups.map((group) => ({ ...group, items: keep(group.items) })),
+        groups: withEnabledItems(section.subNav.groups, isEnabled),
       },
     };
   });

@@ -7,6 +7,7 @@ import {
   listFeedbackMiloapisComV1Alpha1Post,
   listFeedbackMiloapisComV1Alpha1Submission,
   listFeedbackMiloapisComV1Alpha1SubmissionReview,
+  listFeedbackMiloapisComV1Alpha1Subscription,
   listFeedbackMiloapisComV1Alpha1Vote,
   patchFeedbackMiloapisComV1Alpha1Post,
   patchFeedbackMiloapisComV1Alpha1SubmissionReview,
@@ -17,6 +18,7 @@ import {
   type ComMiloapisFeedbackV1Alpha1Post,
   type ComMiloapisFeedbackV1Alpha1Submission,
   type ComMiloapisFeedbackV1Alpha1SubmissionReview,
+  type ComMiloapisFeedbackV1Alpha1Subscription,
   type ComMiloapisFeedbackV1Alpha1Vote,
 } from '@openapi/feedback.miloapis.com/v1alpha1';
 import { createSearchMiloapisComV1Alpha1ResourceSearchQuery } from '@openapi/search.miloapis.com/v1alpha1';
@@ -27,6 +29,7 @@ export type FeedbackSubmissionReviewSpec = NonNullable<FeedbackSubmissionReview[
 export type FeedbackPost = ComMiloapisFeedbackV1Alpha1Post;
 export type FeedbackSource = ComMiloapisFeedbackV1Alpha1FeedbackSource;
 export type FeedbackVote = ComMiloapisFeedbackV1Alpha1Vote;
+export type FeedbackSubscription = ComMiloapisFeedbackV1Alpha1Subscription;
 
 /**
  * Which posts a list asks the API for. Shipped posts pile up for good and
@@ -180,6 +183,66 @@ export const listAllFeedbackVotes = (signal?: AbortSignal) =>
       const response = await listFeedbackMiloapisComV1Alpha1Vote({
         signal,
         query: { limit: PAGE_LIMIT, continue: cursor },
+      });
+      const data = response.data?.data;
+      return { items: data?.items ?? [], continueToken: data?.metadata?.continue };
+    },
+    { maxPages: MAX_PAGES }
+  );
+
+/** Every follow, for the organization view. A vote follows its post too. */
+export const listAllFeedbackSubscriptions = (signal?: AbortSignal) =>
+  walkCursorPages<FeedbackSubscription>(
+    async (cursor) => {
+      const response = await listFeedbackMiloapisComV1Alpha1Subscription({
+        signal,
+        query: { limit: PAGE_LIMIT, continue: cursor },
+      });
+      const data = response.data?.data;
+      return { items: data?.items ?? [], continueToken: data?.metadata?.continue };
+    },
+    { maxPages: MAX_PAGES }
+  );
+
+const ownedBy = (userId: string) => `spec.userRef.name=${userId}`;
+
+/** One person's votes. */
+export const listFeedbackUserVotes = (userId: string, signal?: AbortSignal) =>
+  walkCursorPages<FeedbackVote>(
+    async (cursor) => {
+      const response = await listFeedbackMiloapisComV1Alpha1Vote({
+        signal,
+        query: { limit: PAGE_LIMIT, continue: cursor, fieldSelector: ownedBy(userId) },
+      });
+      const data = response.data?.data;
+      return { items: data?.items ?? [], continueToken: data?.metadata?.continue };
+    },
+    { maxPages: MAX_PAGES }
+  );
+
+/** The posts one person follows. */
+export const listFeedbackUserSubscriptions = (userId: string, signal?: AbortSignal) =>
+  walkCursorPages<FeedbackSubscription>(
+    async (cursor) => {
+      const response = await listFeedbackMiloapisComV1Alpha1Subscription({
+        signal,
+        query: { limit: PAGE_LIMIT, continue: cursor, fieldSelector: ownedBy(userId) },
+      });
+      const data = response.data?.data;
+      return { items: data?.items ?? [], continueToken: data?.metadata?.continue };
+    },
+    { maxPages: MAX_PAGES }
+  );
+
+/** The feedback one person sent. */
+export const listFeedbackUserSubmissions = (userId: string, signal?: AbortSignal) =>
+  walkCursorPages<FeedbackSubmission>(
+    async (cursor) => {
+      const response = await listFeedbackMiloapisComV1Alpha1Submission({
+        signal,
+        // A viewer can't list submissions; the page says so in place.
+        skipErrorToast: true,
+        query: { limit: PAGE_LIMIT, continue: cursor, fieldSelector: ownedBy(userId) },
       });
       const data = response.data?.data;
       return { items: data?.items ?? [], continueToken: data?.metadata?.continue };

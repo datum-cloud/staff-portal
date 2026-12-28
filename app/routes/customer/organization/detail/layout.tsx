@@ -58,6 +58,12 @@ export const handle = {
               icon: ENTITY_ICONS.billingAccount,
             },
             {
+              label: 'Feedback',
+              href: orgRoutes.feedback(orgName),
+              icon: ENTITY_ICONS.feedback,
+              feature: 'feedback',
+            },
+            {
               label: 'Activity',
               icon: ENTITY_ICONS.activity,
               match: orgRoutes.activity.root(orgName),

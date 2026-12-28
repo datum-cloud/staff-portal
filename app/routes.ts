@@ -20,6 +20,7 @@ export default [
           route('account-risk', 'routes/customer/user/detail/account-risk.tsx'),
           route('organizations', 'routes/customer/user/detail/organization.tsx'),
           route('notes', 'routes/customer/user/detail/notes.tsx'),
+          route('feedback', 'routes/customer/user/detail/feedback.tsx'),
           route('contact-groups', 'routes/customer/user/detail/contact-groups.tsx'),
           route('email-activity', 'routes/customer/user/detail/email-activity.tsx'),
           route('audit-logs', 'routes/customer/user/detail/audit-logs.tsx'),
@@ -60,6 +61,7 @@ export default [
             route('feature-flags', 'routes/customer/organization/detail/feature-flags.tsx'),
             route('usage', 'routes/customer/organization/detail/usage/index.tsx'),
             route('billing', 'routes/customer/organization/detail/billing.tsx'),
+            route('feedback', 'routes/customer/organization/detail/feedback.tsx'),
           ]
         ),
       ]),

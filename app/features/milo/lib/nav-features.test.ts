@@ -1,4 +1,4 @@
-import { NAV_SECTIONS, type NavSection, type NavSubItem } from './nav-config';
+import { NAV_SECTIONS, withEnabledItems, type NavSection, type NavSubItem } from './nav-config';
 import { resolveActiveNav, withEnabledFeatures } from './use-active-section';
 import { isFeatureEnabled } from '@/hooks/use-features';
 import { feedbackRoutes } from '@/utils/config/routes.config';
@@ -79,5 +79,23 @@ describe('withEnabledFeatures', () => {
     const plain: NavSection = { id: 'inbox', label: 'Inbox', icon: Activity, href: '/inbox' };
 
     expect(withEnabledFeatures([plain], nothing)).toEqual([plain]);
+  });
+});
+
+describe('withEnabledItems', () => {
+  it("leaves a detail page's tab out where its feature is off", () => {
+    const groups = [
+      {
+        items: [
+          { label: 'Overview', href: '/x' },
+          { label: 'Feedback', href: '/x/feedback', feature: 'feedback' as const },
+        ],
+      },
+    ];
+    const tabs = (isEnabled: (feature: NavSubItem['feature']) => boolean) =>
+      withEnabledItems(groups, isEnabled)[0].items.map((item) => item.label);
+
+    expect(tabs(nothing)).toEqual(['Overview']);
+    expect(tabs(everything)).toEqual(['Overview', 'Feedback']);
   });
 });

@@ -1,3 +1,4 @@
+export * from './components/feedback-gate';
 export * from './components/insights-organization';
 export * from './components/insights-organizations';
 export * from './components/insights-top-requests';
@@ -8,7 +9,9 @@ export * from './components/submission-attachments';
 export * from './components/submission-labels';
 export * from './components/submission-list';
 export * from './components/submission-review';
+export * from './components/user-feedback';
 export * from './feedback-views';
+export * from './lib/account-feedback';
 export * from './lib/insights';
 export * from './lib/posts';
 export * from './lib/submissions';

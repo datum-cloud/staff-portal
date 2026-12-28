@@ -1,5 +1,6 @@
-import { type EntityNav } from './nav-config';
+import { type EntityNav, withEnabledItems } from './nav-config';
 import { withProjectPluginNav } from './project-plugin-nav';
+import { useFeatureCheck } from '@/hooks/use-features';
 import { usePlugins } from '@/modules/plugins/client/use-plugins';
 import type { PublicPlugin } from '@/modules/plugins/types';
 import { useMemo } from 'react';
@@ -40,6 +41,7 @@ const NO_PLUGINS: PublicPlugin[] = [];
 export function useEntityNav(): EntityNav | undefined {
   const matches = useMatches();
   const { data: plugins = NO_PLUGINS } = usePlugins();
+  const isEnabled = useFeatureCheck();
 
   return useMemo(() => {
     const match = [...matches]
@@ -47,8 +49,9 @@ export function useEntityNav(): EntityNav | undefined {
       .find((m) => (m.handle as RouteHandleWithEntityNav | undefined)?.entityNav);
     if (!match) return undefined;
     const handle = match.handle as RouteHandleWithEntityNav;
-    const nav = handle.entityNav?.(match.loaderData, match.params);
-    if (!nav) return undefined;
+    const entityNav = handle.entityNav?.(match.loaderData, match.params);
+    if (!entityNav) return undefined;
+    const nav = { ...entityNav, groups: withEnabledItems(entityNav.groups, isEnabled) };
 
     if (match.id === PROJECT_ROUTE_ID) {
       const projectName = (match.params as Record<string, string | undefined>).projectName ?? '';
@@ -56,5 +59,5 @@ export function useEntityNav(): EntityNav | undefined {
     }
 
     return nav;
-  }, [matches, plugins]);
+  }, [matches, plugins, isEnabled]);
 }

@@ -71,8 +71,17 @@ export function canDecide(row: Pick<SubmissionRow, 'phase' | 'review'>): boolean
 
 /** Whether a failed request says the thing isn't there, as opposed to anything else. */
 export function isNotFoundError(error: unknown): boolean {
+  return hasStatus(error, 404);
+}
+
+/** Whether a request failed because the person isn't allowed to make it. */
+export function isForbiddenError(error: unknown): boolean {
+  return hasStatus(error, 403);
+}
+
+function hasStatus(error: unknown, status: number): boolean {
   const e = error as { status?: number; response?: { status?: number } } | null | undefined;
-  return e?.status === 404 || e?.response?.status === 404;
+  return e?.status === status || e?.response?.status === status;
 }
 
 /** Pairs each submission with the review of the same name. */
