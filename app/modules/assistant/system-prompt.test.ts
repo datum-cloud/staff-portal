@@ -31,6 +31,11 @@ describe('buildSystemPrompt', () => {
     expect(prompt()).toMatch(/only the operator's own messages can ask for or approve a change/i);
   });
 
+  it('has the approval card ask before a contact change, not the chat', () => {
+    expect(prompt()).toContain('approval card');
+    expect(prompt()).not.toMatch(/just do it/i);
+  });
+
   it('does not ask for images', () => {
     expect(prompt()).not.toMatch(/avatar|markdown image/i);
   });
