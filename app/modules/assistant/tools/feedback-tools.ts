@@ -172,18 +172,30 @@ async function listAll(path: string, token: string): Promise<Listed> {
   return { items, truncated: true };
 }
 
-const MEMBERSHIPS_PATH = '/apis/resourcemanager.miloapis.com/v1alpha1/organizationmemberships';
+const RESOURCE_MANAGER = '/apis/resourcemanager.miloapis.com/v1alpha1';
 
-/** The IDs of the people in an organization now. */
+/**
+ * The IDs of the people in an organization now. The organization's own control
+ * plane refuses staff who aren't in it, so this reads its namespace on the
+ * platform.
+ */
 async function listMemberIds(
   organization: string,
   token: string
 ): Promise<{ ids: Set<string>; truncated: boolean } | { error: string }> {
   const memberships = await listAll(
-    `/apis/resourcemanager.miloapis.com/v1alpha1/organizations/${encodeURIComponent(organization)}/control-plane${MEMBERSHIPS_PATH}`,
+    `${RESOURCE_MANAGER}/namespaces/organization-${encodeURIComponent(organization)}/organizationmemberships`,
     token
   );
   if ('error' in memberships) return memberships;
+  if (memberships.items.length === 0) {
+    // The namespace of an organization that doesn't exist is just empty.
+    const found = await datumGet(
+      `${RESOURCE_MANAGER}/organizations/${encodeURIComponent(organization)}`,
+      token
+    );
+    if (found?.error) return { error: found.error };
+  }
   const ids = memberships.items
     .map((m: any) => m.spec?.userRef?.name)
     .filter((id: unknown): id is string => typeof id === 'string' && id !== '');

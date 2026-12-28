@@ -407,8 +407,8 @@ describe('posts', () => {
 });
 
 describe('getAccountFeedback', () => {
-  const MEMBERS =
-    '/apis/resourcemanager.miloapis.com/v1alpha1/organizations/acme/control-plane/apis/resourcemanager.miloapis.com/v1alpha1/organizationmemberships';
+  const RESOURCE_MANAGER = '/apis/resourcemanager.miloapis.com/v1alpha1';
+  const MEMBERS = `${RESOURCE_MANAGER}/namespaces/organization-acme/organizationmemberships`;
   const own = (postName: string, user: string, at: string, organizations?: string[]) => ({
     metadata: { name: `${postName}.${user}`, creationTimestamp: at },
     spec: { postRef: { name: postName }, userRef: { name: user } },
@@ -530,11 +530,16 @@ describe('getAccountFeedback', () => {
     expect(result.submissions).toBeUndefined();
   });
 
-  it('reports a failed member list instead of an empty organization', async () => {
-    serve({ [MEMBERS]: { error: 'API 404: not found' } });
-    expect(await run('getAccountFeedback', { orgName: 'acme', limit: 15 })).toEqual({
-      error: 'API 404: not found',
-    });
+  it.each([
+    ['the members cannot be read', { [MEMBERS]: { error: 'API 403: forbidden' } }],
+    [
+      'the organization does not exist',
+      { [MEMBERS]: [], [`${RESOURCE_MANAGER}/organizations/acme`]: { error: 'API 404: missing' } },
+    ],
+  ])('reports an error, not an empty organization, when %s', async (_, lists) => {
+    serve(lists);
+    const result = await run('getAccountFeedback', { orgName: 'acme', limit: 15 });
+    expect(result).toEqual({ error: expect.stringMatching(/^API 40[34]/) });
   });
 
   it('needs one user or one organization', async () => {
