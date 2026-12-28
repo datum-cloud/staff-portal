@@ -143,3 +143,36 @@ export function serializeProjectsFilter(selected: string[]): string | undefined 
   if (!selected.length) return undefined;
   return selected.map(encodeURIComponent).join(',');
 }
+
+/**
+ * The projects the organization's activity feed merges in, or `undefined`
+ * while it should wait for the project list.
+ *
+ * - Projects in the URL: those still known once the list has loaded (all of
+ *   them while it loads).
+ * - None in the URL after the user chose none: the organization alone.
+ * - None in the URL otherwise (a first visit): wait for the list, then the
+ *   first project, so the feed mounts once with the sources it keeps, instead
+ *   of mounting for the organization alone and again when the default is
+ *   picked (#1035).
+ */
+export function orgFeedProjects({
+  requested,
+  projectNames,
+  projectsLoading,
+  userChose,
+}: {
+  readonly requested: readonly string[];
+  readonly projectNames: readonly string[];
+  readonly projectsLoading: boolean;
+  readonly userChose: boolean;
+}): string[] | undefined {
+  if (requested.length > 0) {
+    if (projectsLoading) return [...requested];
+    const known = new Set(projectNames);
+    return requested.filter((name) => known.has(name));
+  }
+  if (userChose) return [];
+  if (projectsLoading) return undefined;
+  return projectNames.slice(0, 1);
+}
