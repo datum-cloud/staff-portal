@@ -74,6 +74,7 @@ import type {
   ComMiloapisBillingV1Alpha1PaymentMethod,
   ComMiloapisBillingV1Alpha1ServicePricing,
 } from '@openapi/billing.miloapis.com/v1alpha1';
+import type { ComMiloapisResourcemanagerV1Alpha1Project } from '@openapi/resourcemanager.miloapis.com/v1alpha1';
 import { tool } from 'ai';
 import { z } from 'zod';
 
@@ -518,13 +519,14 @@ export function createBillingTools({ accessToken }: BillingToolDeps) {
       }),
       execute: async ({ projectName }: { projectName: string }) => {
         const name = normalizeProjectName(projectName);
-        const project = await datumGet(
+        const projectResult = await datumGet(
           `/apis/resourcemanager.miloapis.com/v1alpha1/projects/${name}`,
           accessToken
         );
-        if (project.error) return project;
+        if (projectResult.error) return projectResult;
 
-        const orgName = project.spec?.organizationRef?.name;
+        const project = projectResult as ComMiloapisResourcemanagerV1Alpha1Project;
+        const orgName = project.spec?.ownerRef?.name;
         if (!orgName) {
           return { error: 'Project has no organization reference.' };
         }
