@@ -1,5 +1,11 @@
 import { datumGet, datumPost } from './api-helpers';
-import { resourceNameSchema } from './resource-name';
+import { optionalFilter, organizationNameSchema, resourceNameSchema } from './resource-name';
+import {
+  getOrganizationPosts,
+  getOrganizationSubmissions,
+  groupAccountPosts,
+  sortSubmissions,
+} from '@/features/feedback/lib/account-feedback';
 import { feedbackRoutes, orgRoutes, projectRoutes, userRoutes } from '@/utils/config/routes.config';
 import { tool } from 'ai';
 import { z } from 'zod';
@@ -166,8 +172,156 @@ async function listAll(path: string, token: string): Promise<Listed> {
   return { items, truncated: true };
 }
 
+const MEMBERSHIPS_PATH = '/apis/resourcemanager.miloapis.com/v1alpha1/organizationmemberships';
+
+/** The IDs of the people in an organization now. */
+async function listMemberIds(
+  organization: string,
+  token: string
+): Promise<{ ids: Set<string>; truncated: boolean } | { error: string }> {
+  const memberships = await listAll(
+    `/apis/resourcemanager.miloapis.com/v1alpha1/organizations/${encodeURIComponent(organization)}/control-plane${MEMBERSHIPS_PATH}`,
+    token
+  );
+  if ('error' in memberships) return memberships;
+  const ids = memberships.items
+    .map((m: any) => m.spec?.userRef?.name)
+    .filter((id: unknown): id is string => typeof id === 'string' && id !== '');
+  return { ids: new Set(ids), truncated: memberships.truncated };
+}
+
+const withoutPrefix = (name: string, prefix: string) =>
+  name.startsWith(prefix) ? name.slice(prefix.length) : name;
+
 export function createFeedbackTools({ accessToken }: FeedbackToolDeps) {
+  /** The account's submissions and posts, as the tool below returns them. */
+  const accountFeedback = async (
+    target: { userId: string } | { organization: string; members: Set<string> },
+    limit: number
+  ) => {
+    const selector =
+      'userId' in target
+        ? `?fieldSelector=${encodeURIComponent(`spec.userRef.name=${target.userId}`)}`
+        : '';
+    const [votes, follows, submissions, reviews] = await Promise.all([
+      listAll(`${FEEDBACK_ROOT}/votes${selector}`, accessToken),
+      listAll(`${FEEDBACK_ROOT}/subscriptions${selector}`, accessToken),
+      listAll(`${FEEDBACK_ROOT}/submissions${selector}`, accessToken),
+      listAll(`${FEEDBACK_ROOT}/submissionreviews`, accessToken),
+    ]);
+    if ('error' in votes) return votes;
+    if ('error' in follows) return follows;
+
+    const posts =
+      'userId' in target
+        ? groupAccountPosts(votes.items, follows.items)
+        : getOrganizationPosts(target.organization, target.members, votes.items, follows.items);
+    const person = (userId: string) => ({
+      userId,
+      url: userRoutes.detail(encodeURIComponent(userId)),
+      ...('members' in target && !target.members.has(userId) ? { notAMemberNow: true } : {}),
+    });
+    const shownPosts = await Promise.all(
+      posts.slice(0, limit).map(async (entry) => {
+        const post = await datumGet(
+          `${FEEDBACK_ROOT}/posts/${encodeURIComponent(entry.postName)}`,
+          accessToken
+        );
+        return {
+          ...(post?.error
+            ? { name: entry.postName, statusUnknown: post.error }
+            : toPostResult(post)),
+          ...('userId' in target
+            ? { voted: entry.voters.length > 0, follows: entry.followers.length > 0 }
+            : {
+                votedBy: entry.voters.map((voter) => person(voter.userId)),
+                followedBy: entry.followers.map((follower) => person(follower.userId)),
+              }),
+          lastActiveAt: entry.lastActiveAt,
+        };
+      })
+    );
+    const result = {
+      posts: shownPosts,
+      totalPosts: posts.length,
+      truncatedList: votes.truncated || follows.truncated || undefined,
+    };
+
+    // Some staff can read votes and follows but not submissions.
+    if ('error' in submissions) return { ...result, submissionsError: submissions.error };
+    const sent =
+      'userId' in target
+        ? sortSubmissions(submissions.items)
+        : getOrganizationSubmissions(target.organization, target.members, submissions.items);
+    // Without a review there is no check result, so the text stays out.
+    const reviewByName = new Map(
+      ('error' in reviews ? [] : reviews.items).map((r: any) => [r.metadata?.name, r])
+    );
+    return {
+      ...result,
+      submissions: sent.slice(0, limit).map((submission) => {
+        const row = toSubmissionResult(submission, reviewByName.get(submission.metadata?.name));
+        // A list of whole bodies is too long; getFeedbackSubmission has one.
+        const { body: _body, ...rest } = row as typeof row & { body?: string };
+        return rest;
+      }),
+      totalSubmissions: sent.length,
+      ...('error' in reviews ? { reviewsError: reviews.error } : {}),
+      truncatedList: result.truncatedList || submissions.truncated || undefined,
+    };
+  };
+
   return {
+    getAccountFeedback: tool({
+      description:
+        'What one user or one organization has asked for: the feedback they sent, and the public posts they voted for or follow, each with its current status, the latest first.' +
+        ' Give `userId` or `orgName`, not both. An organization covers everything from its current members, plus what was recorded against it from people who are not members now (`notAMemberNow`).' +
+        " A submission's title is only included once the security check has passed it; use `getFeedbackSubmission` for its body." +
+        ' Call this for "what has this customer asked for", "what matters to acme" or "who at acme should hear that this shipped".',
+      inputSchema: z.object({
+        userId: optionalFilter(
+          resourceNameSchema('The user resource name, for one person', 'users/')
+        ),
+        orgName: optionalFilter(organizationNameSchema),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(30)
+          .default(15)
+          .describe('Max submissions, and max posts, to return'),
+      }),
+      execute: async ({
+        userId,
+        orgName,
+        limit,
+      }: {
+        userId?: string;
+        orgName?: string;
+        limit: number;
+      }) => {
+        if (Boolean(userId) === Boolean(orgName)) {
+          return { error: 'Give either userId or orgName.' };
+        }
+        if (userId) {
+          const id = withoutPrefix(userId, 'users/');
+          const feedback = await accountFeedback({ userId: id }, limit);
+          if ('error' in feedback) return feedback;
+          return { ...feedback, url: userRoutes.feedback(encodeURIComponent(id)) };
+        }
+        const name = withoutPrefix(orgName ?? '', 'organizations/');
+        const members = await listMemberIds(name, accessToken);
+        if ('error' in members) return members;
+        const feedback = await accountFeedback({ organization: name, members: members.ids }, limit);
+        if ('error' in feedback) return feedback;
+        return {
+          ...feedback,
+          truncatedList: feedback.truncatedList || members.truncated || undefined,
+          url: orgRoutes.feedback(encodeURIComponent(name)),
+        };
+      },
+    }),
+
     listFeedbackQueue: tool({
       description:
         'List the feedback customers sent privately that staff review: counts by status, and the submissions themselves, what needs a decision first and the longest waiting at the top.' +

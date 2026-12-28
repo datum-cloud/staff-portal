@@ -405,3 +405,142 @@ describe('posts', () => {
     expect(result.openPosts).toBe(3);
   });
 });
+
+describe('getAccountFeedback', () => {
+  const MEMBERS =
+    '/apis/resourcemanager.miloapis.com/v1alpha1/organizations/acme/control-plane/apis/resourcemanager.miloapis.com/v1alpha1/organizationmemberships';
+  const own = (postName: string, user: string, at: string, organizations?: string[]) => ({
+    metadata: { name: `${postName}.${user}`, creationTimestamp: at },
+    spec: { postRef: { name: postName }, userRef: { name: user } },
+    status: { organizations },
+  });
+  const from = (name: string, user: string, organization: string, at: string) => {
+    const base = submission(name, at);
+    return {
+      ...base,
+      spec: {
+        ...base.spec,
+        userRef: { name: user },
+        context: { ...base.spec.context, organization },
+      },
+    };
+  };
+
+  /** Answers each list and post by path, without its query. */
+  const serve = (lists: Record<string, unknown>) =>
+    datumGet.mockImplementation(async (path: string) => {
+      const [bare] = path.split('?');
+      if (bare in lists) return Array.isArray(lists[bare]) ? { items: lists[bare] } : lists[bare];
+      if (bare.startsWith(`${ROOT}/posts/`)) return post(bare.split('/').pop()!, 'A post', 3);
+      return { items: [] };
+    });
+
+  it("returns one person's submissions, votes and follows, asking only for theirs", async () => {
+    serve({
+      [`${ROOT}/votes`]: [own('a.b.1', 'u-1', '2026-12-02T00:00:00Z')],
+      [`${ROOT}/subscriptions`]: [
+        own('a.b.1', 'u-1', '2026-12-02T00:00:00Z'),
+        own('a.b.2', 'u-1', '2026-12-05T00:00:00Z'),
+      ],
+      [`${ROOT}/submissions`]: [submission('sub-aaaaa', '2026-12-01T00:00:00Z', 'Approved')],
+      [`${ROOT}/submissionreviews`]: [review('sub-aaaaa', PASSED)],
+    });
+
+    const result = await run('getAccountFeedback', { userId: 'users/u-1', limit: 15 });
+
+    expect(result.posts).toMatchObject([
+      { name: 'a.b.2', title: 'A post', status: 'none', voted: false, follows: true },
+      { name: 'a.b.1', voted: true, follows: true },
+    ]);
+    expect(result.submissions).toMatchObject([
+      { name: 'sub-aaaaa', status: 'Approved', title: SECRET.title },
+    ]);
+    // Bodies are left to getFeedbackSubmission.
+    expect(JSON.stringify(result)).not.toContain(SECRET.body);
+    expect(result.url).toBe('/customers/users/u-1/feedback');
+
+    const selector = encodeURIComponent('spec.userRef.name=u-1');
+    for (const list of ['votes', 'subscriptions', 'submissions']) {
+      expect(datumGet).toHaveBeenCalledWith(
+        `${ROOT}/${list}?fieldSelector=${selector}&limit=500`,
+        'token'
+      );
+    }
+  });
+
+  it('covers members, and says who is not one now', async () => {
+    serve({
+      [MEMBERS]: [{ spec: { userRef: { name: 'u-1' } } }],
+      [`${ROOT}/votes`]: [
+        own('a.b.1', 'left', '2026-12-03T00:00:00Z', ['acme']),
+        own('a.b.1', 'u-1', '2026-12-02T00:00:00Z'),
+        own('a.b.3', 'stranger', '2026-12-04T00:00:00Z', ['other']),
+      ],
+      [`${ROOT}/submissions`]: [
+        from('sub-aaaaa', 'u-1', 'side-project', '2026-12-01T00:00:00Z'),
+        from('sub-bbbbb', 'stranger', 'other', '2026-12-01T00:00:00Z'),
+      ],
+      [`${ROOT}/submissionreviews`]: [review('sub-aaaaa', PASSED)],
+    });
+
+    const result = await run('getAccountFeedback', { orgName: 'acme', limit: 15 });
+
+    expect(result.totalPosts).toBe(1);
+    expect(result.posts[0].votedBy).toEqual([
+      { userId: 'left', url: '/customers/users/left', notAMemberNow: true },
+      { userId: 'u-1', url: '/customers/users/u-1' },
+    ]);
+    expect(result.submissions).toHaveLength(1);
+    expect(result.submissions[0].organization.name).toBe('side-project');
+    expect(result.url).toBe('/customers/organizations/acme/feedback');
+  });
+
+  it('never returns the words of a submission the check has not passed', async () => {
+    const lists = {
+      [MEMBERS]: [{ spec: { userRef: { name: 'u-1' } } }],
+      [`${ROOT}/submissions`]: [
+        submission('sub-aaaaa', '2026-12-01T00:00:00Z'),
+        submission(SECRET.name, '2026-12-02T00:00:00Z'),
+      ],
+    };
+    for (const reviews of [
+      [review('sub-aaaaa', FLAGGED), review(SECRET.name)],
+      // The reviews can't be read at all.
+      { error: 'API 500: boom' },
+    ]) {
+      serve({ ...lists, [`${ROOT}/submissionreviews`]: reviews });
+      for (const input of [{ userId: 'u-1' }, { orgName: 'acme' }]) {
+        const result = await run('getAccountFeedback', { ...input, limit: 15 });
+        expect(result.submissions).toHaveLength(2);
+        expect(result.reviewsError).toBe('error' in reviews ? 'API 500: boom' : undefined);
+        expectNoSubmitterWords(result);
+      }
+    }
+  });
+
+  it('still returns posts to someone who cannot read submissions', async () => {
+    serve({
+      [`${ROOT}/votes`]: [own('a.b.1', 'u-1', '2026-12-02T00:00:00Z')],
+      [`${ROOT}/submissions`]: { error: 'API 403: forbidden' },
+      [`${ROOT}/submissionreviews`]: { error: 'API 403: forbidden' },
+    });
+    const result = await run('getAccountFeedback', { userId: 'u-1', limit: 15 });
+    expect(result.posts).toHaveLength(1);
+    expect(result.submissionsError).toBe('API 403: forbidden');
+    expect(result.submissions).toBeUndefined();
+  });
+
+  it('reports a failed member list instead of an empty organization', async () => {
+    serve({ [MEMBERS]: { error: 'API 404: not found' } });
+    expect(await run('getAccountFeedback', { orgName: 'acme', limit: 15 })).toEqual({
+      error: 'API 404: not found',
+    });
+  });
+
+  it('needs one user or one organization', async () => {
+    for (const input of [{}, { userId: '', orgName: '' }, { userId: 'u', orgName: 'o' }]) {
+      expect(await run('getAccountFeedback', { ...input, limit: 15 })).toHaveProperty('error');
+    }
+    expect(datumGet).not.toHaveBeenCalled();
+  });
+});
