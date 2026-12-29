@@ -479,6 +479,8 @@ describe('getAccountFeedback', () => {
       [`${ROOT}/submissions`]: [
         from('sub-aaaaa', 'u-1', 'side-project', '2026-12-01T00:00:00Z'),
         from('sub-bbbbb', 'stranger', 'other', '2026-12-01T00:00:00Z'),
+        // Anyone can name acme in what they send.
+        from('sub-ccccc', 'outsider', 'acme', '2026-11-30T00:00:00Z'),
       ],
       [`${ROOT}/submissionreviews`]: [review('sub-aaaaa', PASSED)],
     });
@@ -490,8 +492,19 @@ describe('getAccountFeedback', () => {
       { userId: 'left', url: '/customers/users/left', notAMemberNow: true },
       { userId: 'u-1', url: '/customers/users/u-1' },
     ]);
-    expect(result.submissions).toHaveLength(1);
-    expect(result.submissions[0].organization.name).toBe('side-project');
+    expect(result.submissions).toMatchObject([
+      { name: 'sub-aaaaa', organization: { name: 'side-project' } },
+      { name: 'sub-ccccc' },
+    ]);
+    expect(result.submissions[0].submitter).toEqual({
+      userId: 'u-1',
+      url: '/customers/users/u-1',
+    });
+    expect(result.submissions[1].submitter).toEqual({
+      userId: 'outsider',
+      url: '/customers/users/outsider',
+      notAMemberNow: true,
+    });
     expect(result.url).toBe('/customers/organizations/acme/feedback');
   });
 

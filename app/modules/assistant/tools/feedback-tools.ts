@@ -275,7 +275,10 @@ export function createFeedbackTools({ accessToken }: FeedbackToolDeps) {
         const row = toSubmissionResult(submission, reviewByName.get(submission.metadata?.name));
         // A list of whole bodies is too long; getFeedbackSubmission has one.
         const { body: _body, ...rest } = row as typeof row & { body?: string };
-        return rest;
+        // Matched only by the organization its client filled in, which anyone
+        // can set, so it must not read as the organization's own.
+        const senderId = submission.spec?.userRef?.name;
+        return senderId ? { ...rest, submitter: person(senderId) } : rest;
       }),
       totalSubmissions: sent.length,
       ...('error' in reviews ? { reviewsError: reviews.error } : {}),
@@ -287,7 +290,7 @@ export function createFeedbackTools({ accessToken }: FeedbackToolDeps) {
     getAccountFeedback: tool({
       description:
         'What one user or one organization has asked for: the feedback they sent, and the public posts they voted for or follow, each with its current status, the latest first.' +
-        ' Give `userId` or `orgName`, not both. An organization covers everything from its current members, plus what was recorded against it from people who are not members now (`notAMemberNow`).' +
+        " Give `userId` or `orgName`, not both. An organization covers everything from its current members, plus votes and submissions that name it from people who are not members now (`notAMemberNow`). A submission names whatever organization its sender's client filled in, unchecked, so never present one marked `notAMemberNow` as something the organization asked for." +
         " A submission's title is only included once the security check has passed it; use `getFeedbackSubmission` for its body." +
         ' Call this for "what has this customer asked for", "what matters to acme" or "who at acme should hear that this shipped".',
       inputSchema: z.object({
