@@ -7,14 +7,16 @@ import {
   staffActivityClient,
 } from '@/features/activity/datum-ui';
 import {
+  orgFeedProjects,
   parseProjectsFilter,
   serializeProjectsFilter,
 } from '@/features/activity/lib/activity-filters';
 import { useOrgProjectListQuery } from '@/resources/request/client';
 import { metaObject } from '@/utils/helpers';
 import type { ActivityScope } from '@datum-cloud/datum-ui/activity';
+import { Skeleton } from '@datum-cloud/datum-ui/skeleton';
 import { Trans } from '@lingui/react/macro';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 export const handle = {
@@ -32,8 +34,9 @@ const MAX_PROJECTS = 10;
 /**
  * The organization's activity, merged with the projects picked in the
  * Projects control (kept in `?projects=`). The first project is picked on
- * the first visit, as before. A merged feed can't stream, so there's no Live
- * toggle.
+ * the first visit, as before; the feed waits for it rather than loading the
+ * organization alone first (`orgFeedProjects`). A merged feed can't stream, so
+ * there's no Live toggle.
  */
 export default function Page() {
   const data = useOrganizationDetailData();
@@ -42,14 +45,23 @@ export default function Page() {
 
   const projectList = useOrgProjectListQuery(orgName);
   const projects = useMemo(() => projectList.data?.items ?? [], [projectList.data?.items]);
+  const projectNames = useMemo(() => projects.map((project) => project.name), [projects]);
 
-  // Names in the URL that are still projects of this organization.
+  // Set once the user picks or clears projects, so a later "clear" is respected.
+  const [userChose, setUserChose] = useState(false);
+
   const requested = useMemo(() => parseProjectsFilter(searchParams, MAX_PROJECTS), [searchParams]);
-  const selected = useMemo(() => {
-    if (projectList.isLoading) return requested;
-    const known = new Set(projects.map((project) => project.name));
-    return requested.filter((name) => known.has(name));
-  }, [requested, projects, projectList.isLoading]);
+  // `undefined` while a first visit waits for the project list.
+  const selected = useMemo(
+    () =>
+      orgFeedProjects({
+        requested,
+        projectNames,
+        projectsLoading: projectList.isLoading,
+        userChose,
+      }),
+    [requested, projectNames, projectList.isLoading, userChose]
+  );
 
   const setProjects = useCallback(
     (next: string[], replace = false) =>
@@ -68,20 +80,26 @@ export default function Page() {
     [setSearchParams]
   );
 
-  // Pick the first project on the first visit with none chosen; a later
-  // "clear" is respected.
-  const autoPicked = useRef(false);
+  const chooseProjects = useCallback(
+    (next: string[]) => {
+      setUserChose(true);
+      setProjects(next);
+    },
+    [setProjects]
+  );
+
+  // Record the default project in the URL, as before. The feed already shows
+  // it, so the URL catching up doesn't remount the feed.
+  const defaultProject = requested.length === 0 && !userChose ? selected?.[0] : undefined;
   useEffect(() => {
-    if (autoPicked.current || projectList.isLoading) return;
-    autoPicked.current = true;
-    if (requested.length === 0 && projects[0]?.name) setProjects([projects[0].name], true);
-  }, [projectList.isLoading, projects, requested.length, setProjects]);
+    if (defaultProject) setProjects([defaultProject], true);
+  }, [defaultProject, setProjects]);
 
   const orgScope = useMemo<ActivityScope>(() => ({ type: 'org', orgId: orgName }), [orgName]);
-  const selectedKey = selected.join(',');
+  const selectedKey = selected?.join(',') ?? '';
   const client = useMemo(
     () =>
-      selected.length === 0
+      !selected?.length
         ? staffActivityClient
         : createMergedActivityClient(staffActivityClient, [
             orgScope,
@@ -93,6 +111,14 @@ export default function Page() {
   );
 
   if (!orgName) return null;
+
+  if (!selected) {
+    return (
+      <div className="p-4">
+        <Skeleton className="h-96 w-full" />
+      </div>
+    );
+  }
 
   return (
     <div className="p-4">
@@ -106,7 +132,7 @@ export default function Page() {
           <ProjectsFilter
             projects={projects}
             selected={selected}
-            onChange={setProjects}
+            onChange={chooseProjects}
             loading={projectList.isLoading}
             maxSelection={MAX_PROJECTS}
             triggerClassName="h-9 px-3"

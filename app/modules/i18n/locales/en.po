@@ -4743,7 +4743,7 @@ msgstr "Feature flag enabled"
 msgid "Feature Flags"
 msgstr "Feature Flags"
 
-#: app/routes/customer/organization/detail/activity/index.tsx:21
+#: app/routes/customer/organization/detail/activity/index.tsx:23
 #: app/routes/customer/project/detail/activity/index.tsx:10
 #: app/routes/operation/activity/feed.tsx:9
 #: app/routes/operation/activity/feed.tsx:12
