@@ -7,10 +7,14 @@ import {
   getFeedbackSubmissionReview,
   listAllFeedbackSubmissionReviews,
   listAllFeedbackSubmissions,
+  listAllFeedbackSubscriptions,
   listAllFeedbackVotes,
   listFeedbackPosts,
   listFeedbackPostVotes,
   listFeedbackSources,
+  listFeedbackUserSubmissions,
+  listFeedbackUserSubscriptions,
+  listFeedbackUserVotes,
   searchFeedbackPosts,
   setFeedbackPostHidden,
   type FeedbackPostScope,
@@ -24,6 +28,7 @@ export const feedbackQueryKeys = {
   submissions: {
     all: () => ['feedback', 'submissions'] as const,
     list: () => ['feedback', 'submissions', 'list'] as const,
+    user: (userId: string) => ['feedback', 'submissions', 'user', userId] as const,
     detail: (name: string) => ['feedback', 'submissions', 'detail', name] as const,
   },
   reviews: {
@@ -41,6 +46,11 @@ export const feedbackQueryKeys = {
   },
   votes: {
     list: () => ['feedback', 'votes', 'list'] as const,
+    user: (userId: string) => ['feedback', 'votes', 'user', userId] as const,
+  },
+  subscriptions: {
+    list: () => ['feedback', 'subscriptions', 'list'] as const,
+    user: (userId: string) => ['feedback', 'subscriptions', 'user', userId] as const,
   },
   sources: () => ['feedback', 'sources'] as const,
   attachmentText: (submissionName: string, uploadRef: string) =>
@@ -117,6 +127,37 @@ export const useFeedbackVoteListQuery = () =>
     queryKey: feedbackQueryKeys.votes.list(),
     queryFn: ({ signal }) => listAllFeedbackVotes(signal),
     staleTime: 60 * 1000,
+  });
+
+export const useFeedbackSubscriptionListQuery = () =>
+  useQuery({
+    queryKey: feedbackQueryKeys.subscriptions.list(),
+    queryFn: ({ signal }) => listAllFeedbackSubscriptions(signal),
+    staleTime: 60 * 1000,
+  });
+
+export const useFeedbackUserVoteListQuery = (userId: string) =>
+  useQuery({
+    queryKey: feedbackQueryKeys.votes.user(userId),
+    queryFn: ({ signal }) => listFeedbackUserVotes(userId, signal),
+    enabled: !!userId,
+    staleTime: 60 * 1000,
+  });
+
+export const useFeedbackUserSubscriptionListQuery = (userId: string) =>
+  useQuery({
+    queryKey: feedbackQueryKeys.subscriptions.user(userId),
+    queryFn: ({ signal }) => listFeedbackUserSubscriptions(userId, signal),
+    enabled: !!userId,
+    staleTime: 60 * 1000,
+  });
+
+export const useFeedbackUserSubmissionListQuery = (userId: string) =>
+  useQuery({
+    queryKey: feedbackQueryKeys.submissions.user(userId),
+    queryFn: ({ signal }) => listFeedbackUserSubmissions(userId, signal),
+    enabled: !!userId,
+    staleTime: QUEUE_STALE_TIME,
   });
 
 export const useSetFeedbackPostHiddenMutation = (name: string) => {

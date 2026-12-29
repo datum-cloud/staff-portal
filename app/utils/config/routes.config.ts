@@ -13,6 +13,7 @@ export const userRoutes = {
   accountRisk: (userId: string) => `/customers/users/${userId}/account-risk`,
   organization: (userId: string) => `/customers/users/${userId}/organizations`,
   notes: (userId: string) => `/customers/users/${userId}/notes`,
+  feedback: (userId: string) => `/customers/users/${userId}/feedback`,
   contactGroups: (userId: string) => `/customers/users/${userId}/contact-groups`,
   emailActivity: (userId: string) => `/customers/users/${userId}/email-activity`,
   auditLogs: (userId: string) => `/customers/users/${userId}/audit-logs`,
@@ -39,6 +40,7 @@ export const orgRoutes = {
   featureFlags: (orgName: string) => `/customers/organizations/${orgName}/feature-flags`,
   usage: (orgName: string) => `/customers/organizations/${orgName}/usage`,
   billing: (orgName: string) => `/customers/organizations/${orgName}/billing`,
+  feedback: (orgName: string) => `/customers/organizations/${orgName}/feedback`,
 } as const;
 
 // Customers → Projects

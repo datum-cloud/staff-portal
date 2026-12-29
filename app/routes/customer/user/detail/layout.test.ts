@@ -74,6 +74,7 @@ describe('user detail tab rail', () => {
       'Account & Risk',
       'Organizations',
       'Notes',
+      'Feedback',
       'Contact Groups',
       'Email Activity',
       'Audit Logs',

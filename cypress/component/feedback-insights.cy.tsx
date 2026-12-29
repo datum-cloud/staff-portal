@@ -2,6 +2,8 @@ import {
   FeedbackOrganizations,
   FeedbackTopRequests,
   OrganizationFeedback,
+  OrganizationFeedbackPage,
+  UserFeedback,
 } from '@/features/feedback';
 import { httpClient } from '@/modules/axios/axios.client';
 import { AppProvider } from '@/providers/app.provider';
@@ -244,14 +246,50 @@ describe('FeedbackOrganizations', () => {
   });
 });
 
+const member = (userName: string, givenName: string, type = 'member') => ({
+  name: `m-${userName}`,
+  userName,
+  givenName,
+  familyName: 'Member',
+  email: `${givenName.toLowerCase()}@example.com`,
+  type,
+});
+
+const follow = (postName: string, user: string, at: string) => ({
+  metadata: { name: `${postName}.${user}`, creationTimestamp: at },
+  spec: { postRef: { name: postName }, userRef: { name: user } },
+});
+
+const stubMembers = (members: unknown[]) =>
+  cy.intercept('POST', '**/graphql*', (req) => {
+    if (JSON.stringify(req.body).includes('StaffOrgMembers')) {
+      req.reply({ data: { organizationMembers: members } });
+    }
+  });
+
+const stubFollows = (follows: unknown[]) =>
+  cy.intercept('GET', '**/subscriptions?*', proxyList(follows)).as('follows');
+
+const posts = () => cy.get('[data-e2e="account-feedback-posts"] > div');
+const sent = () => cy.get('[data-e2e="account-feedback-submissions"] > div');
+
 describe('OrganizationFeedback', () => {
   beforeEach(() => {
     cy.viewport(1440, 1100);
+    stubApi();
+    stubFollows([]);
+    stubMembers([]);
   });
 
-  it('shows what one organization voted for and sent, and nobody else', () => {
-    stubApi();
-    mountIn(<OrganizationFeedback orgName="halcyon" />);
+  it("shows what the organization's people sent, voted for and follow", () => {
+    // Lin is a member now, though nothing recorded says so. Ada has left.
+    stubMembers([member(LIN, 'Lin'), member(GRACE, 'Grace')]);
+    stubFollows([
+      follow(IPV6, LIN, '2026-12-11T09:00:00Z'),
+      follow(IPV6, GRACE, '2026-12-02T09:00:00Z'),
+      follow('datum-cloud.other.1', 'a-stranger', '2026-12-12T09:00:00Z'),
+    ]);
+    mountIn(<OrganizationFeedbackPage orgName="halcyon" />);
 
     cy.contains('h1', 'halcyon');
     cy.contains('a', 'Open organization').should(
@@ -260,58 +298,45 @@ describe('OrganizationFeedback', () => {
       '/customers/organizations/halcyon'
     );
 
-    cy.get('[data-e2e="feedback-organization-votes"] > div').should('have.length', 2);
-    // The latest vote first.
-    cy.get('[data-e2e="feedback-organization-votes"] > div')
+    posts().should('have.length', 3);
+    // The latest vote or follow first. Grace voted, so she isn't named twice.
+    posts()
       .eq(0)
-      .should('contain.text', 'Wildcard hostnames on load balancers')
-      .and('contain.text', 'In progress')
-      .and('contain.text', 'Ada Okafor');
-    cy.get('[data-e2e="feedback-organization-votes"] > div')
-      .eq(1)
       .should('contain.text', 'IPv6 on load balancers')
-      // Grace has no contact, so her ID stands in for a name.
-      .and('contain.text', GRACE)
-      .and('contain.text', 'Ada Okafor');
-    cy.contains('a', 'Wildcard hostnames on load balancers').should(
-      'have.attr',
-      'href',
-      `/customers/feedback/posts/${WILDCARD}`
-    );
+      .and('contain.text', 'Planning')
+      .and('contain.text', 'Voted by Grace Member, Ada Okafor (not a member now)')
+      .and('contain.text', 'Followed by Lin Member');
+    posts().eq(1).should('contain.text', 'Wildcard hostnames').and('contain.text', 'In progress');
+    posts().eq(2).should('contain.text', 'ALIAS records').and('contain.text', 'Shipped');
     cy.contains('a', 'Ada Okafor').should('have.attr', 'href', `/customers/users/${ADA}`);
-    cy.contains('ALIAS records').should('not.exist');
 
-    cy.get('[data-e2e="feedback-organization-submissions"] > div').should('have.length', 2);
-    cy.get('[data-e2e="feedback-organization-submissions"] > div')
+    sent().should('have.length', 3);
+    sent()
       .eq(0)
       .should('contain.text', 'Zone import fails on big zones')
       .and('contain.text', 'Bug')
-      .and('contain.text', 'Needs review');
-    cy.get('[data-e2e="feedback-organization-submissions"] > div')
+      .and('contain.text', 'Needs review')
+      .and('not.contain.text', 'Sent from');
+    sent()
       .eq(1)
       .should('contain.text', 'Please support *.example.com')
-      .and('contain.text', 'Approved');
-    cy.contains('a', 'Please support *.example.com').should(
-      'have.attr',
-      'href',
-      '/customers/feedback/submissions/sub-k2x9d'
-    );
-    cy.contains('From somewhere else').should('not.exist');
+      .and('contain.text', '(not a member now)');
+    // A member's feedback from another organization, labelled.
+    sent()
+      .eq(2)
+      .should('contain.text', 'From somewhere else')
+      .and('contain.text', 'Sent from only-feedback');
   });
 
-  it('shows a post that has shipped since they voted for it', () => {
-    stubApi();
-    mountIn(<OrganizationFeedback orgName="borealis" />);
+  it("doesn't count someone who was only invited", () => {
+    stubMembers([member(LIN, 'Lin', 'invitation')]);
+    mountIn(<OrganizationFeedback orgName="nobody-here" />);
 
-    cy.get('[data-e2e="feedback-organization-votes"] > div').should('have.length', 2);
-    cy.get('[data-e2e="feedback-organization-votes"]')
-      .should('contain.text', 'ALIAS records')
-      .and('contain.text', 'Shipped');
-    cy.contains('No feedback has named this organization.');
+    cy.contains('No votes or follows yet.');
+    cy.contains('No feedback sent yet.');
   });
 
   it("falls back to the issue when a post can't be read", () => {
-    stubApi();
     cy.intercept('GET', `**/posts/${SHIPPED}*`, { statusCode: 404, body: { code: 'NOT_FOUND' } });
     mountIn(<OrganizationFeedback orgName="borealis" />);
 
@@ -322,49 +347,88 @@ describe('OrganizationFeedback', () => {
     );
   });
 
-  it('warns when a list was cut short, for votes and for feedback', () => {
-    stubApi();
+  it('warns when a list was cut short', () => {
     // Every page says there is another, so the walk stops at its cap.
     const more = (items: unknown[]) => proxy({ items, metadata: { continue: 'more' } });
     cy.intercept('GET', '**/votes?*', more(votes));
     cy.intercept('GET', '**/submissions?*', more(submissions));
     mountIn(<OrganizationFeedback orgName="halcyon" />);
 
-    cy.get('[data-e2e="feedback-organization-votes-partial"]').should(
-      'contain.text',
-      'There are more votes than the page loads'
-    );
-    cy.get('[data-e2e="feedback-organization-submissions-partial"]').should(
-      'contain.text',
-      'There is more feedback than the page loads'
-    );
-  });
-
-  it('says nothing about missing votes when it has them all', () => {
-    stubApi();
-    mountIn(<OrganizationFeedback orgName="halcyon" />);
-
-    cy.contains('Zone import fails on big zones');
-    cy.get('[data-e2e="feedback-organization-votes-partial"]').should('not.exist');
-    cy.get('[data-e2e="feedback-organization-submissions-partial"]').should('not.exist');
-  });
-
-  it('says so for an organization with nothing', () => {
-    stubApi();
-    mountIn(<OrganizationFeedback orgName="nobody-here" />);
-
-    cy.contains('Nobody here has voted for a post on Datum.');
-    cy.contains('No feedback has named this organization.');
+    cy.get('[data-e2e="account-feedback-posts-partial"]');
+    cy.get('[data-e2e="account-feedback-submissions-partial"]');
   });
 
   it("says it couldn't load votes instead of saying there are none", () => {
-    stubApi();
     cy.intercept('GET', '**/votes?*', { statusCode: 500, body: { code: 'ERROR' } });
     mountIn(<OrganizationFeedback orgName="halcyon" />);
 
-    cy.contains("Couldn't load this organization's votes.");
-    cy.contains('Nobody here has voted').should('not.exist');
+    cy.contains("Couldn't load votes and follows.");
+    cy.contains('No votes or follows yet.').should('not.exist');
     // The feedback still shows.
     cy.contains('Zone import fails on big zones');
+    cy.get('[data-e2e="account-feedback-submissions-partial"]').should('not.exist');
+  });
+
+  it('shows a long list a page at a time', () => {
+    const many = Array.from({ length: 25 }, (_, i) =>
+      vote(`datum-cloud.many.${i}`, ADA, ['halcyon'], '2026-12-01T09:00:00Z')
+    );
+    cy.intercept('GET', '**/votes?*', proxyList(many));
+    cy.intercept('GET', '**/posts/datum-cloud.many.*', proxy(post('x', 'One of many', 1)));
+    mountIn(<OrganizationFeedback orgName="halcyon" />);
+
+    posts().should('have.length', 20);
+    cy.contains('button', 'Show more').click();
+    posts().should('have.length', 25);
+    cy.contains('button', 'Show more').should('not.exist');
+  });
+});
+
+describe('UserFeedback', () => {
+  beforeEach(() => {
+    cy.viewport(1440, 1100);
+    stubApi();
+  });
+
+  it('asks for one person and shows what they sent, voted for and follow', () => {
+    cy.intercept('GET', '**/votes?*', proxyList([votes[2]])).as('votes');
+    cy.intercept('GET', '**/submissions?*', proxyList([submissions[0]])).as('submissions');
+    stubFollows([
+      follow(WILDCARD, ADA, '2026-12-08T09:00:00Z'),
+      follow(SHIPPED, ADA, '2026-12-01T09:00:00Z'),
+    ]);
+    mountIn(<UserFeedback userId={ADA} />);
+
+    for (const list of ['@votes', '@follows', '@submissions'] as const) {
+      cy.wait(list).then(({ request }) => {
+        expect(new URL(request.url).searchParams.get('fieldSelector')).to.equal(
+          `spec.userRef.name=${ADA}`
+        );
+      });
+    }
+
+    posts().should('have.length', 2);
+    posts()
+      .eq(0)
+      .should('contain.text', 'Wildcard hostnames on load balancers')
+      .and('contain.text', 'In progress')
+      .and('contain.text', 'Voted and follows');
+    posts().eq(1).should('contain.text', 'ALIAS records').and('contain.text', 'Follows');
+    sent()
+      .should('have.length', 1)
+      .and('contain.text', 'Please support *.example.com')
+      .and('contain.text', 'Approved')
+      .and('contain.text', 'Sent from halcyon');
+  });
+
+  it("tells someone who can't see submissions, and still shows the rest", () => {
+    cy.intercept('GET', '**/votes?*', proxyList([votes[2]]));
+    cy.intercept('GET', '**/submissions?*', { statusCode: 403, body: { code: 'FORBIDDEN' } });
+    stubFollows([]);
+    mountIn(<UserFeedback userId={ADA} />);
+
+    cy.contains("You don't have access to submissions.");
+    cy.contains('button', 'Try again').should('not.exist');
+    posts().should('have.length', 1).and('contain.text', 'Voted');
   });
 });

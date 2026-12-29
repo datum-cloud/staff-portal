@@ -78,6 +78,10 @@ msgstr "(default)"
 msgid "(no subject)"
 msgstr "(no subject)"
 
+#: app/features/feedback/components/insights-organization.tsx:101
+msgid "(not a member now)"
+msgstr "(not a member now)"
+
 #. placeholder {0}: count('unlisted')
 #: app/features/billing/components/price-list/price-list-status.tsx:69
 msgid "{0, plural, one {# billed price not on the page} other {# billed prices not on the page}}"
@@ -132,8 +136,8 @@ msgstr "{0, plural, one {# one-time fee · {oneTimeTotal}, charged when the offe
 msgid "{0, plural, one {# owner} other {# owners}}"
 msgstr "{0, plural, one {# owner} other {# owners}}"
 
-#. placeholder {0}: voted.length
-#: app/features/feedback/components/insights-organization.tsx:82
+#. placeholder {0}: posts.length
+#: app/features/feedback/components/account-feedback.tsx:69
 msgid "{0, plural, one {# post} other {# posts}}"
 msgstr "{0, plural, one {# post} other {# posts}}"
 
@@ -153,6 +157,11 @@ msgstr "{0, plural, one {# project unread} other {# projects unread}}"
 #: app/features/billing/components/offer-pricing-table.tsx:317
 msgid "{0, plural, one {# service pricing on this Offer isn't in the catalog} other {# service pricings on this Offer aren't in the catalog}}"
 msgstr "{0, plural, one {# service pricing on this Offer isn't in the catalog} other {# service pricings on this Offer aren't in the catalog}}"
+
+#. placeholder {0}: submissions.length
+#: app/features/feedback/components/account-feedback.tsx:131
+msgid "{0, plural, one {# submission} other {# submissions}}"
+msgstr "{0, plural, one {# submission} other {# submissions}}"
 
 #. placeholder {0}: s.unpaidCount
 #: app/features/billing/components/billing-account-dashboard/billing-account-health-cards.tsx:98
@@ -3057,6 +3066,10 @@ msgstr "Couldn't load the draft's fees."
 msgid "Couldn't load the feedback behind this post."
 msgstr "Couldn't load the feedback behind this post."
 
+#: app/features/feedback/components/account-feedback.tsx:136
+msgid "Couldn't load the feedback sent."
+msgstr "Couldn't load the feedback sent."
+
 #: app/features/billing/components/ledger/ledger-page.tsx:161
 msgid "Couldn't load the ledger"
 msgstr "Couldn't load the ledger"
@@ -3094,14 +3107,6 @@ msgstr "Couldn't load this feedback's review, so there is no telling whether it 
 msgid "Couldn't load this list"
 msgstr "Couldn't load this list"
 
-#: app/features/feedback/components/insights-organization.tsx:133
-msgid "Couldn't load this organization's feedback."
-msgstr "Couldn't load this organization's feedback."
-
-#: app/features/feedback/components/insights-organization.tsx:86
-msgid "Couldn't load this organization's votes."
-msgstr "Couldn't load this organization's votes."
-
 #: app/features/feedback/components/post-detail.tsx:125
 msgid "Couldn't load this post. It may still be there."
 msgstr "Couldn't load this post. It may still be there."
@@ -3118,6 +3123,10 @@ msgstr "Couldn't load usage"
 #: app/features/billing/components/billing-account-dashboard/billing-account-health-cards.tsx:240
 msgid "Couldn't load usage."
 msgstr "Couldn't load usage."
+
+#: app/features/feedback/components/account-feedback.tsx:74
+msgid "Couldn't load votes and follows."
+msgstr "Couldn't load votes and follows."
 
 #: app/features/organization/components/org-warning-events.tsx:79
 msgid "Couldn't load warning events"
@@ -4754,7 +4763,9 @@ msgstr "Feed"
 #: app/features/feedback/components/submission-list.tsx:77
 #: app/routes/customer/breadcrumb-switchers.tsx:20
 #: app/routes/customer/feedback/index.tsx:7
-#: app/routes/customer/feedback/layout.tsx:11
+#: app/routes/customer/feedback/layout.tsx:9
+#: app/routes/customer/organization/detail/feedback.tsx:8
+#: app/routes/customer/user/detail/feedback.tsx:8
 msgid "Feedback"
 msgstr "Feedback"
 
@@ -4771,7 +4782,7 @@ msgstr "Feedback by Organization"
 msgid "Feedback deleted"
 msgstr "Feedback deleted"
 
-#: app/routes/customer/feedback/layout.tsx:28
+#: app/features/feedback/components/feedback-gate.tsx:18
 msgid "Feedback isn't available here"
 msgstr "Feedback isn't available here"
 
@@ -4795,17 +4806,10 @@ msgstr "Feedback rejected"
 msgid "Feedback Review"
 msgstr "Feedback Review"
 
+#: app/features/feedback/components/account-feedback.tsx:128
 #: app/features/feedback/components/insights-organizations.tsx:52
 msgid "Feedback sent"
 msgstr "Feedback sent"
-
-#: app/features/feedback/components/insights-organization.tsx:126
-msgid "Feedback that named this organization when it was sent. The client fills that in, so feedback sent without one isn't here."
-msgstr "Feedback that named this organization when it was sent. The client fills that in, so feedback sent without one isn't here."
-
-#: app/features/feedback/components/insights-organization.tsx:124
-msgid "Feedback they sent"
-msgstr "Feedback they sent"
 
 #: app/routes/customer/feedback/insights/index.tsx:7
 msgid "Feedback Top Requests"
@@ -4901,6 +4905,14 @@ msgstr "Fixed fees only: usage isn't billed."
 #: app/features/feature-flags/components/feature-flag-list.tsx:110
 msgid "Flag"
 msgstr "Flag"
+
+#: app/features/feedback/components/insights-organization.tsx:152
+msgid "Followed by"
+msgstr "Followed by"
+
+#: app/features/feedback/components/user-feedback.tsx:40
+msgid "Follows"
+msgstr "Follows"
 
 #: app/features/billing/components/contract-editor/price-list-table.tsx:689
 msgid "for"
@@ -5057,7 +5069,7 @@ msgstr "Full Name"
 msgid "Full response from the provider"
 msgstr "Full response from the provider"
 
-#: app/routes/customer/organization/detail/layout.tsx:149
+#: app/routes/customer/organization/detail/layout.tsx:155
 #: app/routes/customer/organization/index.tsx:83
 msgid "Fully onboarded"
 msgstr "Fully onboarded"
@@ -6882,9 +6894,9 @@ msgstr "No feature flags registered."
 msgid "No feedback has been sent yet"
 msgstr "No feedback has been sent yet"
 
-#: app/features/feedback/components/insights-organization.tsx:135
-msgid "No feedback has named this organization."
-msgstr "No feedback has named this organization."
+#: app/features/feedback/components/account-feedback.tsx:141
+msgid "No feedback sent yet."
+msgstr "No feedback sent yet."
 
 #: app/features/billing/components/contract-editor/contract-summary.tsx:207
 msgid "No fees yet."
@@ -7252,6 +7264,10 @@ msgstr "No usage to display"
 msgid "No users found."
 msgstr "No users found."
 
+#: app/features/feedback/components/account-feedback.tsx:77
+msgid "No votes or follows yet."
+msgstr "No votes or follows yet."
+
 #: app/features/organization/components/org-warning-events.tsx:97
 msgid "No warning events"
 msgstr "No warning events"
@@ -7271,10 +7287,6 @@ msgstr "Nobody has voted for an open post on Datum yet"
 #: app/features/feedback/components/post-detail.tsx:373
 msgid "Nobody has voted for this post on Datum"
 msgstr "Nobody has voted for this post on Datum"
-
-#: app/features/feedback/components/insights-organization.tsx:88
-msgid "Nobody here has voted for a post on Datum."
-msgstr "Nobody here has voted for a post on Datum."
 
 #: app/features/billing/components/application-review.tsx:498
 #: app/features/billing/components/contract-editor/contract-fee-list.tsx:233
@@ -7704,7 +7716,7 @@ msgstr "On deck"
 msgid "Onboarding"
 msgstr "Onboarding"
 
-#: app/routes/customer/organization/detail/layout.tsx:152
+#: app/routes/customer/organization/detail/layout.tsx:158
 #: app/routes/customer/organization/index.tsx:84
 msgid "Onboarding incomplete"
 msgstr "Onboarding incomplete"
@@ -7801,7 +7813,7 @@ msgstr "Open menu"
 msgid "Open on GitHub"
 msgstr "Open on GitHub"
 
-#: app/features/feedback/components/insights-organization.tsx:74
+#: app/features/feedback/components/insights-organization.tsx:35
 msgid "Open organization"
 msgstr "Open organization"
 
@@ -8550,10 +8562,6 @@ msgstr "Posts"
 #: app/features/feedback/components/submission-review.tsx:407
 msgid "Posts that may already cover this"
 msgstr "Posts that may already cover this"
-
-#: app/features/feedback/components/insights-organization.tsx:80
-msgid "Posts they voted for"
-msgstr "Posts they voted for"
 
 #: app/features/feedback/components/insights-organizations.tsx:50
 msgid "Posts voted for"
@@ -9870,6 +9878,10 @@ msgstr "Sent by {0}"
 msgid "Sent from"
 msgstr "Sent from"
 
+#: app/features/feedback/components/account-feedback.tsx:172
+msgid "Sent from <0>{sentFrom}</0>"
+msgstr "Sent from <0>{sentFrom}</0>"
+
 #: app/features/billing/components/invoice-lines/invoice-draft-cards.tsx:240
 msgid "Separate invoices"
 msgstr "Separate invoices"
@@ -10047,6 +10059,7 @@ msgstr "Show fewer"
 msgid "Show filters"
 msgstr "Show filters"
 
+#: app/features/feedback/components/account-feedback.tsx:213
 #: app/features/milo/components/page/rich-filter-panel.tsx:603
 msgid "Show more"
 msgstr "Show more"
@@ -10816,7 +10829,7 @@ msgstr "The end can't be before the start."
 msgid "The feedback service hasn't set up this feedback's review yet. It can be decided once it has, usually within seconds."
 msgstr "The feedback service hasn't set up this feedback's review yet. It can be decided once it has, usually within seconds."
 
-#: app/routes/customer/feedback/layout.tsx:29
+#: app/features/feedback/components/feedback-gate.tsx:19
 msgid "The feedback service isn't running in this environment."
 msgstr "The feedback service isn't running in this environment."
 
@@ -10996,17 +11009,17 @@ msgstr "There are more posts than the page loads. Search or filter to find one."
 msgid "There are more votes or feedback than the page loads, so these counts are low."
 msgstr "There are more votes or feedback than the page loads, so these counts are low."
 
+#: app/features/feedback/components/account-feedback.tsx:93
+msgid "There are more votes or follows than the page loads, so some may be missing."
+msgstr "There are more votes or follows than the page loads, so some may be missing."
+
 #: app/features/feedback/components/insights-top-requests.tsx:107
 msgid "There are more votes or posts than the page loads, so these counts are low."
 msgstr "There are more votes or posts than the page loads, so these counts are low."
 
-#: app/features/feedback/components/insights-organization.tsx:115
-msgid "There are more votes than the page loads, so some of this organization's may be missing."
-msgstr "There are more votes than the page loads, so some of this organization's may be missing."
-
-#: app/features/feedback/components/insights-organization.tsx:175
-msgid "There is more feedback than the page loads, so some of this organization's may be missing."
-msgstr "There is more feedback than the page loads, so some of this organization's may be missing."
+#: app/features/feedback/components/account-feedback.tsx:185
+msgid "There is more feedback than the page loads, so some may be missing."
+msgstr "There is more feedback than the page loads, so some may be missing."
 
 #: app/routes/admin/price-list/index.tsx:100
 msgid "There is no price list named <0>public</0> in billing yet."
@@ -11305,7 +11318,7 @@ msgid "Trust & Safety"
 msgstr "Trust & Safety"
 
 #: app/features/billing/components/contract-editor/contract-editor.tsx:204
-#: app/features/feedback/components/insights-organization.tsx:244
+#: app/features/feedback/components/account-feedback.tsx:287
 #: app/features/feedback/components/post-detail.tsx:130
 #: app/features/feedback/components/post-detail.tsx:357
 #: app/features/feedback/components/post-detail.tsx:411
@@ -11694,7 +11707,7 @@ msgstr "View evaluation"
 msgid "View Evaluation"
 msgstr "View Evaluation"
 
-#: app/routes/customer/organization/detail/layout.tsx:170
+#: app/routes/customer/organization/detail/layout.tsx:176
 #: app/routes/customer/project/detail/layout.tsx:232
 msgid "View in Cloud Portal"
 msgstr "View in Cloud Portal"
@@ -11740,10 +11753,15 @@ msgid "Void"
 msgstr "Void"
 
 #: app/features/feedback/components/post-detail.tsx:188
+#: app/features/feedback/components/user-feedback.tsx:40
 msgid "Voted"
 msgstr "Voted"
 
-#: app/features/feedback/components/insights-organization.tsx:97
+#: app/features/feedback/components/user-feedback.tsx:39
+msgid "Voted and follows"
+msgstr "Voted and follows"
+
+#: app/features/feedback/components/insights-organization.tsx:146
 msgid "Voted by"
 msgstr "Voted by"
 
@@ -11769,6 +11787,10 @@ msgstr "Voters on Datum"
 #: app/features/feedback/components/post-list.tsx:153
 msgid "Votes"
 msgstr "Votes"
+
+#: app/features/feedback/components/account-feedback.tsx:66
+msgid "Votes and follows"
+msgstr "Votes and follows"
 
 #: app/features/billing/components/offer-pricing-table.tsx:96
 msgid "Wait for Flux to apply it, then refresh this page."
@@ -11878,9 +11900,9 @@ msgstr "What this group is for"
 msgid "What this organization pays for, at what prices, and what it owes."
 msgstr "What this organization pays for, at what prices, and what it owes."
 
-#: app/features/feedback/components/insights-organization.tsx:71
-msgid "What this organization voted for and sent"
-msgstr "What this organization voted for and sent"
+#: app/features/feedback/components/insights-organization.tsx:32
+msgid "What this organization sent, voted for and follows"
+msgstr "What this organization sent, voted for and follows"
 
 #: app/features/feedback/components/submission-review.tsx:651
 msgid "What's affected"
@@ -12040,6 +12062,14 @@ msgstr "You can lower this to {floor}. The rest comes from the platform or GitOp
 #: app/routes/admin/service-catalog/service-details.tsx:78
 msgid "You do not have permission to view service configurations."
 msgstr "You do not have permission to view service configurations."
+
+#: app/features/feedback/components/account-feedback.tsx:138
+msgid "You don't have access to submissions. Feedback reviewers can see them."
+msgstr "You don't have access to submissions. Feedback reviewers can see them."
+
+#: app/features/feedback/components/account-feedback.tsx:75
+msgid "You don't have access to votes and follows."
+msgstr "You don't have access to votes and follows."
 
 #: app/features/milo/components/context-bar/milo-context-bar.tsx:20
 msgid "You're here:"

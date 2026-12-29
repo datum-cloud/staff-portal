@@ -1,9 +1,4 @@
-import {
-  getOrganizationSubmissions,
-  getOrganizationVotes,
-  rankPostsByOrganizations,
-  summarizeOrganizations,
-} from './insights';
+import { rankPostsByOrganizations, summarizeOrganizations } from './insights';
 import type {
   FeedbackPost,
   FeedbackSubmission,
@@ -148,62 +143,5 @@ describe('summarizeOrganizations', () => {
 
   it('has nothing without votes or feedback', () => {
     expect(summarizeOrganizations([], [])).toEqual([]);
-  });
-});
-
-describe('getOrganizationVotes', () => {
-  const votes = [
-    vote('a.b.1', 'u1', ['acme'], '2026-12-01T00:00:00Z'),
-    vote('a.b.1', 'u2', ['acme', 'beta'], '2026-12-08T00:00:00Z'),
-    vote('a.b.2', 'u1', ['acme'], '2026-12-05T00:00:00Z'),
-    vote('a.b.3', 'u3', ['beta'], '2026-12-09T00:00:00Z'),
-    vote('a.b.4', 'u4', undefined, '2026-12-09T00:00:00Z'),
-  ];
-
-  it("lists the posts an organization's people voted for, the latest vote first", () => {
-    expect(getOrganizationVotes(votes, 'acme')).toEqual([
-      {
-        postName: 'a.b.1',
-        voters: [
-          { userId: 'u2', votedAt: '2026-12-08T00:00:00Z' },
-          { userId: 'u1', votedAt: '2026-12-01T00:00:00Z' },
-        ],
-        lastVotedAt: '2026-12-08T00:00:00Z',
-      },
-      {
-        postName: 'a.b.2',
-        voters: [{ userId: 'u1', votedAt: '2026-12-05T00:00:00Z' }],
-        lastVotedAt: '2026-12-05T00:00:00Z',
-      },
-    ]);
-  });
-
-  it('matches the whole name, not part of it', () => {
-    expect(getOrganizationVotes([vote('a.b.1', 'u1', ['acme-labs'])], 'acme')).toEqual([]);
-  });
-
-  it('has nothing for an organization that never voted, or no organization', () => {
-    expect(getOrganizationVotes(votes, 'gamma')).toEqual([]);
-    expect(getOrganizationVotes(votes, '')).toEqual([]);
-  });
-});
-
-describe('getOrganizationSubmissions', () => {
-  const submissions = [
-    submission('sub-old', 'acme', '2026-12-01T00:00:00Z'),
-    submission('sub-other', 'acme-labs', '2026-12-05T00:00:00Z'),
-    submission('sub-none', undefined, '2026-12-06T00:00:00Z'),
-    submission('sub-new', 'acme', '2026-12-09T00:00:00Z'),
-  ];
-
-  it('finds the feedback that named the organization, the latest first', () => {
-    expect(getOrganizationSubmissions(submissions, 'acme').map((s) => s.metadata?.name)).toEqual([
-      'sub-new',
-      'sub-old',
-    ]);
-  });
-
-  it("doesn't match feedback that named no organization to an empty name", () => {
-    expect(getOrganizationSubmissions(submissions, '')).toEqual([]);
   });
 });

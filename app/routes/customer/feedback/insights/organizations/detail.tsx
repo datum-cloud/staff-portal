@@ -1,4 +1,4 @@
-import { OrganizationFeedback } from '@/features/feedback';
+import { OrganizationFeedbackPage } from '@/features/feedback';
 import { metaObject } from '@/utils/helpers';
 import { t } from '@lingui/core/macro';
 import { useParams, type MetaFunction } from 'react-router';
@@ -18,5 +18,5 @@ export const meta: MetaFunction = () => metaObject(t`Organization Feedback`);
 
 export default function Page() {
   const { orgName = '' } = useParams();
-  return <OrganizationFeedback orgName={orgName} />;
+  return <OrganizationFeedbackPage orgName={orgName} />;
 }

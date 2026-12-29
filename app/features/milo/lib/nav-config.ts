@@ -1,5 +1,5 @@
 import { BILLING_SERVICE_CONFIGURATION_NAME } from '@/features/billing/utils';
-import { type PortalFeature } from '@/hooks/use-features';
+import { type FeatureCheck, type PortalFeature } from '@/hooks/use-features';
 import { ENTITY_ICONS, SECTION_ICONS } from '@/utils/config/icons.config';
 import {
   activityRoutes,
@@ -70,6 +70,15 @@ export interface NavSubGroup {
   /** Optional group header (e.g. Inbox's "Views"); omit for an ungrouped list. */
   label?: string;
   items: NavSubItem[];
+}
+
+/** `groups` without the items, at any depth, whose `feature` is off. */
+export function withEnabledItems(groups: NavSubGroup[], isEnabled: FeatureCheck): NavSubGroup[] {
+  const keep = (items: NavSubItem[]): NavSubItem[] =>
+    items
+      .filter((item) => isEnabled(item.feature))
+      .map((item) => (item.children ? { ...item, children: keep(item.children) } : item));
+  return groups.map((group) => ({ ...group, items: keep(group.items) }));
 }
 
 export interface NavSubNav {

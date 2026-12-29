@@ -60,6 +60,12 @@ export const handle = {
             },
             { label: 'Notes', href: userRoutes.notes(userId), icon: ENTITY_ICONS.note },
             {
+              label: 'Feedback',
+              href: userRoutes.feedback(userId),
+              icon: ENTITY_ICONS.feedback,
+              feature: 'feedback',
+            },
+            {
               label: 'Contact Groups',
               href: userRoutes.contactGroups(userId),
               icon: ENTITY_ICONS.contactGroup,
