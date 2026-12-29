@@ -547,6 +547,27 @@ describe('POST /api/assistant contact changes', () => {
     expect(again).toContain('already ran');
   });
 
+  it('lets an approval run again when the API refused the create', async () => {
+    apiCall.mockImplementationOnce(() => Response.json({ message: 'denied' }, { status: 403 }));
+    const chat = await askedToCreate();
+    const refused = await sendEdited(chat, approved);
+    const again = await sendEdited(chat, approved);
+
+    expect(refused).toContain('denied');
+    expect(again).not.toContain('already ran');
+    expect(writes()).toHaveLength(2);
+  });
+
+  it("doesn't run an approval again when the create may have gone through", async () => {
+    apiCall.mockImplementationOnce(() => Response.json({ message: 'timeout' }, { status: 504 }));
+    const chat = await askedToCreate();
+    await sendEdited(chat, approved);
+    const again = await sendEdited(chat, approved);
+
+    expect(again).toContain('already ran');
+    expect(writes()).toHaveLength(1);
+  });
+
   it("doesn't run an old approval again after staff deleted what it created", async () => {
     auditCall.mockImplementation(() =>
       json({ status: { results: [{ verb: 'create', objectRef: { name: 'contact-1' } }] } })

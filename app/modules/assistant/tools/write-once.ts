@@ -10,9 +10,10 @@ const MAX_REMEMBERED = 10_000;
 /**
  * The names this server has already tried to create. Audit events are sent in
  * batches, so a create can take up to a minute to show in the log, and longer
- * if the pipeline is behind. The gateway keeps a browser on one server, so this
- * covers a repeat in that time. It doesn't cover one that reaches another
- * server, or comes after a restart, before the log has caught up.
+ * if the pipeline is behind. The gateway keeps a browser on one server (the
+ * route's session persistence, set in the infra repo), so this covers a repeat
+ * in that time. It doesn't cover one that reaches another server, or comes
+ * after a restart, before the log has caught up.
  */
 const attempted = new Set<string>();
 
@@ -114,6 +115,8 @@ export async function createOnce(
     { ...manifest, metadata: { ...metadata, name } },
     accessToken
   );
-  if (result.status !== 409) return result;
-  return { ...result, error: alreadyRan(result.error) };
+  if (result.status === 409) return { ...result, error: alreadyRan(result.error) };
+  // Refused, so nothing was created. After a server error it may have been.
+  if (result.error && !(result.status >= 500)) attempted.delete(name);
+  return result;
 }
