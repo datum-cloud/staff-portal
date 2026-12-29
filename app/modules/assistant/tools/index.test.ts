@@ -9,6 +9,7 @@ const { env } = vi.hoisted(() => ({
 vi.mock('@/utils/config/env.server', () => ({ env }));
 
 const FEEDBACK_TOOLS = [
+  'getAccountFeedback',
   'listFeedbackQueue',
   'getFeedbackSubmission',
   'searchFeedbackPosts',
@@ -97,8 +98,10 @@ describe('resource name inputs', () => {
     }
   );
 
-  it('takes an empty name as no filter only where the name is optional in a billing list', () => {
+  it('takes an empty name as no filter only where the name is optional', () => {
     expect(accepting('').sort()).toEqual([
+      'getAccountFeedback.orgName',
+      'getAccountFeedback.userId',
       'getBillingActivity.billingAccountName',
       'listBillingAccounts.orgName',
       'listInvoices.billingAccountName',
