@@ -4,7 +4,12 @@ import {
   type AccountPerson,
   type AccountPost,
 } from '../lib/account-feedback';
-import { AccountPostsCard, AccountSubmissionsCard, combineQueries } from './account-feedback';
+import {
+  AccountPostsCard,
+  AccountSubmissionsCard,
+  combineQueries,
+  waitFor,
+} from './account-feedback';
 import { PageHeader } from '@/components/page-header';
 import {
   useContactAllListQuery,
@@ -95,7 +100,7 @@ export function OrganizationFeedback({ orgName }: OrganizationFeedbackProps) {
       <Link to={userRoutes.detail(userId)}>
         {memberNames.get(userId) ?? contactNames.get(userId) ?? userId}
       </Link>
-      {members.has(userId) ? null : (
+      {!membersQuery.data || members.has(userId) ? null : (
         <>
           {' '}
           <Trans>(not a member now)</Trans>
@@ -104,17 +109,37 @@ export function OrganizationFeedback({ orgName }: OrganizationFeedbackProps) {
     </>
   );
 
+  // An organization that was deleted has no member list, but what was recorded
+  // against it still stands.
+  const withoutMembers = {
+    query: membersQuery,
+    missing: (
+      <Trans>
+        Couldn&apos;t load this organization&apos;s members, so this only shows what was recorded
+        against it.
+      </Trans>
+    ),
+  };
+
   return (
     <div className="flex flex-col gap-4" data-e2e="feedback-organization">
       <AccountSubmissionsCard
         submissions={submissions}
-        query={combineQueries(submissionsQuery, membersQuery)}
+        query={waitFor(combineQueries(submissionsQuery), membersQuery)}
+        optional={[withoutMembers]}
         renderSender={person}
         orgName={orgName}
       />
       <AccountPostsCard
         posts={posts}
-        query={combineQueries(votesQuery, subscriptionsQuery, membersQuery)}
+        query={waitFor(combineQueries(votesQuery), subscriptionsQuery, membersQuery)}
+        optional={[
+          withoutMembers,
+          {
+            query: subscriptionsQuery,
+            missing: <Trans>Couldn&apos;t load follows, so this only shows votes.</Trans>,
+          },
+        ]}
         renderActivity={(post) => <PeopleActivity post={post} person={person} />}
       />
     </div>

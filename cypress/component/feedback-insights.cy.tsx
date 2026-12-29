@@ -336,6 +336,38 @@ describe('OrganizationFeedback', () => {
     cy.contains('No feedback sent yet.');
   });
 
+  it("still shows what was recorded when the members can't be read", () => {
+    // Such as an organization that was deleted.
+    cy.intercept('POST', '**/graphql*', { statusCode: 500, body: { code: 'ERROR' } });
+    mountIn(<OrganizationFeedback orgName="halcyon" />);
+
+    posts().should('have.length', 2);
+    sent().should('have.length', 2);
+    cy.get('[data-e2e="feedback-load-problem"]')
+      .should('have.length', 2)
+      .and('contain.text', "Couldn't load this organization's members");
+    // Nobody can be told apart from a member.
+    cy.contains('not a member now').should('not.exist');
+  });
+
+  it("still shows votes when follows can't be read", () => {
+    cy.intercept('GET', '**/subscriptions?*', { statusCode: 500, body: { code: 'ERROR' } });
+    mountIn(<OrganizationFeedback orgName="halcyon" />);
+
+    posts().should('have.length', 2);
+    cy.contains("Couldn't load follows, so this only shows votes.");
+    cy.contains('button', 'Try again');
+  });
+
+  it("doesn't say there are no follows when they can't be read", () => {
+    cy.intercept('GET', '**/subscriptions?*', { statusCode: 500, body: { code: 'ERROR' } });
+    mountIn(<OrganizationFeedback orgName="nobody-here" />);
+
+    cy.contains("Couldn't load follows, so this only shows votes.");
+    cy.contains('No feedback sent yet.');
+    cy.contains('No votes or follows yet.').should('not.exist');
+  });
+
   it("falls back to the issue when a post can't be read", () => {
     cy.intercept('GET', `**/posts/${SHIPPED}*`, { statusCode: 404, body: { code: 'NOT_FOUND' } });
     mountIn(<OrganizationFeedback orgName="borealis" />);
@@ -424,11 +456,14 @@ describe('UserFeedback', () => {
   it("tells someone who can't see submissions, and still shows the rest", () => {
     cy.intercept('GET', '**/votes?*', proxyList([votes[2]]));
     cy.intercept('GET', '**/submissions?*', { statusCode: 403, body: { code: 'FORBIDDEN' } });
+    cy.intercept('GET', '**/submissionreviews?*', cy.spy().as('reviews'));
     stubFollows([]);
     mountIn(<UserFeedback userId={ADA} />);
 
     cy.contains("You don't have access to submissions.");
     cy.contains('button', 'Try again').should('not.exist');
     posts().should('have.length', 1).and('contain.text', 'Voted');
+    // Its reviews would only fail as well, with an error toast.
+    cy.get('@reviews').should('not.have.been.called');
   });
 });

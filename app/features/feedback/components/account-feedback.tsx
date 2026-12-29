@@ -34,7 +34,7 @@ export interface AccountQuery {
   refetch: () => unknown;
 }
 
-/** One card needs all of its lists: any still loading or failed holds it up. */
+/** The lists a card needs: any still loading or failed holds it up. */
 export function combineQueries(
   ...queries: {
     isLoading: boolean;
@@ -52,15 +52,47 @@ export function combineQueries(
   };
 }
 
+/** Also waits for lists the card can do without, so rows don't change as they load. */
+export function waitFor(
+  query: AccountQuery,
+  ...optional: { isLoading: boolean; data?: unknown }[]
+): AccountQuery {
+  return {
+    ...query,
+    isLoading: query.isLoading || optional.some((list) => list.isLoading),
+    hasMore:
+      query.hasMore ||
+      optional.some((list) => (list.data as { hasMore?: boolean } | undefined)?.hasMore),
+  };
+}
+
+/**
+ * A list the card can do without. When it can't be read, the card still shows
+ * the rest and says what is missing.
+ */
+export interface OptionalList {
+  query: { data?: unknown; error: unknown; refetch: () => unknown };
+  /** What the card leaves out without it. */
+  missing: ReactNode;
+}
+
+const isMissing = ({ query }: OptionalList) => Boolean(query.error) && query.data === undefined;
+
 interface AccountPostsCardProps {
   posts: AccountPost[];
   query: AccountQuery;
+  optional?: OptionalList[];
   /** Who voted and who follows, as this page puts it. */
   renderActivity: (post: AccountPost) => ReactNode;
 }
 
 /** The posts someone voted for or follows, each with where it has got to. */
-export function AccountPostsCard({ posts, query, renderActivity }: AccountPostsCardProps) {
+export function AccountPostsCard({
+  posts,
+  query,
+  optional,
+  renderActivity,
+}: AccountPostsCardProps) {
   return (
     <SectionCard
       title={<Trans>Votes and follows</Trans>}
@@ -71,6 +103,7 @@ export function AccountPostsCard({ posts, query, renderActivity }: AccountPostsC
       }>
       <Loaded
         query={query}
+        optional={optional}
         problem={<Trans>Couldn&apos;t load votes and follows.</Trans>}
         forbidden={<Trans>You don&apos;t have access to votes and follows.</Trans>}
         empty={posts.length === 0}
@@ -102,6 +135,7 @@ export function AccountPostsCard({ posts, query, renderActivity }: AccountPostsC
 interface AccountSubmissionsCardProps {
   submissions: FeedbackSubmission[];
   query: AccountQuery;
+  optional?: OptionalList[];
   /** Who sent it, where the page covers more than one person. */
   renderSender?: (userId: string) => ReactNode;
   /** The organization the page is about, which needs no label. */
@@ -112,11 +146,13 @@ interface AccountSubmissionsCardProps {
 export function AccountSubmissionsCard({
   submissions,
   query,
+  optional,
   renderSender,
   orgName,
 }: AccountSubmissionsCardProps) {
   const labels = useSubmissionLabels();
-  const reviewsQuery = useFeedbackSubmissionReviewListQuery();
+  // Someone who can't read submissions can't read their reviews either.
+  const reviewsQuery = useFeedbackSubmissionReviewListQuery({ enabled: submissions.length > 0 });
   const reviewsByName = useMemo(
     () =>
       new Map((reviewsQuery.data?.items ?? []).map((review) => [review.metadata?.name, review])),
@@ -133,6 +169,7 @@ export function AccountSubmissionsCard({
       }>
       <Loaded
         query={query}
+        optional={optional}
         problem={<Trans>Couldn&apos;t load the feedback sent.</Trans>}
         forbidden={
           <Trans>You don&apos;t have access to submissions. Feedback reviewers can see them.</Trans>
@@ -261,6 +298,7 @@ function AccountPostTitle({ name }: { name: string }) {
 /** A card's body: loading, a failed load with a retry, an empty note, or the content. */
 function Loaded({
   query,
+  optional = [],
   problem,
   forbidden,
   empty,
@@ -268,6 +306,7 @@ function Loaded({
   children,
 }: {
   query: AccountQuery;
+  optional?: OptionalList[];
   problem: ReactNode;
   forbidden: ReactNode;
   empty: boolean;
@@ -276,26 +315,47 @@ function Loaded({
 }) {
   if (query.isLoading) return <Skeleton className="h-16 w-full" />;
   if (query.error) {
-    const isForbidden = isForbiddenError(query.error);
     return (
-      <div className="flex items-center justify-between gap-3" data-e2e="feedback-load-problem">
+      <LoadProblem query={query}>{isForbiddenError(query.error) ? forbidden : problem}</LoadProblem>
+    );
+  }
+  const gaps = optional.filter(isMissing);
+  return (
+    <>
+      {gaps.map((gap, index) => (
+        <LoadProblem key={index} query={gap.query}>
+          {gap.missing}
+        </LoadProblem>
+      ))}
+      {/* With a list missing, nothing to show doesn't mean there is nothing. */}
+      {empty && !gaps.length ? (
         <Text size="sm" textColor="muted">
-          {isForbidden ? forbidden : problem}
+          {emptyMessage}
         </Text>
-        {isForbidden ? null : (
-          <Button type="secondary" theme="outline" onClick={() => query.refetch()}>
-            <Trans>Try again</Trans>
-          </Button>
-        )}
-      </div>
-    );
-  }
-  if (empty) {
-    return (
+      ) : null}
+      {empty ? null : children}
+    </>
+  );
+}
+
+/** What couldn't be read, with a retry unless it is a matter of access. */
+function LoadProblem({
+  query,
+  children,
+}: {
+  query: { error: unknown; refetch: () => unknown };
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3" data-e2e="feedback-load-problem">
       <Text size="sm" textColor="muted">
-        {emptyMessage}
+        {children}
       </Text>
-    );
-  }
-  return <>{children}</>;
+      {isForbiddenError(query.error) ? null : (
+        <Button type="secondary" theme="outline" onClick={() => query.refetch()}>
+          <Trans>Try again</Trans>
+        </Button>
+      )}
+    </div>
+  );
 }
