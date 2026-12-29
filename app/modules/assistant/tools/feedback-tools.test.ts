@@ -33,7 +33,7 @@ const SECRET = {
 };
 
 const submission = (name: string, sent: string, phase = 'PendingReview') => ({
-  metadata: { name, creationTimestamp: sent },
+  metadata: { name, uid: `uid-${name}`, creationTimestamp: sent },
   spec: {
     kind: 'bug',
     title: SECRET.title,
@@ -52,7 +52,7 @@ const submission = (name: string, sent: string, phase = 'PendingReview') => ({
 });
 
 const review = (name: string, triage?: object, spec: object = {}, status: object = {}) => ({
-  metadata: { name },
+  metadata: { name, ownerReferences: [{ kind: 'Submission', name, uid: `uid-${name}` }] },
   spec,
   status: { ...status, ...(triage ? { triage } : {}) },
 });
@@ -149,6 +149,25 @@ describe('toSubmissionResult', () => {
     });
     expect(result).not.toHaveProperty('organization');
     expect(result).not.toHaveProperty('project');
+  });
+
+  it.each([
+    ['a deleted submission of the same name', [{ kind: 'Submission', uid: 'uid-deleted' }]],
+    ['something else', [{ kind: 'Post', uid: `uid-${SECRET.name}` }]],
+    ['nothing', undefined],
+  ])('takes no check or decision from a review owned by %s', (_label, ownerReferences) => {
+    const passed = review(SECRET.name, PASSED, decided);
+    const result = toSubmissionResult(submission(SECRET.name, '2026-12-01T00:00:00Z'), {
+      ...passed,
+      metadata: { name: SECRET.name, ownerReferences },
+    });
+    expectNoSubmitterWords(result);
+    expect(result).toMatchObject({
+      securityCheck: 'not-checked',
+      nameWithheld: true,
+      needsDecision: true,
+      decision: undefined,
+    });
   });
 
   it.each([
