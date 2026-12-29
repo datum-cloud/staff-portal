@@ -1,4 +1,4 @@
-import { buildSystemPrompt, createAssistantTools } from '@/modules/assistant';
+import { buildSystemPrompt, createAssistantTools, createToolApprovals } from '@/modules/assistant';
 import { EnvVariables } from '@/server/iface';
 import {
   createGatewayLanguageModel,
@@ -7,8 +7,13 @@ import {
   isAssistantConfigured,
   resolveGatewayModel,
 } from '@/server/lib/ai-gateway';
-import { parseAssistantRequest, toClientErrorMessage } from '@/server/lib/assistant-request';
+import {
+  parseAssistantRequest,
+  settleToolCalls,
+  toClientErrorMessage,
+} from '@/server/lib/assistant-request';
 import { createRateLimiter } from '@/server/lib/rate-limiter';
+import { toolApprovalSecret } from '@/server/lib/tool-approval-secret';
 import { authMiddleware, getToken, getUserId } from '@/server/middleware';
 import { env } from '@/utils/config/env.server';
 import { logger } from '@/utils/logger';
@@ -158,6 +163,15 @@ function logOutcome(
   );
 }
 
+/** The tools, and the approval that the ones that change something wait for. */
+function toolSettings(accessToken: string, userId: string) {
+  return {
+    tools: createAssistantTools({ accessToken }),
+    toolApproval: createToolApprovals({ accessToken }),
+    experimental_toolApprovalSecret: toolApprovalSecret(env.SESSION_SECRET, userId),
+  };
+}
+
 function resolveDirectAnthropicModel(requested?: string): string {
   if (requested && ALLOWED_DIRECT_MODELS.has(requested)) return requested;
   if (env.anthropicModel && ALLOWED_DIRECT_MODELS.has(env.anthropicModel)) {
@@ -282,7 +296,7 @@ async function streamViaGateway(args: {
   const result = streamText({
     model: languageModel,
     system: buildSystemPrompt(clientOs),
-    messages: await convertToModelMessages(messages.slice(-MAX_MESSAGES)),
+    messages: await convertToModelMessages(settleToolCalls(messages.slice(-MAX_MESSAGES))),
     // Anthropic requires max_tokens > thinking budget when extended thinking is on.
     maxOutputTokens: selected.protocol === 'anthropic' && !adaptive ? thinkingBudget + 4096 : 8192,
     experimental_transform: smoothStream({ chunking: 'word', delayInMs: 40 }),
@@ -306,7 +320,7 @@ async function streamViaGateway(args: {
           },
     abortSignal: signal,
     stopWhen: stepCountIs(10),
-    tools: createAssistantTools({ accessToken: token }),
+    ...toolSettings(token, userId),
   });
 
   logOutcome(result, signal, {
@@ -360,7 +374,7 @@ async function streamViaAnthropic(args: {
   const result = streamText({
     model: anthropic(modelId),
     system: buildSystemPrompt(clientOs),
-    messages: await convertToModelMessages(messages.slice(-MAX_MESSAGES)),
+    messages: await convertToModelMessages(settleToolCalls(messages.slice(-MAX_MESSAGES))),
     maxOutputTokens: adaptive ? 8192 : thinkingBudget + 4096,
     experimental_transform: smoothStream({ chunking: 'word', delayInMs: 40 }),
     providerOptions: {
@@ -374,7 +388,7 @@ async function streamViaAnthropic(args: {
     },
     abortSignal: signal,
     stopWhen: stepCountIs(10),
-    tools: createAssistantTools({ accessToken: token }),
+    ...toolSettings(token, userId),
   });
 
   logOutcome(result, signal, {

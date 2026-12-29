@@ -1,5 +1,13 @@
-import { datumGet, datumPost } from './api-helpers';
+import { datumGet } from './api-helpers';
 import { resourceNameSchema } from './resource-name';
+import { createOnce } from './write-once';
+import {
+  CONTACT_API_VERSION,
+  contactGroupMembershipManifest,
+  contactManifest,
+  type NewContact,
+  type NewContactGroupMembership,
+} from '@/features/contact/lib/contact-manifest';
 import { contactPageHref } from '@/features/contact/lib/contact-routing';
 import { contactRoutes } from '@/utils/config/routes.config';
 import { tool } from 'ai';
@@ -9,13 +17,12 @@ interface ContactToolDeps {
   accessToken: string;
 }
 
-const GROUP = 'notification.miloapis.com/v1alpha1';
-
 /**
  * Contact management tools (marketing contacts + newsletter/group membership).
  *
- * These are write-capable. The system prompt instructs Patch to check for an
- * existing contact first, resolve any named group, and confirm before writing.
+ * createContact and addContactToGroup write, so the server holds them until the
+ * operator approves (see contact-approvals.ts). The system prompt has Patch check
+ * for an existing contact and resolve any named group first.
  */
 export function createContactTools({ accessToken }: ContactToolDeps) {
   return {
@@ -28,7 +35,7 @@ export function createContactTools({ accessToken }: ContactToolDeps) {
       }),
       execute: async ({ email }: { email: string }) => {
         const result = await datumGet(
-          `/apis/${GROUP}/contacts?fieldSelector=${encodeURIComponent(`spec.email=${email}`)}&limit=20`,
+          `/apis/${CONTACT_API_VERSION}/contacts?fieldSelector=${encodeURIComponent(`spec.email=${email}`)}&limit=20`,
           accessToken
         );
         if (result.error) return result;
@@ -60,7 +67,10 @@ export function createContactTools({ accessToken }: ContactToolDeps) {
         const qs = query
           ? `?fieldSelector=${encodeURIComponent(`metadata.name=${query}`)}&limit=50`
           : '?limit=50';
-        const result = await datumGet(`/apis/${GROUP}/contactgroups${qs}`, accessToken);
+        const result = await datumGet(
+          `/apis/${CONTACT_API_VERSION}/contactgroups${qs}`,
+          accessToken
+        );
         if (result.error) return result;
         const items = result?.items ?? [];
         return {
@@ -68,7 +78,7 @@ export function createContactTools({ accessToken }: ContactToolDeps) {
             ? items.map((g: any) => ({
                 name: g.metadata?.name,
                 namespace: g.metadata?.namespace,
-                displayName: g.spec?.name ?? g.metadata?.name,
+                displayName: g.spec?.displayName ?? g.metadata?.name,
                 description: g.spec?.description,
               }))
             : [],
@@ -78,8 +88,8 @@ export function createContactTools({ accessToken }: ContactToolDeps) {
 
     createContact: tool({
       description:
-        'Create a new marketing contact. Confirm with the operator first (unless the request is' +
-        ' explicit) and call searchContacts beforehand to avoid duplicates.',
+        'Create a new marketing contact. Runs only after the operator approves it on a card.' +
+        ' Call searchContacts beforehand to avoid duplicates.',
       inputSchema: z.object({
         email: z.string().describe('Contact email address (required)'),
         givenName: z.string().optional().describe('First name'),
@@ -88,31 +98,10 @@ export function createContactTools({ accessToken }: ContactToolDeps) {
           "Namespace to create the contact in (defaults to 'default')"
         ).optional(),
       }),
-      execute: async ({
-        email,
-        givenName,
-        familyName,
-        namespace = 'default',
-      }: {
-        email: string;
-        givenName?: string;
-        familyName?: string;
-        namespace?: string;
-      }) => {
-        const result = await datumPost(
-          `/apis/${GROUP}/namespaces/${encodeURIComponent(namespace)}/contacts`,
-          {
-            apiVersion: GROUP,
-            kind: 'Contact',
-            metadata: { generateName: 'contact-', namespace },
-            spec: {
-              email,
-              ...(givenName ? { givenName } : {}),
-              ...(familyName ? { familyName } : {}),
-            },
-          },
-          accessToken
-        );
+      execute: async (input: NewContact, call) => {
+        const contact = contactManifest(input);
+        const { namespace } = contact.metadata;
+        const result = await createOnce('contacts', contact, call, accessToken);
         if (result.error) return result;
         const name = result?.metadata?.name;
         const ns = result?.metadata?.namespace ?? namespace;
@@ -120,7 +109,7 @@ export function createContactTools({ accessToken }: ContactToolDeps) {
           created: true,
           name,
           namespace: ns,
-          email,
+          email: input.email,
           url: contactRoutes.detail(ns, name),
         };
       },
@@ -129,7 +118,8 @@ export function createContactTools({ accessToken }: ContactToolDeps) {
     addContactToGroup: tool({
       description:
         'Add an existing contact to a contact group (e.g. a newsletter list) by creating a' +
-        ' group membership. Resolve the group with listContactGroups first.',
+        ' group membership. Runs only after the operator approves it on a card.' +
+        ' Resolve the group with listContactGroups first.',
       inputSchema: z.object({
         contactName: resourceNameSchema(
           'The contact resource name (from searchContacts/createContact)'
@@ -139,33 +129,15 @@ export function createContactTools({ accessToken }: ContactToolDeps) {
           "Namespace of the contact and group (defaults to 'default')"
         ).optional(),
       }),
-      execute: async ({
-        contactName,
-        groupName,
-        namespace = 'default',
-      }: {
-        contactName: string;
-        groupName: string;
-        namespace?: string;
-      }) => {
-        const result = await datumPost(
-          `/apis/${GROUP}/namespaces/${encodeURIComponent(namespace)}/contactgroupmemberships`,
-          {
-            apiVersion: GROUP,
-            kind: 'ContactGroupMembership',
-            metadata: { generateName: 'contact-group-membership-', namespace },
-            spec: {
-              contactRef: { name: contactName, namespace },
-              contactGroupRef: { name: groupName, namespace },
-            },
-          },
-          accessToken
-        );
+      execute: async (input: NewContactGroupMembership, call) => {
+        const membership = contactGroupMembershipManifest(input);
+        const { namespace } = membership.metadata;
+        const result = await createOnce('contactgroupmemberships', membership, call, accessToken);
         if (result.error) return result;
         return {
           added: true,
-          contact: contactName,
-          group: groupName,
+          contact: input.contactName,
+          group: input.groupName,
           namespace,
         };
       },

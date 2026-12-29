@@ -3,8 +3,10 @@
  *
  * Kept free of `env` and the logger so it stays importable from unit tests.
  */
-import { APICallError, type UIMessage } from 'ai';
+import { APICallError, isToolUIPart, type UIMessage } from 'ai';
 import { z } from 'zod';
+
+type MessagePart = UIMessage['parts'][number];
 
 /**
  * Upper bound on the transcript the client may send. The browser sends the
@@ -66,6 +68,44 @@ export function parseAssistantRequest(body: unknown): AssistantRequestResult {
     success: true,
     data: { messages: messages as unknown as UIMessage[], clientOs, model, effort },
   };
+}
+
+const STOPPED_CHANGE =
+  'Stopped before it finished. The change may have gone through: look it up before trying again.';
+const STOPPED_CALL = 'Stopped before it ran to the end. Nothing was changed.';
+const UNANSWERED_CHANGE = 'The operator sent another message instead of approving this.';
+
+/** A tool call with the result it never got, or the part unchanged. */
+function settlePart(part: MessagePart): MessagePart {
+  if (!isToolUIPart(part)) return part;
+  if (part.state === 'approval-requested') {
+    return {
+      ...part,
+      state: 'output-denied',
+      approval: { ...part.approval, approved: false, reason: UNANSWERED_CHANGE },
+    } as MessagePart;
+  }
+  // The browser sends this, so the answer can be missing. The SDK settles only a clear no.
+  if (part.state === 'approval-responded' && part.approval?.approved !== false) {
+    return { ...part, state: 'output-error', errorText: STOPPED_CHANGE } as MessagePart;
+  }
+  // Calls that change something can't get this far without an approval.
+  if (part.state === 'input-available') {
+    return { ...part, state: 'output-error', errorText: STOPPED_CALL } as MessagePart;
+  }
+  return part;
+}
+
+/**
+ * Gives a result to the tool calls the operator stopped, or left unanswered,
+ * before their latest message. The SDK refuses a conversation with a tool call
+ * that has none, so without this every later message in the chat would fail.
+ */
+export function settleToolCalls(messages: UIMessage[]): UIMessage[] {
+  const lastUserIndex = messages.map((message) => message.role).lastIndexOf('user');
+  return messages.map((message, index) =>
+    index < lastUserIndex ? { ...message, parts: message.parts.map(settlePart) } : message
+  );
 }
 
 export const ASSISTANT_ERROR_MESSAGES = {

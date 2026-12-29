@@ -80,7 +80,10 @@ export async function datumPost(path: string, body: unknown, token: string): Pro
       status: res.status,
       body: respBody.slice(0, 500),
     });
-    return { error: `API ${res.status}: ${tryParseMessage(respBody) || res.statusText}` };
+    return {
+      error: `API ${res.status}: ${tryParseMessage(respBody) || res.statusText}`,
+      status: res.status,
+    };
   }
 
   return res.json();
