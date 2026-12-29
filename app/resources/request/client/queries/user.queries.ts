@@ -5,10 +5,12 @@ import { userOrgListQuery } from '../apis/membership.api';
 import {
   listAllUsers,
   platformAccessFindQuery,
+  userDeleteMutation,
   userEmailListQuery,
   userGetQuery,
   userListQuery,
 } from '../apis/user.api';
+import { LIST_REFRESH_DELAY_MS, refreshLists, removeRow } from './deleted-rows';
 import { getUserControlPlanePath } from '@/features/activity/lib/activity-client';
 import {
   accessChangesFilter,
@@ -17,7 +19,14 @@ import {
   USER_ACTIONS_FILTER,
 } from '@/features/contact/lib/timeline-sources';
 import { ListQueryParams } from '@/resources/schemas';
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  mutationOptions,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 
 export const userQueryKeys = {
   all: ['users'] as const,
@@ -172,3 +181,22 @@ export const useInvalidateUserList = () => {
     await queryClient.invalidateQueries({ queryKey: userQueryKeys.all });
   };
 };
+
+/**
+ * Deletes a user. Milo still lists them until its cleanup is done, so the list
+ * drops the row now and refreshes once that has had time to finish.
+ */
+export const userDeleteOptions = (queryClient: QueryClient) =>
+  mutationOptions({
+    mutationFn: (userId: string) => userDeleteMutation(userId),
+    onSuccess: (_, userId) => {
+      removeRow<{ metadata?: { name?: string } }>(
+        queryClient,
+        'users',
+        (user) => user.metadata?.name === userId
+      );
+      setTimeout(() => void refreshLists(queryClient, 'users'), LIST_REFRESH_DELAY_MS);
+    },
+  });
+
+export const useDeleteUserMutation = () => useMutation(userDeleteOptions(useQueryClient()));

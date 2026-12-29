@@ -25,10 +25,10 @@ import {
 import { useEnv } from '@/hooks';
 import {
   identityQueryKeys,
+  useDeleteUserMutation,
   useFraudEvaluationListQuery,
   usePasskeyListQuery,
   usePlatformAccessQuery,
-  userDeleteMutation,
   userQueryKeys,
 } from '@/resources/request/client';
 import { ACTION_ICONS, ENTITY_ICONS, STATUS_ICONS } from '@/utils/config/icons.config';
@@ -82,6 +82,7 @@ export default function Page() {
   const navigate = useNavigate();
   const { revalidate } = useRevalidator();
   const queryClient = useQueryClient();
+  const { mutateAsync: deleteUser } = useDeleteUserMutation();
   const { user: data } = useUserDetailData();
   const userId = data.metadata?.name ?? '';
 
@@ -116,7 +117,7 @@ export default function Page() {
   const sentryIssuesUrl = getSentryIssuesUrl(env?.SENTRY_UI_URL, data?.metadata?.name ?? '');
 
   const handleDeleteUser = async () => {
-    await userDeleteMutation(data.metadata?.name ?? '');
+    await deleteUser(userId);
     navigate(userRoutes.list());
     toast.success(t`User deleted successfully`);
   };

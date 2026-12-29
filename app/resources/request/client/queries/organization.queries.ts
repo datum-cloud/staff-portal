@@ -7,20 +7,29 @@ import {
   listOrgMembers,
   listOrgProjects,
   orgBusinessNameUpdateMutation,
+  orgDeleteMutation,
   orgInvitationDeleteMutation,
   orgInvitationResendMutation,
   organizationBusinessNamesQuery,
 } from '../apis/organization.api';
+import { DELETING_ORGANIZATIONS_KEY, followOrganizationDeletion } from './organization-deletion';
 import { projectQueryKeys } from './project.queries';
 import { retryOnceUnlessClientError } from '@/modules/tanstack/query';
 import { ListQueryParams } from '@/resources/schemas';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  mutationOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 
 export const organizationQueryKeys = {
   all: ['organizations'] as const,
   list: (params?: ListQueryParams) => ['organizations', 'list', params] as const,
   listAll: (search?: string) =>
     ['organizations', 'list-all', 'v3-no-nested', search ?? ''] as const,
+  deleting: DELETING_ORGANIZATIONS_KEY,
   detail: (orgName: string) => ['organizations', orgName, 'detail'] as const,
   warningEvents: (orgName: string) => ['organizations', orgName, 'warning-events'] as const,
   projects: {
@@ -154,3 +163,34 @@ export const useOrgInvitationDeleteMutation = () => {
     },
   });
 };
+
+/** Deletes an organization, and shows it as deleting until it is gone. */
+export const organizationDeleteOptions = (queryClient: QueryClient) =>
+  mutationOptions({
+    mutationFn: (orgName: string) => orgDeleteMutation(orgName),
+    // Not awaited: the operator can move on while Milo cleans up.
+    onSuccess: (_, orgName) => void followOrganizationDeletion(queryClient, orgName),
+  });
+
+/** Names of the organizations this browser is deleting. */
+export const useDeletingOrganizations = () =>
+  useQuery<string[]>({
+    queryKey: organizationQueryKeys.deleting,
+    // Only followOrganizationDeletion writes it; there is nothing to fetch.
+    queryFn: () => [],
+    enabled: false,
+    initialData: [],
+  }).data;
+
+/** True once anyone's delete is recorded on the loaded organization, or this browser started one. */
+export const useIsOrganizationDeleting = (
+  org: { metadata?: { name?: string; deletionTimestamp?: string } } | undefined
+) => {
+  const deletingNames = useDeletingOrganizations();
+  return (
+    Boolean(org?.metadata?.deletionTimestamp) || deletingNames.includes(org?.metadata?.name ?? '')
+  );
+};
+
+export const useDeleteOrganizationMutation = () =>
+  useMutation(organizationDeleteOptions(useQueryClient()));

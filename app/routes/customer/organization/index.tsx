@@ -1,5 +1,5 @@
 import type { Route } from './+types/index';
-import { CustomerStatus } from '@/components/badge';
+import { BadgeState, CustomerStatus } from '@/components/badge';
 import { DateTime } from '@/components/date';
 import {
   billingAccountHasCriticalPaymentFailure,
@@ -8,10 +8,12 @@ import {
   orgNameFromNamespace,
 } from '@/features/billing/utils';
 import { ListPage, ListTable, ListColumnHeader } from '@/features/milo';
+import { OrganizationStatus } from '@/features/organization';
 import type { GqlOrganization } from '@/resources/gql/organization.gql';
 import {
   useAllOrganizationsQuery,
   useBillingAccountListQuery,
+  useDeletingOrganizations,
   usePaymentMethodListQuery,
 } from '@/resources/request/client';
 import { ENTITY_ICONS } from '@/utils/config/icons.config';
@@ -30,7 +32,7 @@ export const meta: Route.MetaFunction = () => {
   return metaObject(t`Organizations`);
 };
 
-type OrgDisplayStatus = 'Active' | 'Inactive' | 'Failed';
+type OrgDisplayStatus = 'Active' | 'Inactive' | 'Failed' | 'Deleting';
 
 type OrgRow = GqlOrganization & {
   displayStatus: OrgDisplayStatus;
@@ -52,6 +54,7 @@ function orgPaymentFailureTooltip(
 
 export default function Page() {
   const tableQuery = useAllOrganizationsQuery();
+  const deletingNames = useDeletingOrganizations();
   const billingQuery = useBillingAccountListQuery({ limit: 500 });
   const paymentMethodsQuery = usePaymentMethodListQuery();
   const orgs = useMemo(() => tableQuery.data?.items ?? [], [tableQuery.data]);
@@ -85,15 +88,17 @@ export default function Page() {
 
         return {
           ...org,
-          displayStatus: hasPaymentFailure
-            ? 'Failed'
-            : ((org.onboardingStatus as OrgDisplayStatus) ?? 'Inactive'),
+          displayStatus: deletingNames.includes(org.name)
+            ? 'Deleting'
+            : hasPaymentFailure
+              ? 'Failed'
+              : ((org.onboardingStatus as OrgDisplayStatus) ?? 'Inactive'),
           statusTooltip: hasPaymentFailure
             ? orgPaymentFailureTooltip(orgAccounts, paymentMethods)
             : onboardingTooltip,
         };
       }),
-    [orgs, accountsByOrg, paymentMethods]
+    [orgs, deletingNames, accountsByOrg, paymentMethods]
   );
 
   const columns = [
@@ -122,7 +127,11 @@ export default function Page() {
       id: 'displayStatus',
       header: ({ column }) => <ListColumnHeader column={column} title={t`Status`} />,
       cell: ({ row }) => (
-        <CustomerStatus status={row.original.displayStatus} tooltip={row.original.statusTooltip} />
+        <OrganizationStatus
+          deleting={row.original.displayStatus === 'Deleting'}
+          status={row.original.displayStatus}
+          tooltip={row.original.statusTooltip}
+        />
       ),
     }),
     columnHelper.accessor('createdAt', {
@@ -177,6 +186,7 @@ export default function Page() {
             type: 'enum',
             accessor: 'displayStatus',
             options: [
+              { value: 'Deleting', label: <BadgeState state="deleting" /> },
               { value: 'Active', label: <CustomerStatus status="active" /> },
               { value: 'Inactive', label: <CustomerStatus status="inactive" /> },
               {

@@ -12,11 +12,10 @@ import {
   ProjectUsageCard,
 } from '@/features/project';
 import { isProjectDeleting } from '@/features/project/lib/project-phase';
-import { projectDeleteMutation, projectQueryKeys } from '@/resources/request/client';
+import { useDeleteProjectMutation } from '@/resources/request/client';
 import { metaObject } from '@/utils/helpers';
 import { toast } from '@datum-cloud/datum-ui/toast';
 import { useLingui } from '@lingui/react/macro';
-import { useQueryClient } from '@tanstack/react-query';
 
 export const meta: Route.MetaFunction = ({ matches }) => {
   const { projectName } = getProjectDetailMetadata(matches);
@@ -26,7 +25,7 @@ export const meta: Route.MetaFunction = ({ matches }) => {
 export default function Page() {
   const { project, organization } = useProjectDetailData();
   const { t } = useLingui();
-  const queryClient = useQueryClient();
+  const { mutateAsync: deleteProject } = useDeleteProjectMutation();
   const orgName = organization?.metadata?.name ?? '';
   const projectName = project?.metadata?.name ?? '';
   const displayNameForDelete =
@@ -34,8 +33,7 @@ export default function Page() {
   const deleting = isProjectDeleting(project);
 
   const handleDeleteProject = async () => {
-    await projectDeleteMutation(projectName);
-    await queryClient.invalidateQueries({ queryKey: projectQueryKeys.detail(projectName) });
+    await deleteProject(projectName);
     toast.success(t`Deletion started`);
   };
 

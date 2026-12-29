@@ -4,6 +4,7 @@ import {
   listProjects,
   projectComputeQuery,
   projectNetworkQuery,
+  projectDeleteMutation,
   projectDnsListQuery,
   projectDnsRecordListQuery,
   projectDomainListQuery,
@@ -13,12 +14,20 @@ import {
   projectSuspensionForProjectListQuery,
   projectSuspensionListQuery,
 } from '../apis/project.api';
+import { refreshLists } from './deleted-rows';
 import { isProjectDeleting } from '@/features/project/lib/project-phase';
 import { retryOnceUnlessClientError } from '@/modules/tanstack/query';
 import { ListQueryParams } from '@/resources/schemas';
 import { createConcurrencyLimit } from '@/utils/helpers';
 import type { ComMiloapisResourcemanagerV1Alpha1Project } from '@openapi/resourcemanager.miloapis.com/v1alpha1';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import {
+  mutationOptions,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 
 export const projectQueryKeys = {
   all: ['projects'] as const,
@@ -235,3 +244,17 @@ export function useProjectWarningEventQueries(
     })),
   });
 }
+
+/** A deleted project stays, marked as deleting, until its cleanup is done. */
+export const projectDeleteOptions = (queryClient: QueryClient) =>
+  mutationOptions({
+    mutationFn: (projectName: string) => projectDeleteMutation(projectName),
+    onSuccess: async (_, projectName) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: projectQueryKeys.detail(projectName) }),
+        refreshLists(queryClient, 'projects'),
+      ]);
+    },
+  });
+
+export const useDeleteProjectMutation = () => useMutation(projectDeleteOptions(useQueryClient()));
