@@ -88,12 +88,14 @@ const answer = (model: string, text: string) =>
     send('data: [DONE]\n\n');
   });
 
+/** Models give every call its own ID, and the server remembers the ones it ran. */
+let callCount = 0;
 const toolCall = (name: string, input: object) => ({
   role: 'assistant',
   tool_calls: [
     {
       index: 0,
-      id: 'call-1',
+      id: `call-${++callCount}`,
       type: 'function',
       function: { name, arguments: JSON.stringify(input) },
     },
@@ -528,20 +530,33 @@ describe('POST /api/assistant contact changes', () => {
     expect(again).toContain('already ran');
   });
 
-  it("doesn't run an old approval again after staff deleted what it created", async () => {
+  it('refuses a name that is taken, when another server ran the approval', async () => {
+    apiCall.mockImplementation(() => Response.json({ message: 'exists' }, { status: 409 }));
+    const again = await sendEdited(await askedToCreate(), approved);
+
+    expect(again).toContain('already ran');
+  });
+
+  it("doesn't run an approval again after a delete, before the audit log shows the create", async () => {
+    // Nothing is taken and the log is still empty, as in the seconds after the first run.
     const chat = await askedToCreate();
     await sendEdited(chat, approved);
-    const { name } = JSON.parse(String(writes()[0][1].body)).metadata;
-    auditCall.mockImplementation(() =>
-      json({ status: { results: [{ verb: 'create', objectRef: { name } }] } })
-    );
-
     const again = await sendEdited(chat, approved);
 
     expect(writes()).toHaveLength(1);
     expect(again).toContain('already ran');
-    const { filter } = JSON.parse(String(auditCall.mock.calls[1][0].body)).spec;
-    expect(filter).toContain(`objectRef.name == '${name}'`);
+  });
+
+  it("doesn't run an old approval again after staff deleted what it created", async () => {
+    auditCall.mockImplementation(() =>
+      json({ status: { results: [{ verb: 'create', objectRef: { name: 'contact-1' } }] } })
+    );
+    const again = await sendEdited(await askedToCreate(), approved);
+
+    expect(writes()).toHaveLength(0);
+    expect(again).toContain('already ran');
+    const { filter } = JSON.parse(String(auditCall.mock.calls[0][0].body)).spec;
+    expect(filter).toMatch(/objectRef\.name == 'contact-[0-9a-f]+'/);
     expect(filter).toContain("objectRef.resource == 'contacts'");
     expect(filter).toContain("verb == 'create'");
     expect(filter).toContain('responseStatus.code < 300');

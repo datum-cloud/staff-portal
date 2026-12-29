@@ -5,6 +5,30 @@ import { createHash } from 'node:crypto';
 const HASH_LENGTH = 16;
 /** Longer than an approval lasts (see tool-approval-secret.ts), so no used one is missed. */
 const AUDIT_WINDOW_MS = 8 * 24 * 60 * 60 * 1000;
+const MAX_REMEMBERED = 10_000;
+
+/**
+ * The names this server has already tried to create. Audit events are sent in
+ * batches, so a create can take up to a minute to show in the log, and longer
+ * if the pipeline is behind. The gateway keeps a browser on one server, so this
+ * covers a repeat in that time. It doesn't cover one that reaches another
+ * server, or comes after a restart, before the log has caught up.
+ */
+const attempted = new Set<string>();
+
+/** False when this server has already tried to create `name`. */
+function claim(name: string): boolean {
+  if (attempted.has(name)) return false;
+  if (attempted.size >= MAX_REMEMBERED) {
+    // A set keeps insertion order, so the first name is the oldest.
+    for (const oldest of attempted) {
+      attempted.delete(oldest);
+      break;
+    }
+  }
+  attempted.add(name);
+  return true;
+}
 
 interface Manifest {
   apiVersion: string;
@@ -59,7 +83,7 @@ async function findPastCreate(
  * Creates a resource at most once per approved tool call. The browser can send
  * the same approval again, from a chat reloaded halfway or a second tab, so the
  * name comes from the call. A repeat asks for a name that is taken and the API
- * refuses it, or for one the audit log shows was created and since deleted.
+ * refuses it, or for one that this server or the audit log shows was used.
  */
 export async function createOnce(
   collection: 'contacts' | 'contactgroupmemberships',
@@ -83,6 +107,7 @@ export async function createOnce(
   if (past.found) return { error: alreadyRan('found in the audit log') };
   // The operator may have pressed Stop during the check.
   abortSignal?.throwIfAborted();
+  if (!claim(name)) return { error: alreadyRan('this server ran it before') };
 
   const result = await datumPost(
     `/apis/${apiVersion}/namespaces/${encodeURIComponent(metadata.namespace)}/${collection}`,
