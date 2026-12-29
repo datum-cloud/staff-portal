@@ -14,7 +14,7 @@ import { runGqlQuery } from '@/modules/graphql/client';
  * sessions. When it differs, the gateway forwards a status.userUID field selector
  * and the auth-provider-zitadel REST handler authorizes the cross-user lookup via
  * SubjectAccessReview against iam.miloapis.com/users/<userID>. Callers without
- * that permission get an empty list (the underlying 403 is logged).
+ * that permission get an error with status 403, not an empty list.
  */
 export const sessionsOp = (userID?: string) =>
   runGqlQuery('StaffUserSessions', {
