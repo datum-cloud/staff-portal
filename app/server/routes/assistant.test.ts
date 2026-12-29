@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const GATEWAY = 'http://gateway.test';
 const API = 'http://milo.test';
 const ANTHROPIC = 'https://api.anthropic.com/v1/messages';
+const AUDIT_LOG = `${API}/apis/activity.miloapis.com/v1alpha1/auditlogqueries`;
 
 const { env, session } = vi.hoisted(() => ({
   env: {} as Record<string, unknown>,
@@ -53,6 +54,8 @@ const realFetch = globalThis.fetch;
 /** The gateway's answer to each model call in turn, and the platform API's answers. */
 const modelCall = vi.fn<(init: RequestInit) => Response | Promise<Response>>();
 const apiCall = vi.fn<(url: string, init: RequestInit) => Response | Promise<Response>>();
+/** Milo's audit log, asked whether an approval was used before. */
+const auditCall = vi.fn<(init: RequestInit) => Response | Promise<Response>>();
 
 const json = (body: unknown) => Response.json(body);
 
@@ -131,6 +134,7 @@ beforeEach(async () => {
     if (target === `${GATEWAY}/v1/models`) return json({ data: [{ id: 'openai-claude-test' }] });
     if (target === `${GATEWAY}/anthropic/v1/models`) return json({ data: [] });
     if (target.startsWith(GATEWAY) || target === ANTHROPIC) return modelCall(init);
+    if (target === AUDIT_LOG) return auditCall(init);
     if (target.startsWith(API)) return apiCall(target, init);
     throw new Error(`unexpected request: ${target}`);
   });
@@ -361,6 +365,7 @@ describe('POST /api/assistant contact changes', () => {
       json(init.method === 'POST' ? { metadata: { name: 'contact-1' } } : { items: [] })
     );
     modelCall.mockImplementation(() => answer('claude-test', 'Done.'));
+    auditCall.mockImplementation(() => json({ status: { results: [] } }));
   });
 
   it('waits for the operator before creating a contact', async () => {
@@ -523,6 +528,79 @@ describe('POST /api/assistant contact changes', () => {
     expect(again).toContain('already ran');
   });
 
+  it("doesn't run an old approval again after staff deleted what it created", async () => {
+    const chat = await askedToCreate();
+    await sendEdited(chat, approved);
+    const { name } = JSON.parse(String(writes()[0][1].body)).metadata;
+    auditCall.mockImplementation(() =>
+      json({ status: { results: [{ verb: 'create', objectRef: { name } }] } })
+    );
+
+    const again = await sendEdited(chat, approved);
+
+    expect(writes()).toHaveLength(1);
+    expect(again).toContain('already ran');
+    const { filter } = JSON.parse(String(auditCall.mock.calls[1][0].body)).spec;
+    expect(filter).toContain(`objectRef.name == '${name}'`);
+    expect(filter).toContain("objectRef.resource == 'contacts'");
+    expect(filter).toContain("verb == 'create'");
+    expect(filter).toContain('responseStatus.code < 300');
+  });
+
+  it("changes nothing when it can't tell whether the approval was used", async () => {
+    auditCall.mockImplementation(() => Response.json({ message: 'forbidden' }, { status: 403 }));
+    const chat = await askedToCreate();
+    const reply = await sendEdited(chat, approved);
+
+    expect(reply).toContain("Couldn't check whether this change already ran");
+    expect(writes()).toHaveLength(0);
+  });
+
+  it('changes nothing when the operator presses Stop during that check', async () => {
+    const checking = deferred();
+    const finishCheck = deferred();
+    auditCall.mockImplementation(async () => {
+      checking.resolve();
+      await finishCheck.promise;
+      return json({ status: { results: [] } });
+    });
+    const chat = await askedToCreate();
+    void chat.addToolApprovalResponse({ id: approvalId(chat), approved: true });
+    await checking.promise;
+    await chat.stop();
+    await settle();
+    finishCheck.resolve();
+    await settle();
+
+    expect(writes()).toHaveLength(0);
+  });
+
+  it('rejects an approval asked for in an earlier week', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-27T23:59:00Z'));
+    try {
+      const chat = await askedToCreate();
+      now.mockReturnValue(Date.parse('2026-12-28T00:01:00Z'));
+      const reply = await sendEdited(chat, approved);
+
+      expect(reply).toContain('"type":"error"');
+      expect(writes()).toHaveLength(0);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it('gives the model the names staff see for contact groups', async () => {
+    apiCall.mockImplementation(() =>
+      json({
+        items: [{ metadata: { name: 'group-x7k2' }, spec: { displayName: 'Harbor Digest' } }],
+      })
+    );
+    modelCall.mockImplementationOnce(() => ask1('listContactGroups', {}));
+    await openChat().sendMessage({ text: 'which lists are there?' });
+
+    expect(sentToModel(1)).toContain('Harbor Digest');
+  });
+
   it.each([
     ['a lookup', 'listOrgProjects', { orgName: 'acme' }],
     ['the check before a change', 'addContactToGroup', { contactName: 'c-1', groupName: 'news' }],
@@ -589,7 +667,7 @@ describe('POST /api/assistant contact changes', () => {
     apiCall.mockImplementation((target) => {
       if (target === `${CONTACTS}/contacts/contact-1`) return json({ spec: sam });
       if (target === `${CONTACTS}/contactgroups/news`)
-        return json({ spec: { name: 'Newsletter' } });
+        return json({ spec: { displayName: 'Newsletter' } });
       return Response.json({ message: 'not found' }, { status: 404 });
     });
     modelCall.mockImplementationOnce(() =>
@@ -623,7 +701,7 @@ describe('POST /api/assistant contact changes', () => {
   ])("says so when the %s can't be reached", async (_label, unreachable, reason) => {
     apiCall.mockImplementation((target) => {
       if (target.endsWith(unreachable)) throw new TypeError('fetch failed: 10.0.0.1');
-      return json({ spec: { ...sam, name: 'Newsletter' } });
+      return json({ spec: { ...sam, displayName: 'Newsletter' } });
     });
     modelCall.mockImplementationOnce(() =>
       ask1('addContactToGroup', { contactName: 'contact-1', groupName: 'news' })

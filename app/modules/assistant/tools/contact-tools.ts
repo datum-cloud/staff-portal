@@ -78,7 +78,7 @@ export function createContactTools({ accessToken }: ContactToolDeps) {
             ? items.map((g: any) => ({
                 name: g.metadata?.name,
                 namespace: g.metadata?.namespace,
-                displayName: g.spec?.name ?? g.metadata?.name,
+                displayName: g.spec?.displayName ?? g.metadata?.name,
                 description: g.spec?.description,
               }))
             : [],
@@ -98,15 +98,10 @@ export function createContactTools({ accessToken }: ContactToolDeps) {
           "Namespace to create the contact in (defaults to 'default')"
         ).optional(),
       }),
-      execute: async (input: NewContact, { toolCallId }) => {
+      execute: async (input: NewContact, call) => {
         const contact = contactManifest(input);
         const { namespace } = contact.metadata;
-        const result = await createOnce(
-          `/apis/${CONTACT_API_VERSION}/namespaces/${encodeURIComponent(namespace)}/contacts`,
-          contact,
-          toolCallId,
-          accessToken
-        );
+        const result = await createOnce('contacts', contact, call, accessToken);
         if (result.error) return result;
         const name = result?.metadata?.name;
         const ns = result?.metadata?.namespace ?? namespace;
@@ -134,15 +129,10 @@ export function createContactTools({ accessToken }: ContactToolDeps) {
           "Namespace of the contact and group (defaults to 'default')"
         ).optional(),
       }),
-      execute: async (input: NewContactGroupMembership, { toolCallId }) => {
+      execute: async (input: NewContactGroupMembership, call) => {
         const membership = contactGroupMembershipManifest(input);
         const { namespace } = membership.metadata;
-        const result = await createOnce(
-          `/apis/${CONTACT_API_VERSION}/namespaces/${encodeURIComponent(namespace)}/contactgroupmemberships`,
-          membership,
-          toolCallId,
-          accessToken
-        );
+        const result = await createOnce('contactgroupmemberships', membership, call, accessToken);
         if (result.error) return result;
         return {
           added: true,

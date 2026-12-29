@@ -72,7 +72,7 @@ export function createToolApprovals({ accessToken }: { accessToken: string }) {
       }
       return {
         type: 'user-approval' as const,
-        reason: `Add ${describeContact({ ...contact.spec, email: contact.spec?.email ?? contactName })} to ${group.spec?.name ?? groupName}${inNamespace(namespace)}.`,
+        reason: `Add ${describeContact({ ...contact.spec, email: contact.spec?.email ?? contactName })} to ${group.spec?.displayName ?? groupName}${inNamespace(namespace)}.`,
       };
     },
   };
