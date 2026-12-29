@@ -5,6 +5,7 @@ import {
   type NewContact,
   type NewContactGroupMembership,
 } from '@/features/contact/lib/contact-manifest';
+import { logger } from '@/utils/logger';
 
 const fullName = ({ givenName, familyName }: { givenName?: string; familyName?: string }) =>
   [givenName, familyName].filter(Boolean).join(' ');
@@ -18,6 +19,19 @@ const describeContact = (contact: { email: string; givenName?: string; familyNam
 /** Named only when it isn't the usual one, so an odd one stands out. */
 const inNamespace = (namespace = DEFAULT_NAMESPACE) =>
   namespace === DEFAULT_NAMESPACE ? '' : ` in the ${namespace} namespace`;
+
+/** `datumGet` throws when the API can't be reached, which would cut the reply off. */
+const readRecord = async (path: string, accessToken: string) => {
+  try {
+    return await datumGet(path, accessToken);
+  } catch (error) {
+    logger.warn('assistant approval lookup failed', {
+      url: path,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return { error: "the API couldn't be reached. Try again." };
+  }
+};
 
 /**
  * The tool calls that change something, which the server holds until the
@@ -41,8 +55,8 @@ export function createToolApprovals({ accessToken }: { accessToken: string }) {
     }: NewContactGroupMembership) => {
       const base = `/apis/${CONTACT_API_VERSION}/namespaces/${encodeURIComponent(namespace)}`;
       const [contact, group] = await Promise.all([
-        datumGet(`${base}/contacts/${encodeURIComponent(contactName)}`, accessToken),
-        datumGet(`${base}/contactgroups/${encodeURIComponent(groupName)}`, accessToken),
+        readRecord(`${base}/contacts/${encodeURIComponent(contactName)}`, accessToken),
+        readRecord(`${base}/contactgroups/${encodeURIComponent(groupName)}`, accessToken),
       ]);
       if (contact.error) {
         return {

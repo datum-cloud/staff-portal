@@ -552,6 +552,29 @@ describe('POST /api/assistant contact changes', () => {
     expect(writes()).toHaveLength(0);
   });
 
+  it.each([
+    ['answered, with no approval', { state: 'approval-responded', approval: undefined }],
+    ['answered, with a null approval', { state: 'approval-responded', approval: null }],
+    ['answered, with neither yes nor no', { state: 'approval-responded', approval: { id: 'x' } }],
+    ['unanswered, with no approval', { state: 'approval-requested', approval: undefined }],
+  ])('goes on after a broken approval: %s', async (_label, broken) => {
+    const asked = await askedToCreate();
+    const chat = openChat(
+      asked.messages.map((message) => ({
+        ...message,
+        parts: message.parts.map((part) =>
+          isToolUIPart(part) ? ({ ...part, ...broken } as typeof part) : part
+        ),
+      }))
+    );
+
+    await chat.sendMessage({ text: 'who owns acme?' });
+
+    expect(chat.error).toBeUndefined();
+    expect(modelCall).toHaveBeenCalledTimes(2);
+    expect(writes()).toHaveLength(0);
+  });
+
   it('names the namespace when it is not the usual one', async () => {
     modelCall.mockImplementationOnce(() => ask1('createContact', { ...sam, namespace: 'other' }));
     const chat = openChat();
@@ -591,6 +614,27 @@ describe('POST /api/assistant contact changes', () => {
 
     expect(toolParts(chat)[0].state).toBe('output-denied');
     expect(sentToModel(1)).toContain("Couldn't read contact contact-9");
+    expect(writes()).toHaveLength(0);
+  });
+
+  it.each([
+    ['contact', '/contacts/contact-1', "Couldn't read contact contact-1"],
+    ['list', '/contactgroups/news', "Couldn't read contact group news"],
+  ])("says so when the %s can't be reached", async (_label, unreachable, reason) => {
+    apiCall.mockImplementation((target) => {
+      if (target.endsWith(unreachable)) throw new TypeError('fetch failed: 10.0.0.1');
+      return json({ spec: { ...sam, name: 'Newsletter' } });
+    });
+    modelCall.mockImplementationOnce(() =>
+      ask1('addContactToGroup', { contactName: 'contact-1', groupName: 'news' })
+    );
+    const chat = openChat();
+    await chat.sendMessage({ text: 'add them to the newsletter' });
+
+    expect(chat.error).toBeUndefined();
+    expect(toolParts(chat)[0].state).toBe('output-denied');
+    expect(sentToModel(1)).toContain(reason);
+    expect(sentToModel(1)).not.toContain('10.0.0.1');
     expect(writes()).toHaveLength(0);
   });
 });

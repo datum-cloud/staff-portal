@@ -85,7 +85,8 @@ function settlePart(part: MessagePart): MessagePart {
       approval: { ...part.approval, approved: false, reason: UNANSWERED_CHANGE },
     } as MessagePart;
   }
-  if (part.state === 'approval-responded' && part.approval.approved) {
+  // The browser sends this, so the answer can be missing. The SDK settles only a clear no.
+  if (part.state === 'approval-responded' && part.approval?.approved !== false) {
     return { ...part, state: 'output-error', errorText: STOPPED_CHANGE } as MessagePart;
   }
   // Calls that change something can't get this far without an approval.
