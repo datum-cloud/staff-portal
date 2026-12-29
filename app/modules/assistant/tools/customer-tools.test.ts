@@ -262,7 +262,10 @@ describe('listOrgMembers', () => {
     const result = await runTool('listOrgMembers', { orgName: 'organizations/acme-x7k2' });
 
     expect(datumGet).toHaveBeenCalledOnce();
-    expect(datumGet.mock.calls[0][0]).toContain('/organizations/acme-x7k2/control-plane/');
+    // The organization's own control plane refuses staff.
+    expect(datumGet.mock.calls[0][0]).toBe(
+      '/apis/resourcemanager.miloapis.com/v1alpha1/namespaces/organization-acme-x7k2/organizationmemberships'
+    );
     expect(result.members).toEqual([
       {
         userName: '111',
@@ -288,6 +291,20 @@ describe('listOrgMembers', () => {
       email: 'sam@example.test',
       givenName: 'Sam',
       familyName: 'Sample',
+    });
+  });
+
+  it('tells an organization with nobody in it from one that does not exist', async () => {
+    datumGet
+      .mockResolvedValueOnce({ items: [] })
+      .mockResolvedValueOnce({ metadata: { name: 'acme-x7k2' } });
+    expect((await runTool('listOrgMembers', { orgName: 'acme-x7k2' })).members).toEqual([]);
+
+    datumGet
+      .mockResolvedValueOnce({ items: [] })
+      .mockResolvedValueOnce({ error: 'API 404: not found', status: 404 });
+    expect(await runTool('listOrgMembers', { orgName: 'nobody' })).toEqual({
+      error: 'API 404: not found',
     });
   });
 

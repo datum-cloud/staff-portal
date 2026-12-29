@@ -1,4 +1,5 @@
 import { datumGet, datumPost } from './api-helpers';
+import { organizationMembershipsPath } from './customer-tools';
 import { optionalFilter, organizationNameSchema, resourceNameSchema } from './resource-name';
 import {
   getOrganizationPosts,
@@ -34,6 +35,17 @@ export function securityCheckOf(review: any): SecurityCheck {
   return triage.likelySecurityIssue ? 'flagged' : 'passed';
 }
 
+/**
+ * Whether a review is of this very submission. A deleted submission's review
+ * can outlive it for a moment, and a new submission can be given the same
+ * name, so the name alone could pass off the old check as the new one's.
+ */
+const isReviewOf = (review: any, submission: any): boolean => {
+  const uid = submission?.metadata?.uid;
+  const owners: any[] = review?.metadata?.ownerReferences ?? [];
+  return Boolean(uid) && owners.some((o) => o?.kind === 'Submission' && o.uid === uid);
+};
+
 const WITHHELD: Record<Exclude<SecurityCheck, 'passed'>, string> = {
   flagged:
     'This may be a security issue, so its text is not shared with the assistant. Read it on its review page, and move it to security there if it is one.',
@@ -57,7 +69,8 @@ const GENERATED_NAME = /^sub-[a-z0-9]{5}$/;
  * or picked from a fixed list: who sent it, when, its kind and client, and
  * how many files it has.
  */
-export function toSubmissionResult(submission: any, review: any) {
+export function toSubmissionResult(submission: any, reviewOfName: any) {
+  const review = isReviewOf(reviewOfName, submission) ? reviewOfName : undefined;
   const name: string = submission?.metadata?.name ?? '';
   const spec = submission?.spec ?? {};
   const context = spec.context ?? {};
@@ -174,19 +187,12 @@ async function listAll(path: string, token: string): Promise<Listed> {
 
 const RESOURCE_MANAGER = '/apis/resourcemanager.miloapis.com/v1alpha1';
 
-/**
- * The IDs of the people in an organization now. The organization's own control
- * plane refuses staff who aren't in it, so this reads its namespace on the
- * platform.
- */
+/** The IDs of the people in an organization now. */
 async function listMemberIds(
   organization: string,
   token: string
 ): Promise<{ ids: Set<string>; truncated: boolean } | { error: string }> {
-  const memberships = await listAll(
-    `${RESOURCE_MANAGER}/namespaces/organization-${encodeURIComponent(organization)}/organizationmemberships`,
-    token
-  );
+  const memberships = await listAll(organizationMembershipsPath(organization), token);
   if ('error' in memberships) return memberships;
   if (memberships.items.length === 0) {
     // The namespace of an organization that doesn't exist is just empty.

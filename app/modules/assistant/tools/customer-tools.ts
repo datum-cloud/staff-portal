@@ -9,6 +9,7 @@ import {
   resourceNameSchema,
 } from './resource-name';
 import { SEARCH_LIMIT, searchIndex } from './search-index';
+import { buildOrganizationNamespace } from '@/features/billing/utils';
 import { tool } from 'ai';
 import { z } from 'zod';
 
@@ -174,18 +175,27 @@ async function toMember(membership: any, token: string) {
 
 export type OrganizationMember = Awaited<ReturnType<typeof toMember>>;
 
+/**
+ * Where to read an organization's memberships. The organization's own control
+ * plane refuses staff who aren't in it, so this is its namespace on the
+ * platform. That is just empty when there is no such organization.
+ */
+export const organizationMembershipsPath = (orgName: string): string =>
+  `${RESOURCE_MANAGER}/namespaces/${buildOrganizationNamespace(encodeURIComponent(orgName))}/organizationmemberships`;
+
 /** An organization's members, each with their user's email, name and roles. */
 export async function listOrganizationMembers(
   orgName: string,
   token: string
 ): Promise<{ members: OrganizationMember[] } | { error: string }> {
   const name = stripPrefix(orgName, 'organizations/');
-  const result = await datumGet(
-    `${RESOURCE_MANAGER}/organizations/${name}/control-plane/apis/resourcemanager.miloapis.com/v1alpha1/organizationmemberships`,
-    token
-  );
+  const result = await datumGet(organizationMembershipsPath(name), token);
   if (result?.error) return { error: result.error };
   const items: any[] = Array.isArray(result?.items) ? result.items : [];
+  if (items.length === 0) {
+    const org = await datumGet(`${RESOURCE_MANAGER}/organizations/${name}`, token);
+    if (org?.error) return { error: org.error };
+  }
   return { members: await Promise.all(items.map((m) => toMember(m, token))) };
 }
 

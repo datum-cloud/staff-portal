@@ -803,7 +803,7 @@ describe('getOrganizationOverview', () => {
 
   const routes = (overrides: Record<string, unknown> = {}) => ({
     [`${RM}/organizations/org-acme`]: orgResource,
-    [`${ORG}/apis/resourcemanager.miloapis.com/v1alpha1/organizationmemberships`]: {
+    [`${RM}/namespaces/organization-org-acme/organizationmemberships`]: {
       items: [
         {
           spec: { userRef: { name: '111' }, roles: [{ name: 'owner' }] },
@@ -897,7 +897,7 @@ describe('getOrganizationOverview', () => {
     serve(
       routes({
         [`${ORG_BILLING}/billingaccounts`]: forbidden,
-        [`${ORG}/apis/resourcemanager.miloapis.com/v1alpha1/organizationmemberships`]: forbidden,
+        [`${RM}/namespaces/organization-org-acme/organizationmemberships`]: forbidden,
       })
     );
     datumPost.mockResolvedValue({ error: 'API 500: activity down' });
