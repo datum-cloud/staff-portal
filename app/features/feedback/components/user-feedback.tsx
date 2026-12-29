@@ -1,5 +1,10 @@
 import { groupAccountPosts, sortSubmissions, type AccountPost } from '../lib/account-feedback';
-import { AccountPostsCard, AccountSubmissionsCard, combineQueries } from './account-feedback';
+import {
+  AccountPostsCard,
+  AccountSubmissionsCard,
+  combineQueries,
+  waitFor,
+} from './account-feedback';
 import {
   useFeedbackUserSubmissionListQuery,
   useFeedbackUserSubscriptionListQuery,
@@ -28,7 +33,13 @@ export function UserFeedback({ userId }: { userId: string }) {
       <AccountSubmissionsCard submissions={submissions} query={combineQueries(submissionsQuery)} />
       <AccountPostsCard
         posts={posts}
-        query={combineQueries(votesQuery, subscriptionsQuery)}
+        query={waitFor(combineQueries(votesQuery), subscriptionsQuery)}
+        optional={[
+          {
+            query: subscriptionsQuery,
+            missing: <Trans>Couldn&apos;t load follows, so this only shows votes.</Trans>,
+          },
+        ]}
         renderActivity={(post) => <OwnActivity post={post} />}
       />
     </div>

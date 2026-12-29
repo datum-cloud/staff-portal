@@ -69,10 +69,11 @@ export const useFeedbackSubmissionListQuery = () =>
     staleTime: QUEUE_STALE_TIME,
   });
 
-export const useFeedbackSubmissionReviewListQuery = () =>
+export const useFeedbackSubmissionReviewListQuery = (options?: { enabled?: boolean }) =>
   useQuery({
     queryKey: feedbackQueryKeys.reviews.list(),
     queryFn: ({ signal }) => listAllFeedbackSubmissionReviews(signal),
+    enabled: options?.enabled,
     staleTime: QUEUE_STALE_TIME,
   });
 
