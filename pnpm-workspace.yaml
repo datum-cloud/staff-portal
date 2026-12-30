@@ -71,13 +71,15 @@ overrides:
   # GHSA-ghv9-86vm-4v8m. @hey-api/shared pins 7.0.6 exactly, so the lockfile
   # can't move it on its own.
   cross-spawn@7: ^7.1.0
-  # GHSA-qxr8-q827-836c, through @sentry/bundler-plugins and rimraf.
-  glob@14: ^14.0.6
-  # GHSA-37g9-w4hg-h9qr. @gqlts/runtime pins ws 8.21.0 exactly, so the
-  # lockfile can't move it on its own. 7.x remains for
-  # chrome-remote-interface.
-  ws@7: ^7.5.14
-  ws@8: ^8.23.0
+  # GHSA-ph72-6qx5-m2gq, GHSA-qxr8-q827-836c, GHSA-c2rc-mfgr-7g6v and
+  # GHSA-hp5p-9wvv-f553, through @sentry/bundler-plugins and rimraf. The first
+  # is only fixed in 15, and both still ask for ^14.
+  glob@14: ^15.0.5
+  # GHSA-37g9-w4hg-h9qr, GHSA-rx28-c24h-x234 and GHSA-w7p6-25gg-jppr.
+  # @gqlts/runtime pins ws 8.21.0 exactly, so the lockfile can't move it on
+  # its own. 7.x remains for chrome-remote-interface.
+  ws@7: ^7.5.15
+  ws@8: ^8.23.2
   # GHSA-rfgr-cjwv-66j6. @hey-api/shared pins 7.8.4 exactly, so the lockfile can't move
   # it on its own.
   semver@7: ^7.8.6
