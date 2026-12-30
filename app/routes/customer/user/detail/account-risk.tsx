@@ -386,7 +386,7 @@ export default function Page() {
                     <Select
                       value={currentState}
                       onValueChange={handleStateSelect}
-                      disabled={isUpdatingAccess || pendingState !== null}>
+                      disabled={deleting || isUpdatingAccess || pendingState !== null}>
                       <SelectTrigger className="w-44">
                         <SelectValue placeholder={t`Select state`} />
                       </SelectTrigger>
@@ -428,7 +428,7 @@ export default function Page() {
                         type="primary"
                         size="small"
                         loading={isUpdatingAccess}
-                        disabled={reason.trim().length < REASON_MIN_LENGTH}
+                        disabled={deleting || reason.trim().length < REASON_MIN_LENGTH}
                         onClick={confirmPendingState}>
                         <Trans>Confirm</Trans>
                       </Button>
