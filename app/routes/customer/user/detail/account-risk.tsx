@@ -27,6 +27,7 @@ import {
   identityQueryKeys,
   useDeleteUserMutation,
   useFraudEvaluationListQuery,
+  useIsUserDeleting,
   usePasskeyListQuery,
   usePlatformAccessQuery,
   userQueryKeys,
@@ -85,6 +86,7 @@ export default function Page() {
   const { mutateAsync: deleteUser } = useDeleteUserMutation();
   const { user: data } = useUserDetailData();
   const userId = data.metadata?.name ?? '';
+  const deleting = useIsUserDeleting(data);
 
   const [pendingState, setPendingState] = useState<PlatformAccessState | null>(null);
   const [reason, setReason] = useState('');
@@ -119,7 +121,7 @@ export default function Page() {
   const handleDeleteUser = async () => {
     await deleteUser(userId);
     navigate(userRoutes.list());
-    toast.success(t`User deleted successfully`);
+    toast.success(t`Deletion started`);
   };
 
   const refreshRecoveryLinks = async () => {
@@ -510,13 +512,15 @@ export default function Page() {
           userId={userId}
         />
 
-        <DangerZoneCard
-          deleteTitle={t`Delete User`}
-          deleteDescription={t`Permanently delete this user and all associated data`}
-          dialogTitle={t`Delete User`}
-          dialogDescription={t`Are you sure you want to delete user "${data.spec?.givenName ?? ''} ${data.spec?.familyName ?? ''}"? This action cannot be undone.`}
-          onConfirm={handleDeleteUser}
-        />
+        {!deleting && (
+          <DangerZoneCard
+            deleteTitle={t`Delete User`}
+            deleteDescription={t`Permanently delete this user and all associated data`}
+            dialogTitle={t`Delete User`}
+            dialogDescription={t`Are you sure you want to delete user "${data.spec?.givenName ?? ''} ${data.spec?.familyName ?? ''}"? This action cannot be undone.`}
+            onConfirm={handleDeleteUser}
+          />
+        )}
       </div>
     </>
   );

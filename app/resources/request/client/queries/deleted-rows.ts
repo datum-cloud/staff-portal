@@ -1,8 +1,5 @@
 import type { QueryClient, QueryFilters } from '@tanstack/react-query';
 
-/** Longer than Milo's cleanup usually takes. Until then its lists still return the row. */
-export const LIST_REFRESH_DELAY_MS = 5_000;
-
 /** Every cached list of one resource, but none of its detail queries. */
 const listsOf = (resource: string): QueryFilters => ({
   predicate: ({ queryKey }) =>

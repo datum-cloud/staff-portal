@@ -1,5 +1,5 @@
 import type { Route } from './+types/index';
-import { AppBadge } from '@/components/badge';
+import { AppBadge, BadgeState } from '@/components/badge';
 import { DateTime } from '@/components/date';
 import { DialogConfirm, DialogForm } from '@/components/dialog';
 import { DisplayText } from '@/components/display';
@@ -12,6 +12,7 @@ import { UserRejectDialog, useUserPlatformAccess } from '@/features/user';
 import type { GqlUser } from '@/resources/gql/user.gql';
 import {
   useAllUsersQuery,
+  useDeletingUsers,
   useInvalidateUserList,
   userInviteMutation,
 } from '@/resources/request/client';
@@ -65,6 +66,10 @@ export default function Page() {
   const users = useMemo(() => tableQuery.data?.items ?? [], [tableQuery.data]);
   const invalidateUserList = useInvalidateUserList();
 
+  const deletingUsers = useDeletingUsers();
+  const accessStateOf = (user: ComMiloapisIamV1Alpha1User) =>
+    deletingUsers.includes(user.metadata?.name ?? '') ? 'Deleting' : user.status?.platformAccess;
+
   const actions: ActionItem<ComMiloapisIamV1Alpha1User>[] = [
     {
       label: t`Manage`,
@@ -74,7 +79,7 @@ export default function Page() {
     {
       label: t`Approve`,
       icon: <ACTION_ICONS.check className="size-4" />,
-      hidden: (row) => row.status?.platformAccess !== 'Pending',
+      hidden: (row) => accessStateOf(row) !== 'Pending',
       onClick: async (row) => {
         setLoadingStates((prev) => ({ ...prev, [row.metadata?.name ?? '']: true }));
         try {
@@ -90,13 +95,13 @@ export default function Page() {
       label: t`Reject`,
       icon: <ACTION_ICONS.close className="size-4" />,
       variant: 'destructive' as const,
-      hidden: (row) => row.status?.platformAccess !== 'Pending',
+      hidden: (row) => accessStateOf(row) !== 'Pending',
       onClick: (row) => setSelectedUser(row),
     },
     {
       label: t`Move to Pending`,
       icon: <ACTION_ICONS.reset className="size-4" />,
-      hidden: (row) => row.status?.platformAccess === 'Pending',
+      hidden: (row) => ['Pending', 'Deleting'].includes(accessStateOf(row) ?? ''),
       // It takes platform access away, so it asks first, as Reject does.
       onClick: (row) => setPendingUser(row),
     },
@@ -147,10 +152,15 @@ export default function Page() {
         );
       },
     }),
-    columnHelper.accessor('status.platformAccess', {
+    columnHelper.accessor(accessStateOf, {
       id: 'platformAccess',
       header: ({ column }) => <ListColumnHeader column={column} title={t`Access State`} />,
-      cell: ({ getValue }) => <AppBadge status={getValue() ?? 'Pending'} />,
+      cell: ({ getValue }) =>
+        getValue() === 'Deleting' ? (
+          <BadgeState state="Deleting" loading />
+        ) : (
+          <AppBadge status={getValue() ?? 'Pending'} />
+        ),
     }),
     columnHelper.accessor('metadata.creationTimestamp', {
       id: 'metadata.creationTimestamp',
@@ -318,8 +328,9 @@ export default function Page() {
               id: 'platformAccess',
               label: t`Access State`,
               type: 'enum',
-              accessor: 'status.platformAccess',
+              accessor: accessStateOf,
               options: [
+                { value: 'Deleting', label: <BadgeState state="deleting" /> },
                 { value: 'Pending', label: <AppBadge status="pending" /> },
                 { value: 'Approved', label: <AppBadge status="approved" /> },
                 { value: 'Suspended', label: <AppBadge status="suspended" /> },
