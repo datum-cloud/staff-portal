@@ -1,6 +1,7 @@
 import { upstreamUserAgent } from '@/modules/axios/user-agent.server';
 import { isWatchRequest } from '@/server/lib/watch';
 import { getToken } from '@/server/middleware';
+import { BadRequestError } from '@/utils/errors';
 import type { Context } from 'hono';
 
 /**
@@ -30,15 +31,50 @@ export interface ProxyRequest {
   isWatch: boolean;
 }
 
+/** The path as written and percent-decoded, or null when it can't be decoded. */
+function pathForms(path: string): string[] | null {
+  try {
+    return [path, decodeURIComponent(path)];
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * True when `path` can only name a resource on the API. Resolved the way a URL
+ * parser resolves a link, an absolute or protocol-relative path (also written
+ * with backslashes, tabs or another case) lands on its own host instead. The
+ * decoded form is checked too, so an encoded one is refused as well, and so is
+ * a path that can't be decoded.
+ */
+function staysOnApi(path: string, apiBaseUrl: string): boolean {
+  const base = `${apiBaseUrl}/`;
+  return (
+    pathForms(path)?.every(
+      (form) =>
+        !URL.canParse(form) &&
+        URL.canParse(form, base) &&
+        new URL(form, base).origin === new URL(base).origin
+    ) ?? false
+  );
+}
+
 /**
  * Normalizes an inbound `/api/internal/*` request into the pieces both proxy
  * transports need: the upstream URL/target, the forwarded headers (auth + the
  * client's content-type/accept/user-agent/IP), the body, and whether it's a
  * watch. Shared so the streaming and buffered paths can't drift on how they
  * build the upstream call.
+ *
+ * The headers carry the caller's token, so a path that names any host but the
+ * API's throws a 400 `BadRequestError` before anything is sent.
  */
 export async function buildProxyRequest(c: Context, apiBaseUrl: string): Promise<ProxyRequest> {
   const path = c.req.path.replace(/^\/api\/internal/, '').replace(/^\//, '');
+  if (!staysOnApi(path, apiBaseUrl)) {
+    throw new BadRequestError('Invalid API path', c.get('requestId'));
+  }
+
   const searchParams = c.req.query();
   const queryString = new URLSearchParams(searchParams).toString();
   const target = queryString ? `${path}?${queryString}` : path;
