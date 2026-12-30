@@ -136,8 +136,8 @@ export const getDraftStartsAt = (
 
 /**
  * A draft Offer with the snapshot billing would write when it's published:
- * each ref's pricing, key, location, quantity, discount, timing, renewals and
- * supply date. Drafts have no snapshot of their own, and the contract's fees and the editor's rows are read from it. A ref
+ * each ref's pricing, key, location, quantity, discount, timing, renewals,
+ * supply date and parent. Drafts have no snapshot of their own, and the contract's fees and the editor's rows are read from it. A ref
  * whose pricing isn't in `pricings` (deleted meanwhile) is left out.
  */
 export const withDraftSnapshot = (
@@ -160,6 +160,7 @@ export const withDraftSnapshot = (
         ...(ref.periods ? { periods: ref.periods } : {}),
         ...serviceDates(ref),
         ...(ref.servicePeriod ? { servicePeriod: ref.servicePeriod } : {}),
+        ...(ref.parentKey ? { parentKey: ref.parentKey } : {}),
       },
     ];
   });
@@ -592,7 +593,37 @@ export interface ContractOfferPlan {
   servicePricingRefs: ServicePricingRef[];
 }
 
-/** The charge types and pricing refs of a contract's Offer. */
+/** What a child's key ends with: its master's key, then this. */
+export const OVERAGE_KEY_SUFFIX = '-overage';
+
+/** The longest an Offer line's key can be, as billing allows. */
+export const MAX_SERVICE_KEY_LENGTH = 63;
+
+/**
+ * A child's key: its master's, then "-overage", cut to fit billing's 63
+ * characters and numbered when another line has it already.
+ */
+export const overageKey = (masterKey: string, taken: ReadonlySet<string>): string => {
+  const fit = (suffix: string) =>
+    `${masterKey.slice(0, MAX_SERVICE_KEY_LENGTH - suffix.length).replace(/-+$/, '')}${suffix}`;
+  let key = fit(OVERAGE_KEY_SUFFIX);
+  for (let n = 2; taken.has(key); n++) key = fit(`${OVERAGE_KEY_SUFFIX}-${n}`);
+  return key;
+};
+
+/** A fee's overage on the Offer: a Usage line that's the fee's child (see contract-overage.ts). */
+export interface PlannedOverage {
+  /** Its usage pricing. */
+  name: string;
+  /** The key it keeps, for overage the account has; else one is made from the fee's. */
+  key?: string;
+  discount?: number;
+}
+
+/**
+ * The charge types and pricing refs of a contract's Offer. A fee's overage
+ * follows it, as a Usage line whose parentKey is the fee's key.
+ */
 export const contractOfferPlan = ({
   namespace,
   fees,
@@ -617,32 +648,62 @@ export const contractOfferPlan = ({
     servicePeriod?: ServicePeriod;
     /** A recurring fee's own dates. */
     dates?: ServiceDates;
+    /** A recurring fee's overage. */
+    overage?: PlannedOverage;
   }[];
   usageRefs: ServicePricingRef[];
 }): ContractOfferPlan => {
   const present = new Set<ChargeType>(fees.map((fee) => fee.chargeType));
-  if (usageRefs.length > 0) present.add('Usage');
+  const withOverage = fees.filter((fee) => fee.chargeType === 'Recurring' && fee.overage);
+  if (usageRefs.length > 0 || withOverage.length > 0) present.add('Usage');
+  const masterKey = (fee: { name: string; key?: string; location?: string }) =>
+    fee.key || snapshotServiceKey({ name: fee.name, location: fee.location });
+  // Keys a new child's can't be: every other line's.
+  const taken = new Set([
+    ...fees.map(masterKey),
+    ...usageRefs.map(snapshotServiceKey),
+    ...withOverage.flatMap((fee) => (fee.overage?.key ? [fee.overage.key] : [])),
+  ]);
+  const childRef = (fee: (typeof fees)[number]): ServicePricingRef[] => {
+    const overage = fee.chargeType === 'Recurring' ? fee.overage : undefined;
+    if (!overage) return [];
+    const parentKey = masterKey(fee);
+    const key = overage.key ?? overageKey(parentKey, taken);
+    taken.add(key);
+    return [
+      {
+        name: overage.name,
+        namespace,
+        key,
+        parentKey,
+        ...(overage.discount ? { discount: { percentage: overage.discount } } : {}),
+      },
+    ];
+  };
   return {
     chargeTypes: (['OneTime', 'Recurring', 'Usage'] as const).filter((type) => present.has(type)),
     servicePricingRefs: [
-      ...fees.map((fee) => ({
-        name: fee.name,
-        namespace,
-        ...(fee.key && fee.key !== snapshotServiceKey({ name: fee.name, location: fee.location })
-          ? { key: fee.key }
-          : {}),
-        ...(fee.location ? { location: fee.location } : {}),
-        ...(fee.quantity && fee.quantity > 1 ? { quantity: fee.quantity } : {}),
-        ...(fee.discount ? { discount: { percentage: fee.discount } } : {}),
-        ...(fee.chargeType === 'Recurring' && fee.billingTiming
-          ? { billingTiming: fee.billingTiming }
-          : {}),
-        ...(fee.chargeType === 'Recurring' && fee.periods ? { periods: fee.periods } : {}),
-        ...(fee.chargeType === 'Recurring' && fee.dates ? serviceDates(fee.dates) : {}),
-        ...(fee.chargeType === 'OneTime' && fee.servicePeriod
-          ? { servicePeriod: { start: fee.servicePeriod.start, end: fee.servicePeriod.end } }
-          : {}),
-      })),
+      ...fees.flatMap((fee) => [
+        {
+          name: fee.name,
+          namespace,
+          ...(fee.key && fee.key !== snapshotServiceKey({ name: fee.name, location: fee.location })
+            ? { key: fee.key }
+            : {}),
+          ...(fee.location ? { location: fee.location } : {}),
+          ...(fee.quantity && fee.quantity > 1 ? { quantity: fee.quantity } : {}),
+          ...(fee.discount ? { discount: { percentage: fee.discount } } : {}),
+          ...(fee.chargeType === 'Recurring' && fee.billingTiming
+            ? { billingTiming: fee.billingTiming }
+            : {}),
+          ...(fee.chargeType === 'Recurring' && fee.periods ? { periods: fee.periods } : {}),
+          ...(fee.chargeType === 'Recurring' && fee.dates ? serviceDates(fee.dates) : {}),
+          ...(fee.chargeType === 'OneTime' && fee.servicePeriod
+            ? { servicePeriod: { start: fee.servicePeriod.start, end: fee.servicePeriod.end } }
+            : {}),
+        },
+        ...childRef(fee),
+      ]),
       ...usageRefs,
     ],
   };

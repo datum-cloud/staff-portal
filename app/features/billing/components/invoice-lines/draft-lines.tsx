@@ -1,3 +1,4 @@
+import { nestChildLines } from '../../lib/child-lines';
 import { currentPreview, linePeriod, type InvoiceDraft } from '../../lib/invoice-drafts';
 import type { InvoiceDraftLine } from '../../lib/invoice-drafts';
 import {
@@ -22,6 +23,7 @@ import { Text } from '@datum-cloud/datum-ui/typography';
 import { cn } from '@datum-cloud/datum-ui/utils';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
+import { CornerDownRight } from 'lucide-react';
 
 /** An amount on a draft, which is negative for a credit. */
 export const draftMoney = (amount: string | undefined): string => {
@@ -42,7 +44,8 @@ const quantityText = (line: InvoiceDraftLine): string => {
 /**
  * A draft's lines as they'll be invoiced, and what they come to, with who
  * added each staff line and its note, which the customer never sees. Staff lines can be changed
- * and removed when `onEdit` is given; billing keeps its own.
+ * and removed when `onEdit` is given; billing keeps its own. A fee's
+ * overage sits indented under the fee.
  */
 export function DraftLines({
   draft,
@@ -81,15 +84,23 @@ export function DraftLines({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {lines.map((line, index) => {
+          {nestChildLines(lines).map(({ line, index, child }) => {
             const staff = line.source === 'Staff';
             const period = linePeriod(line);
             return (
               // Lines have no ID, and two can be the same.
-              <TableRow key={index}>
-                <TableCell className="min-w-48 align-top whitespace-normal">
+              <TableRow key={index} data-child-line={child || undefined}>
+                <TableCell className={cn('min-w-48 align-top whitespace-normal', child && 'pl-6')}>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <Text size="sm" weight="medium" className="break-words">
+                    {child ? (
+                      <Icon
+                        icon={CornerDownRight}
+                        size={12}
+                        className="text-muted-foreground shrink-0"
+                        aria-hidden
+                      />
+                    ) : null}
+                    <Text size="sm" weight={child ? undefined : 'medium'} className="break-words">
                       {line.description}
                     </Text>
                     {staff ? (

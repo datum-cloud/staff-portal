@@ -1,4 +1,5 @@
 import { useAccountInvoices } from '../../hooks';
+import { childLineFlags } from '../../lib/child-lines';
 import {
   CONTRACT_CURRENCY,
   contractBillingDay,
@@ -12,6 +13,7 @@ import {
   recurringTotals,
   type ContractState,
 } from '../../lib/contract';
+import { getOfferOverages, overageRateText } from '../../lib/contract-overage';
 import { contractInvoiceSchedule, upcomingInvoices } from '../../lib/contract-schedule';
 import { invoiceForBillingDate } from '../../lib/contract-view';
 import { isInvoicedByBilling } from '../../lib/invoice-drafts';
@@ -27,6 +29,7 @@ import {
 import {
   billingTimingText,
   feeChargeText,
+  overageText,
   periodsText,
   recurringTotalsText,
   supplyDateText,
@@ -56,6 +59,7 @@ import { Dialog } from '@datum-cloud/datum-ui/dialog';
 import { Icon } from '@datum-cloud/datum-ui/icons';
 import { Skeleton } from '@datum-cloud/datum-ui/skeleton';
 import { Text } from '@datum-cloud/datum-ui/typography';
+import { cn } from '@datum-cloud/datum-ui/utils';
 import { plural, t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
 import type {
@@ -293,9 +297,12 @@ export function ContractFees({
     CONTRACT_CURRENCY
   );
   const discount = offer.spec?.discount?.percentage;
+  // A fee's overage is shown under the fee, not counted as a meter's rates.
   const customRates = (offer.spec?.servicePricings ?? []).filter(
-    (snapshot) => snapshot.spec?.chargeType === 'Usage' && snapshot.spec.basedOn
+    (snapshot) =>
+      snapshot.spec?.chargeType === 'Usage' && snapshot.spec.basedOn && !snapshot.parentKey
   ).length;
+  const overages = getOfferOverages(offer);
   const [oneTimeOpen, setOneTimeOpen] = useState(false);
   const servicesQuery = useServiceListQuery();
   const servicesByRef = useMemo(
@@ -364,6 +371,7 @@ export function ContractFees({
                 ? servicesByRef.get(fee.serviceRef)?.spec?.displayName || fee.serviceRef
                 : null,
             ].filter(Boolean);
+            const overage = fee.key ? overages.get(fee.key) : undefined;
             return (
               <li key={fee.name} className="flex items-baseline justify-between gap-3">
                 <div className="flex min-w-0 flex-col">
@@ -373,6 +381,16 @@ export function ContractFees({
                   {detail.length > 0 ? (
                     <Text size="xs" textColor="muted" className="truncate">
                       {detail.join(' · ')}
+                    </Text>
+                  ) : null}
+                  {overage && fee.chargeType === 'Recurring' ? (
+                    <Text size="xs" textColor="muted" className="pl-3">
+                      {overageText(
+                        fee.quantity,
+                        overage.pricingUnit,
+                        overageRateText(overage.rate),
+                        overage.discount
+                      )}
                     </Text>
                   ) : null}
                   <PricingInfo
@@ -736,6 +754,8 @@ function PreviewResult({ request }: { request: InvoiceRequest }) {
   const completed = status?.conditions?.find((condition) => condition.type === 'Completed');
   const currency = status?.currencyCode || CONTRACT_CURRENCY;
   const lines = status?.lines ?? [];
+  // A fee's overage sits under the fee, as billing built the lines.
+  const children = childLineFlags(lines, status?.invoiceLines);
 
   if (status?.phase === 'Failed' || lines.length === 0) {
     return (
@@ -751,8 +771,9 @@ function PreviewResult({ request }: { request: InvoiceRequest }) {
         {lines.map((line, index) => (
           <li
             key={`${line.description}-${index}`}
-            className="flex items-baseline justify-between gap-3 py-1.5">
-            <div className="flex min-w-0 flex-col">
+            className="flex items-baseline justify-between gap-3 py-1.5"
+            data-child-line={children[index] || undefined}>
+            <div className={cn('flex min-w-0 flex-col', children[index] && 'pl-4')}>
               <Text size="sm" className="truncate">
                 {line.description}
               </Text>

@@ -14,6 +14,7 @@ import { rateSlots, usageRowsFromOffer, type UsageMeterOption } from '../../lib/
 import { formatMoney, getOfferDisplayName, indexServicesByRef } from '../../utils';
 import { periodUnitText, rateSlotText } from '../contract-fee-text';
 import { PricingInfo } from '../pricing-info';
+import { AddOverageButton, FeeOverage } from './fee-overage';
 import { FeeServiceDates, useServiceDates } from './fee-service-dates';
 import { FeeSupplyDate, useFeeItemOptions } from './fee-supply-date';
 import {
@@ -635,7 +636,7 @@ function ListFeeRows({
 }) {
   const row = Form.useWatch(`listFees.${index}`) as ListFeeRowValues | undefined;
   const selected = Boolean(row?.selected);
-  const prefix = `listFees.${index}.`;
+  const prefix = `listFees.${index}.` as const;
   const options = useFeeItemOptions(prefix, option.chargeType);
   const takesDates = useServiceDates() !== null;
   const perContract = isPricedPerContract(option);
@@ -729,6 +730,18 @@ function ListFeeRows({
                     <Trans>Add another</Trans>
                   </button>
                 ) : null}
+                {option.chargeType === 'Recurring' ? (
+                  <AddOverageButton prefix={prefix} pricingUnit={option.pricingUnit} />
+                ) : null}
+              </div>
+            ) : null}
+            {selected && option.chargeType === 'Recurring' ? (
+              <div className="max-w-xl pt-1 pl-6">
+                <FeeOverage
+                  prefix={prefix}
+                  pricingUnit={option.pricingUnit}
+                  quantity={row?.quantity}
+                />
               </div>
             ) : null}
           </div>

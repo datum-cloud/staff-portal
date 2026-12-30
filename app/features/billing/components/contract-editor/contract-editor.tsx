@@ -33,6 +33,14 @@ import {
   servicePeriodFields,
 } from '../../lib/contract-list-fees';
 import {
+  buildOveragePlan,
+  overageOptions,
+  overageRowFromOffer,
+  unclaimedChildRefs,
+  withCurrentOverageOptions,
+  type OverageRow,
+} from '../../lib/contract-overage';
+import {
   buildUsagePlan,
   listUsageMeterOptions,
   rateSlots,
@@ -49,6 +57,7 @@ import {
 } from '../../utils';
 import { ContractFeeList, type ServiceOption } from './contract-fee-list';
 import { ContractSummary } from './contract-summary';
+import { OverageOptionsContext } from './fee-overage';
 import { ServiceDatesContext } from './fee-service-dates';
 import { PriceListTable } from './price-list-table';
 import {
@@ -94,7 +103,7 @@ import type {
   ComMiloapisBillingV1Alpha1BillingEntitlement,
   ComMiloapisBillingV1Alpha1Offer,
 } from '@openapi/billing.miloapis.com/v1alpha1';
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, useState, type ContextType, type CSSProperties, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 
 /**
@@ -303,6 +312,11 @@ function ContractEditorForm({
     const options = feeOptionsByLocation(listFeeOptions(pricings));
     return takesDates ? withFeeCopies(options, draft ?? currentOffer) : options;
   });
+  // Usage prices a recurring fee's overage can be billed at, with any the
+  // offer has that the price list no longer does.
+  const [overageList] = useState(() =>
+    withCurrentOverageOptions(overageOptions(pricings), draft ?? currentOffer, pricings)
+  );
   const services = useMemo<ServiceOption[]>(
     () =>
       (servicesQuery.data?.items ?? [])
@@ -355,6 +369,9 @@ function ContractEditorForm({
         serviceRef: fee.serviceRef ?? NO_SERVICE,
         existingFee: fee.name,
         location: fee.location,
+        ...withOverage(
+          fee.chargeType === 'Recurring' ? overageRowFromOffer(base, fee.key) : undefined
+        ),
       }))
     : [];
 
@@ -364,6 +381,10 @@ function ContractEditorForm({
     () => new Set(feeOptions.filter(isPricedPerContract).map((option) => option.name)),
     [feeOptions]
   );
+  const overageUnits = useMemo(
+    () => new Map(overageList.map((option) => [option.name, option.pricingUnit])),
+    [overageList]
+  );
   const schema = useMemo(
     () =>
       buildContractSchema(
@@ -372,9 +393,10 @@ function ContractEditorForm({
           earliest: earliestOfferFrom(entitlement, now),
           problem: (from) => offerFromProblem(from, entitlement, now),
         },
-        pricedPerContract
+        pricedPerContract,
+        overageUnits
       ),
-    [entitlement, now, pricedPerContract]
+    [entitlement, now, pricedPerContract, overageUnits]
   );
   const defaultValues: ContractFormValues = {
     fees: defaultFees,
@@ -396,7 +418,12 @@ function ContractEditorForm({
         rateSlots(list?.spec).map((slot) => slot.listAmount)
       );
     });
-    const offer = {
+    // A child's key is kept with its master's; a new offer makes them afresh.
+    const overagePlan = (row: OverageRow) => {
+      const plan = buildOveragePlan(row, pricings, base);
+      return keepsKeys ? plan : { ...plan, key: undefined };
+    };
+    const plan = {
       orgName,
       accountName,
       displayName: t`${getBillingAccountDisplayName(account)} offer`,
@@ -424,22 +451,38 @@ function ContractEditorForm({
                   billingTiming: fee.billingTiming,
                   periods: parsePeriods(fee.periods),
                   dates: rowServiceDates(fee),
+                  overage: fee.overage?.selected ? fee.overage : undefined,
                 }
-              : { servicePeriod: rowServicePeriod(fee), dates: undefined }),
+              : { servicePeriod: rowServicePeriod(fee), dates: undefined, overage: undefined }),
           };
         }),
         ...buildListFeePlan(values.listFees.map(fromListFeeRowValues), feeOptions, base, {
           oneTimeAnew: takesDates,
         }),
         // Only billing's own invoices read keys and dates; it refuses them otherwise.
-      ].map((fee) => ({
+      ].map(({ overage, ...fee }) => ({
         ...fee,
         key: keepsKeys ? fee.key : undefined,
         dates: takesDates ? fee.dates : undefined,
+        overage: overage ? overagePlan(overage) : undefined,
       })),
+    };
+    // A fee's other child lines, which the form doesn't show, stay while
+    // the fee does, as the same service.
+    const keys = new Set(plan.fees.flatMap((fee) => (fee.key ? [fee.key] : [])));
+    const claimed = new Set(
+      [...values.fees, ...values.listFees].flatMap((row) =>
+        row.overage?.currentKey ? [row.overage.currentKey] : []
+      )
+    );
+    const keptChildRefs = unclaimedChildRefs(base, claimed).filter((ref) =>
+      keys.has(ref.parentKey ?? '')
+    );
+    const offer = {
+      ...plan,
       usage: withKeptRefs(
         buildUsagePlan(usage, usageOptions, DEFAULT_SERVICE_PRICING_NAMESPACE, base),
-        keptUsageRefs
+        [...keptUsageRefs, ...keptChildRefs]
       ),
     };
     const from = values.startsAt ? contractStartFromDate(values.startsAt) : undefined;
@@ -466,7 +509,8 @@ function ContractEditorForm({
   };
 
   return (
-    <ServiceDatesContext value={serviceDates}>
+    // Only billing's own invoices take a fee's dates, or measure its overage.
+    <FeeContexts serviceDates={serviceDates} overageOptions={takesDates ? overageList : null}>
       <Form.Root schema={schema} defaultValues={defaultValues} onSubmit={handleSubmit}>
         {({ isSubmitting, isDirty }) => {
           // A change to the fees needs a change, or a draft, to publish.
@@ -572,6 +616,23 @@ function ContractEditorForm({
           );
         }}
       </Form.Root>
+    </FeeContexts>
+  );
+}
+
+/** What the form's fee rows read: the dates billing takes, and the prices overage can be at. */
+function FeeContexts({
+  serviceDates,
+  overageOptions,
+  children,
+}: {
+  serviceDates: ContextType<typeof ServiceDatesContext>;
+  overageOptions: ContextType<typeof OverageOptionsContext>;
+  children: ReactNode;
+}) {
+  return (
+    <ServiceDatesContext value={serviceDates}>
+      <OverageOptionsContext value={overageOptions}>{children}</OverageOptionsContext>
     </ServiceDatesContext>
   );
 }
@@ -588,6 +649,9 @@ const createSubmitIntent = () => {
     isDraft: () => current === 'draft',
   };
 };
+
+/** A fee row's overage field, when it has overage. */
+const withOverage = (overage: OverageRow | undefined) => (overage ? { overage } : {});
 
 /** A usage plan with refs the form doesn't show added after its own. */
 const withKeptRefs = (plan: UsagePlan, kept: UsagePlan['refs']): UsagePlan =>

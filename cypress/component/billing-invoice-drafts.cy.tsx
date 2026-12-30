@@ -331,6 +331,63 @@ describe('InvoiceDraftCards', () => {
     cy.contains('sam@datum.example').should('be.visible');
   });
 
+  it('shows a fee’s overage under the fee', () => {
+    const power: InvoiceDraftLine = {
+      source: 'Service',
+      description: 'Committed Power at Dallas',
+      serviceKey: 'power',
+      quantity: '10',
+      unit: 'kW',
+      unitAmount: '200.00',
+      amount: '2000.00',
+      period: { start: '2026-12-01T00:00:00Z', end: '2027-01-01T00:00:00Z' },
+    };
+    const overage: InvoiceDraftLine = {
+      source: 'Usage',
+      description: 'Power Overage at Dallas, above 10 kW committed',
+      serviceKey: 'power-overage',
+      parentKey: 'power',
+      quantity: '2',
+      unit: 'kW',
+      unitAmount: '150.00',
+      amount: '300.00',
+      period: power.period,
+    };
+    // Billing puts it after the fee; here it comes last, after the cabinets.
+    fakeBilling([upcoming([power, cabinets, overage])]);
+    mountCards();
+    cy.get('tbody tr td:first-child').then(($cells) => {
+      expect([...$cells].slice(0, 3).map((cell) => cell.innerText.trim())).to.deep.equal([
+        'Committed Power at Dallas',
+        'Power Overage at Dallas, above 10 kW committed',
+        'Cabinet, 42U',
+      ]);
+    });
+    cy.contains('tr', 'Power Overage').should('have.attr', 'data-child-line');
+    cy.contains('tr', 'Cabinet, 42U').should('not.have.attr', 'data-child-line');
+    cy.screenshot('overage-under-its-fee', { capture: 'viewport' });
+  });
+
+  it('leaves a fee’s overage where it is when the fee isn’t on the invoice', () => {
+    const overage: InvoiceDraftLine = {
+      source: 'Usage',
+      description: 'Power Overage, above 10 kW committed',
+      serviceKey: 'power-overage',
+      parentKey: 'power',
+      quantity: '2',
+      unit: 'kW',
+      unitAmount: '150.00',
+      amount: '300.00',
+      period: { start: '2026-12-01T00:00:00Z', end: '2027-01-01T00:00:00Z' },
+    };
+    fakeBilling([upcoming([overage, cabinets])]);
+    mountCards();
+    cy.contains('tr', 'Power Overage').should('not.have.attr', 'data-child-line');
+    cy.get('tbody tr td:first-child')
+      .first()
+      .should('contain.text', 'Power Overage, above 10 kW committed');
+  });
+
   it('changes and removes a staff line', () => {
     fakeBilling([
       upcoming([

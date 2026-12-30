@@ -227,3 +227,15 @@ describe('buildUsagePlan', () => {
     });
   });
 });
+
+describe('a fee’s overage', () => {
+  // A child of a fee, priced from the same meter's list pricing.
+  const child = { name: 'networking-egress-v1', key: 'transit-overage', parentKey: 'transit' };
+
+  it('isn’t the meter’s usage, nor usage to keep', () => {
+    const withChild = offer([child], [{ name: 'networking-egress-v1', spec: egressSpec }]);
+    const rows = usageRowsFromOffer(options, withChild);
+    expect(rows.every((row) => !row.selected)).toBe(true);
+    expect(unclaimedUsageRefs(rows, withChild)).toEqual([]);
+  });
+});

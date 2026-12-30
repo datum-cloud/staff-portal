@@ -12,6 +12,7 @@ import {
   type FeeInterval,
   type ServiceDates,
 } from './contract';
+import { overageRowFromOffer, type OverageRow } from './contract-overage';
 import type { ServicePeriod } from './invoice-line-values';
 import {
   rowServiceDates,
@@ -244,6 +245,8 @@ export interface ListFeeRow extends ServiceDatesRow {
   setPeriod: boolean;
   periodStart: string;
   periodEnd: string;
+  /** A recurring list fee's overage, when it has any. */
+  overage?: OverageRow;
   /**
    * The customer fee the contract already charges, so an amendment that
    * keeps its amount reuses it rather than creating another.
@@ -304,6 +307,9 @@ export const listFeeRowsFromOffer = (
     if (!found) return blank;
     const { ref, snap, own } = found;
     const amount = snap?.spec?.amount ?? option.amount;
+    const currentKey = ref.key || snapshotServiceKey(snap ?? ref);
+    const overage =
+      option.chargeType === 'Recurring' ? overageRowFromOffer(offer, currentKey) : undefined;
     return {
       ...blank,
       selected: true,
@@ -321,7 +327,8 @@ export const listFeeRowsFromOffer = (
             currentPricing: ref.name,
           }
         : {}),
-      currentKey: ref.key || snapshotServiceKey(snap ?? ref),
+      ...(overage ? { overage } : {}),
+      currentKey,
     };
   });
 };
@@ -368,6 +375,8 @@ export interface PlannedListFee {
   locations?: string[];
   /** The service key it keeps, for a fee the contract already charges. */
   key?: string;
+  /** A recurring fee's overage, as the form has it. */
+  overage?: OverageRow;
 }
 
 /** The amount a row charges for one, or NaN. */
@@ -435,6 +444,7 @@ export const buildListFeePlan = (
             billingTiming: row.billingTiming,
             periods: parsePeriods(row.periods),
             dates: rowServiceDates(row),
+            ...(row.overage?.selected ? { overage: row.overage } : {}),
           }
         : { servicePeriod: rowServicePeriod(row) }),
     };

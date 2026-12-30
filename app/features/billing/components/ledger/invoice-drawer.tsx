@@ -1,3 +1,4 @@
+import { childLineFlags } from '../../lib/child-lines';
 import { formatServicePeriod, formatUnitPrice, formatUtcDay } from '../../lib/invoice-line-values';
 import { getDaysOverdue, isPastDueInvoice } from '../../lib/invoice-summary';
 import { addsToBalance, getUnsettledPayments, type LedgerRow } from '../../lib/ledger';
@@ -107,7 +108,7 @@ export function LedgerInvoiceDrawer({
           </dl>
 
           <Section title={<Trans>What&apos;s on it</Trans>}>
-            <InvoiceLines status={status} money={money} />
+            <InvoiceLines status={status} billingLines={invoice.spec?.lines} money={money} />
           </Section>
 
           <Section title={<Trans>Ledger entries</Trans>}>
@@ -203,15 +204,22 @@ export function LedgerInvoiceDrawer({
   );
 }
 
-/** The invoice's lines, then its tax, total, and the credit that came off it. */
+/**
+ * The invoice's lines, then its tax, total, and the credit that came off it.
+ * A fee's overage sits indented under the fee, when billing built the
+ * invoice and its lines are billing's.
+ */
 function InvoiceLines({
   status,
+  billingLines,
   money,
 }: {
   status: InvoiceStatus;
+  billingLines: NonNullable<Invoice['spec']>['lines'];
   money: (amount: string | undefined) => string;
 }) {
   const lines = status.lines ?? [];
+  const children = childLineFlags(lines, billingLines);
   if (lines.length === 0) {
     return (
       <CardMessage className="py-0">
@@ -225,12 +233,13 @@ function InvoiceLines({
   const credit = parseAmount(status.creditsApplied) > 0 ? status.creditsApplied : undefined;
   return (
     <ul>
-      {lines.map((line) => (
+      {lines.map((line, index) => (
         <Line
           key={line.key}
           title={line.description}
           detail={<LineDetail line={line} money={money} />}
           amount={money(line.amount)}
+          child={children[index]}
         />
       ))}
       {taxes.map((tax, index) => (
@@ -328,16 +337,21 @@ function Line({
   amount,
   amountClassName,
   strong = false,
+  child = false,
 }: {
   title: ReactNode;
   detail?: ReactNode;
   amount: string;
   amountClassName?: string;
   strong?: boolean;
+  /** A fee's overage, indented under the fee. */
+  child?: boolean;
 }) {
   return (
-    <li className="border-table-line dark:border-border flex items-start justify-between gap-4 border-b py-2 last:border-b-0">
-      <div className="flex min-w-0 flex-col gap-0.5">
+    <li
+      className="border-table-line dark:border-border flex items-start justify-between gap-4 border-b py-2 last:border-b-0"
+      data-child-line={child || undefined}>
+      <div className={cn('flex min-w-0 flex-col gap-0.5', child && 'pl-4')}>
         <Text as="span" size="sm" weight={strong ? 'medium' : undefined}>
           {title}
         </Text>

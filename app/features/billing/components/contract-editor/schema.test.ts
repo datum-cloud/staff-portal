@@ -311,6 +311,36 @@ describe('buildContractSchema', () => {
     });
   });
 
+  it('takes overage at a usage price in the fee’s unit, at a rate or the list rate', () => {
+    const units = new Map([['power-overage-v1', 'kW']]);
+    const schema = buildContractSchema(now, anyDay, new Set(), units);
+    const overage = { selected: true, pricingName: 'power-overage-v1', rate: '', discount: '' };
+    const power = { ...fee, pricingUnit: 'kW', overage };
+    expect(schema.safeParse({ ...empty, fees: [power] }).success).toBe(true);
+    expect(
+      schema.safeParse({
+        ...empty,
+        listFees: [{ ...listFee, overage: { ...overage, rate: '1.5' } }],
+      }).success
+    ).toBe(true);
+    const result = schema.safeParse({
+      ...empty,
+      fees: [
+        { ...power, pricingUnit: 'port' },
+        { ...power, overage: { ...overage, pricingName: 'gone' } },
+        { ...power, overage: { ...overage, rate: 'lots' } },
+        // Removed, or on a one-time fee: not checked.
+        { ...power, pricingUnit: 'port', overage: { ...overage, selected: false } },
+        { ...power, chargeType: 'OneTime' as const, pricingUnit: '' },
+      ],
+    });
+    expect(result.error?.issues.map((i) => [i.path.join('.'), i.message])).toEqual([
+      ['fees.0.overage.pricingName', "It's priced per kW, so the fee has to be per kW too."],
+      ['fees.1.overage.pricingName', 'Pick a usage price.'],
+      ['fees.2.overage.rate', 'A rate, such as 150.00.'],
+    ]);
+  });
+
   it("ignores rows that aren't ticked", () => {
     const schema = buildContractSchema(now, anyDay);
     expect(

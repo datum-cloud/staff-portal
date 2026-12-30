@@ -15,6 +15,7 @@ import {
   type FeeInterval,
   type ServiceDates,
 } from '@/features/billing/lib/contract';
+import type { OveragePlan } from '@/features/billing/lib/contract-overage';
 import type { UsagePlan } from '@/features/billing/lib/contract-usage';
 import type { CreditGrant } from '@/features/billing/lib/credits';
 import type {
@@ -698,6 +699,11 @@ export type ContractFeeInput = {
   servicePeriod?: { start: string; end: string };
   /** A recurring fee's own dates, on the Offer's reference. */
   dates?: ServiceDates;
+  /**
+   * A recurring fee's overage: a Usage line after it on the Offer, with the
+   * fee's key as its parentKey.
+   */
+  overage?: OveragePlan;
 };
 
 export type CreateContractOfferInput = {
@@ -817,7 +823,27 @@ const createContractPricings = async (
     created.pricings.push(name);
     usageRefs[pricing.index] = { ...usageRefs[pricing.index], name };
   }
-  return contractOfferPlan({ namespace: DEFAULT_SERVICE_PRICING_NAMESPACE, fees, usageRefs });
+  // A customer's own overage rate is a usage pricing too, numbered after those.
+  let usageCount = input.usage.create.length;
+  const planned: Parameters<typeof contractOfferPlan>[0]['fees'] = [];
+  for (const { overage, ...fee } of fees) {
+    if (!overage || fee.chargeType !== 'Recurring') {
+      planned.push(fee);
+      continue;
+    }
+    let name = overage.existingPricing ?? '';
+    if (overage.spec) {
+      name = names.usage(usageCount++);
+      await createCustomerUsagePricing({ name, spec: overage.spec, labels });
+      created.pricings.push(name);
+    }
+    planned.push({ ...fee, overage: { name, key: overage.key, discount: overage.discount } });
+  }
+  return contractOfferPlan({
+    namespace: DEFAULT_SERVICE_PRICING_NAMESPACE,
+    fees: planned,
+    usageRefs,
+  });
 };
 
 /**
