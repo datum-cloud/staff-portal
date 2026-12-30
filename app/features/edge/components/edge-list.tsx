@@ -18,6 +18,10 @@ export interface EdgeRow {
 export interface EdgeListProps {
   data: EdgeRow[];
   loading: boolean;
+  /** The list query's error; the table then says the list failed to load. */
+  error?: unknown;
+  /** Org-wide lists: projects whose query failed; a warning above the table names them. */
+  failedProjects?: readonly string[];
   /**
    * Returns the detail URL for a row, or `null` to render the name as
    * non-clickable text. Used by the global view to skip rows that lack a
@@ -83,6 +87,8 @@ function edgeStatus(edge: ComDatumapisNetworkingV1AlphaHttpProxy): {
 export function EdgeList({
   data,
   loading,
+  error,
+  failedProjects,
   linkBuilder,
   showProjectColumn = false,
   emptyMessage,
@@ -156,6 +162,8 @@ export function EdgeList({
     <SearchResourceTable
       data={data}
       loading={loading}
+      error={error}
+      failedProjects={failedProjects}
       columns={columns}
       getRowId={(row) => `${row.edge.metadata?.namespace ?? ''}/${row.edge.metadata?.name ?? ''}`}
       defaultSort={[{ id: 'metadata.creationTimestamp', desc: true }]}

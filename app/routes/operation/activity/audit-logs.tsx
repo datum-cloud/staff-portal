@@ -1,11 +1,9 @@
 import type { Route } from './+types/audit-logs';
-import { createActivityClientConfig } from '@/features/activity/lib/activity-client';
+import { StaffAuditLogsExplorer } from '@/features/activity/datum-ui';
 import { metaObject } from '@/utils/helpers';
-import { AuditLogQueryComponent, ActivityApiClient } from '@datum-cloud/activity-ui';
+import type { ActivityScope } from '@datum-cloud/datum-ui/activity';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
-
-const clientConfig = createActivityClientConfig();
 
 export const handle = {
   breadcrumb: () => <Trans>Audit Logs</Trans>,
@@ -13,12 +11,9 @@ export const handle = {
 
 export const meta: Route.MetaFunction = () => metaObject(t`Audit Logs`);
 
-export default function AuditLogsPage() {
-  const client = new ActivityApiClient(clientConfig);
+const PLATFORM: ActivityScope = { type: 'platform' };
 
-  return (
-    <div className="p-4">
-      <AuditLogQueryComponent client={client} className="shadow-none" />
-    </div>
-  );
+export default function Page() {
+  // Under the Activity tabs, filling the rest of the page.
+  return <StaffAuditLogsExplorer scope={PLATFORM} />;
 }

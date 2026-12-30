@@ -20,6 +20,7 @@ import {
   listResourcemanagerMiloapisComV1Alpha1NamespacedOrganizationMembership,
   listResourcemanagerMiloapisComV1Alpha1Organization,
   listResourcemanagerMiloapisComV1Alpha1Project,
+  patchResourcemanagerMiloapisComV1Alpha1Organization,
   readResourcemanagerMiloapisComV1Alpha1Organization,
 } from '@openapi/resourcemanager.miloapis.com/v1alpha1';
 import { addDays, formatRFC3339 } from 'date-fns';
@@ -166,6 +167,10 @@ export const INVITATION_LIFETIME_DAYS = 7;
  */
 export const INVITATION_RESENT_FROM_ANNOTATION = 'iam.miloapis.com/resent-from';
 
+/** Label Milo puts on an invitation it made because of the person's email domain. */
+const JOIN_METHOD_LABEL = 'iam.miloapis.com/join-method';
+const JOIN_METHOD_EMAIL_DOMAIN = 'EmailDomain';
+
 /**
  * Resends an invitation: replaces it with a fresh one that expires in 24 hours.
  *
@@ -173,15 +178,22 @@ export const INVITATION_RESENT_FROM_ANNOTATION = 'iam.miloapis.com/resent-from';
  * because the list carries role names only and Milo rejects a role without its
  * namespace. Milo also refuses a second pending invitation for the same email,
  * so the old one has to go first.
+ *
+ * Email domain offers are refused: resending one would turn it into an ordinary
+ * invitation that expires.
  */
 export const orgInvitationResendMutation = async (orgName: string, name: string) => {
   const namespace = `organization-${orgName}`;
   const response = await readIamMiloapisComV1Alpha1NamespacedUserInvitation({
     path: { namespace, name },
   });
-  const spec = response.data.data?.spec;
+  const invitation = response.data.data;
+  const spec = invitation?.spec;
   if (!spec) {
     throw new Error(`Invitation ${name} has no spec to resend`);
+  }
+  if (invitation.metadata?.labels?.[JOIN_METHOD_LABEL] === JOIN_METHOD_EMAIL_DOMAIN) {
+    throw new Error(`Invitation ${name} is an email domain offer and can't be resent`);
   }
 
   await orgInvitationDeleteMutation(orgName, name);
@@ -201,12 +213,40 @@ export const orgInvitationResendMutation = async (orgName: string, name: string)
   );
 };
 
+/**
+ * Sets the organization's company name, or removes it with `null`. A merge
+ * patch of that one field, so the rest of the contact info stays as it is.
+ */
+export const orgBusinessNameUpdateMutation = async (
+  orgName: string,
+  businessName: string | null
+) => {
+  const response = await patchResourcemanagerMiloapisComV1Alpha1Organization({
+    path: { name: orgName },
+    query: { fieldManager: 'datum-staff-portal' },
+    headers: { 'Content-Type': 'application/merge-patch+json' },
+    // Merge patch uses null to remove a field, which the generated body type
+    // (the full resource) doesn't allow for.
+    body: { spec: { contactInfo: { businessName } } } as never,
+  });
+  return response.data.data;
+};
+
 export const orgDeleteMutation = (orgName: string) => {
   return deleteResourcemanagerMiloapisComV1Alpha1Organization({
     path: {
       name: orgName,
     },
   });
+};
+
+/** False once a deleted organization is gone. Never rejects on a status, so no error toast shows. */
+export const organizationExistsQuery = async (orgName: string): Promise<boolean> => {
+  const response = await readResourcemanagerMiloapisComV1Alpha1Organization({
+    path: { name: orgName },
+    validateStatus: () => true,
+  });
+  return response.status !== 404;
 };
 
 // ─── GraphQL-backed (gateway) ────────────────────────────────────────────────

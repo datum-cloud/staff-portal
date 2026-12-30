@@ -17,12 +17,18 @@ import {
   phaseBadgeState,
   type PaymentTermsState,
 } from '../payment-terms';
-import { BILLING_ACCOUNT_SECTION_IDS, CardQueryState, SectionAnchor } from './card-parts';
+import {
+  BILLING_ACCOUNT_SECTION_IDS,
+  CardQueryState,
+  Disclosure,
+  SectionAnchor,
+} from './card-parts';
 import { BadgeState } from '@/components/badge';
 import { SectionCard } from '@/features/milo';
 import { Button } from '@datum-cloud/datum-ui/button';
 import { Skeleton } from '@datum-cloud/datum-ui/skeleton';
 import { Text } from '@datum-cloud/datum-ui/typography';
+import { cn } from '@datum-cloud/datum-ui/utils';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import { useMemo } from 'react';
@@ -82,7 +88,7 @@ export function BillingAccountPaymentCard({ orgName, account, terms }: PaymentCa
           empty={
             // An account on invoice terms pays by transfer, so no card is fine.
             terms.current ? (
-              <Trans>No card on file. Not needed while invoice terms are active.</Trans>
+              <Trans>No card on file. Not needed while payment terms are active.</Trans>
             ) : (
               <Trans>No payment method on file</Trans>
             )
@@ -107,7 +113,11 @@ export function BillingAccountPaymentCard({ orgName, account, terms }: PaymentCa
             ) : null}
             {/* While the customer's application waits, review it rather than grant terms. */}
             {terms.current || !terms.pendingApplication ? <TermsSummary terms={terms} /> : null}
-            <PaymentTermsHistory orgName={orgName} terms={terms} />
+            {terms.history.length + terms.pastApplications.length > 0 ? (
+              <Disclosure label={<Trans>Previous terms and applications</Trans>}>
+                <PaymentTermsHistory orgName={orgName} terms={terms} />
+              </Disclosure>
+            ) : null}
           </>
         )}
       </SectionCard>
@@ -132,7 +142,7 @@ function BilledBy({ account, terms }: { account: BillingAccount; terms: PaymentT
       {/* A failing card is still card billing, but nothing is being charged. */}
       {mode === 'card' && billingStatus !== 'card-failing' ? (
         <Text as="span" size="sm" textColor="muted">
-          <Trans>auto-charged when invoiced</Trans>
+          <Trans>charged automatically, about an hour after each invoice</Trans>
         </Text>
       ) : mode === 'invoice' ? (
         <Text as="span" size="sm" textColor="muted">
@@ -147,24 +157,37 @@ function PaymentMethodRow({ method, isDefault }: { method: PaymentMethod; isDefa
   const card = method.status?.details?.card;
   const expiry = card ? cardExpiry(card) : undefined;
 
+  // A setup the customer never finished: no card was saved, and nothing is
+  // charged to it.
+  const abandoned = method.status?.phase === 'Failed' && !isDefault;
+
   return (
-    <li className="flex items-center gap-3 rounded-md border px-3 py-2.5">
+    <li
+      className={cn(
+        'flex items-center gap-3 rounded-md border px-3 py-2.5',
+        abandoned && 'border-dashed opacity-70'
+      )}>
       <CardBrandIcon brand={card?.brand} />
       <div className="flex min-w-0 flex-1 flex-col">
         <Text size="sm" weight="medium" ellipsis>
           {formatCardLabel(card, getPaymentMethodDisplayName(method))}
         </Text>
         <Text size="xs" textColor="muted" ellipsis>
-          {[
-            getPaymentMethodDisplayName(method),
-            expiry ? t`expires ${expiry}` : undefined,
-            isDefault ? t`Default` : undefined,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
+          {abandoned
+            ? t`Card setup wasn't finished, so this isn't used for payments`
+            : [
+                getPaymentMethodDisplayName(method),
+                expiry ? t`expires ${expiry}` : undefined,
+                isDefault ? t`Default` : undefined,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
         </Text>
       </div>
-      <BadgeState state={method.status?.phase ?? 'Unknown'} />
+      <BadgeState
+        state={method.status?.phase ?? 'Unknown'}
+        message={abandoned ? t`Not set up` : undefined}
+      />
     </li>
   );
 }
@@ -173,12 +196,13 @@ function TermsSummary({ terms }: { terms: PaymentTermsState }) {
   const { current, currentPhase, billingStatus } = terms;
 
   if (current && currentPhase) {
+    const invoice = current.spec?.invoice;
     return (
       <div className="bg-background flex flex-col gap-3 rounded-md p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Text size="sm" weight="medium">
-              <Trans>Invoice terms</Trans>
+              <Trans>Payment terms</Trans>
             </Text>
             <BadgeState
               state={phaseBadgeState[currentPhase]}
@@ -188,7 +212,20 @@ function TermsSummary({ terms }: { terms: PaymentTermsState }) {
           </div>
           <CurrentTermsActions terms={terms} />
         </div>
-        <ArrangementDetails arrangement={current} formatCreditLimit={terms.formatCreditLimit} />
+        <Text size="sm">
+          {[
+            invoice?.netDays !== undefined ? t`Net ${invoice.netDays}` : null,
+            invoice?.creditLimit
+              ? t`credit limit ${terms.formatCreditLimit(invoice.creditLimit)}`
+              : null,
+            invoice?.accountsPayableEmail ? t`invoices to ${invoice.accountsPayableEmail}` : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </Text>
+        <Disclosure label={<Trans>Dates, PO number, agreement and reason</Trans>}>
+          <ArrangementDetails arrangement={current} formatCreditLimit={terms.formatCreditLimit} />
+        </Disclosure>
       </div>
     );
   }

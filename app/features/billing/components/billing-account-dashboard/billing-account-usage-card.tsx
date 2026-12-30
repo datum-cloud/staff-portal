@@ -3,6 +3,7 @@ import {
   getMeterOptionGroups,
   getServiceSpend,
   getTopMeter,
+  meterSpendBeforeDiscounts,
   type ServiceSpend,
 } from '../../lib/account-usage';
 import { billingCycleTerms, type ContractState } from '../../lib/contract';
@@ -11,10 +12,15 @@ import { CardLink, CardMessage, CardQueryState, ShareBar, InlineDate } from './c
 import { SectionCard } from '@/features/milo';
 import { toUsageView } from '@/features/organization/usage';
 import { MeterAreaChart } from '@/features/organization/usage/components/meter-area-chart';
+import { SpendBreakdown } from '@/features/organization/usage/components/spend-breakdown';
 import { SpendValue } from '@/features/organization/usage/components/spend-value';
-import { formatByUnit, formatCurrency } from '@/features/organization/usage/usage.format';
+import {
+  formatByUnit,
+  formatCurrency,
+  spendDiscount,
+} from '@/features/organization/usage/usage.format';
 import type { UsageView } from '@/features/organization/usage/usage.view';
-import { getCycleProgress } from '@/modules/billing/billing-cycle';
+import { accountCycleTerms, getCycleProgress } from '@/modules/billing/billing-cycle';
 import { orgRoutes } from '@/utils/config/routes.config';
 import {
   Select,
@@ -51,8 +57,8 @@ const CHART_HEIGHT = 200;
 export function BillingAccountUsageCard({ orgName, account, now, contract }: UsageCardProps) {
   const { current, isLoading, isError } = useAccountUsageSpend(orgName, account);
   const progress = useMemo(
-    () => getCycleProgress(billingCycleTerms(account.spec?.paymentTerms, contract), now),
-    [account.spec?.paymentTerms, contract, now]
+    () => getCycleProgress(billingCycleTerms(accountCycleTerms(account), contract), now),
+    [account, contract, now]
   );
   const view = useMemo(
     () => (current?.usage.status === 'ok' ? toUsageView(current.usage) : null),
@@ -135,20 +141,25 @@ function UsageBody({
     <div className="@container/usage">
       <div className="grid grid-cols-1 gap-6 @2xl/usage:grid-cols-[minmax(0,1fr)_240px]">
         <div className="flex min-w-0 flex-col gap-3">
-          <div className="flex flex-wrap items-baseline gap-x-2">
-            <Text as="span" size="2xl" weight="semibold">
-              <SpendValue
-                spend={view.spendError ? undefined : view.spend}
-                spendError={view.spendError}
-              />
-            </Text>
-            <Text as="span" size="sm" textColor="muted">
-              {view.spendError ? (
-                <Trans>Spend isn&apos;t available</Trans>
-              ) : (
-                <Trans>spent so far, before tax and credits</Trans>
-              )}
-            </Text>
+          <div className="flex flex-col gap-0.5">
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <Text as="span" size="2xl" weight="semibold">
+                <SpendValue
+                  spend={view.spendError ? undefined : view.spend}
+                  spendError={view.spendError}
+                />
+              </Text>
+              <Text as="span" size="sm" textColor="muted">
+                {view.spendError ? (
+                  <Trans>Spend isn&apos;t available</Trans>
+                ) : spendDiscount(view.spend) ? (
+                  <Trans>due so far, before tax and credits</Trans>
+                ) : (
+                  <Trans>spent so far, before tax and credits</Trans>
+                )}
+              </Text>
+            </div>
+            {view.spendError ? null : <SpendBreakdown spend={view.spend} />}
           </div>
 
           {selected ? (
@@ -156,11 +167,14 @@ function UsageBody({
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <Select value={selected.id} onValueChange={setSelectedId}>
                   <SelectTrigger
-                    className="h-9 min-h-9 w-full text-sm sm:w-64"
+                    // The trigger shows the meter's name alone: its spend is
+                    // beside the menu already.
+                    className="h-9 min-h-9 w-full text-sm sm:w-64 [&_[data-meter-spend]]:hidden"
                     aria-label={t`Meter`}>
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent>
+                  {/* Wider than the trigger, so a name and its spend fit on a line. */}
+                  <SelectContent className="w-96 max-w-[calc(100vw-2rem)]">
                     {groups.map((group, index) => (
                       <SelectGroup key={group.id}>
                         {index > 0 ? <SelectSeparator /> : null}
@@ -168,11 +182,24 @@ function UsageBody({
                           {group.title}
                         </SelectLabel>
                         {group.meters.map((meter) => (
-                          <SelectItem key={meter.id} value={meter.id}>
-                            <span className="flex items-center gap-2 pr-6">
-                              <span className="truncate">{meter.label}</span>
-                              {meter.spend && meter.spend.amount > 0 ? (
-                                <span className="text-muted-foreground tabular-nums">
+                          <SelectItem
+                            key={meter.id}
+                            value={meter.id}
+                            className="[&>span:last-child]:w-full">
+                            <span className="flex w-full items-center justify-between gap-4 pr-6">
+                              <span className="min-w-0 truncate">{meter.label}</span>
+                              {meter.spend && meterSpendBeforeDiscounts(meter) > 0 ? (
+                                <span
+                                  data-meter-spend
+                                  className="text-muted-foreground shrink-0 tabular-nums">
+                                  {spendDiscount(meter.spend) ? (
+                                    <span className="mr-1 line-through">
+                                      {formatCurrency({
+                                        ...meter.spend,
+                                        amount: meterSpendBeforeDiscounts(meter),
+                                      })}
+                                    </span>
+                                  ) : null}
                                   {formatCurrency(meter.spend)}
                                 </span>
                               ) : null}
@@ -234,7 +261,7 @@ function UsageBody({
   );
 }
 
-function ServiceSpendList({
+export function ServiceSpendList({
   orgName,
   services,
   currency,
@@ -249,7 +276,9 @@ function ServiceSpendList({
 }) {
   const top = services.slice(0, TOP_SERVICES);
   const more = services.length - top.length;
-  const total = services.reduce((sum, service) => sum + service.amount, 0);
+  // Shares of what the usage costs before discounts, so a service that is
+  // 100% off still shows how much of the usage it is.
+  const total = services.reduce((sum, service) => sum + service.beforeDiscounts, 0);
 
   return (
     <div className="flex min-w-0 flex-col gap-1">
@@ -268,15 +297,8 @@ function ServiceSpendList({
                 // An outline rather than a fill, so the share bar stays visible.
                 service.id === selectedServiceId && 'border-border bg-background shadow-xs'
               )}>
-              <span className="flex items-center justify-between gap-2">
-                <Text as="span" size="sm" ellipsis>
-                  {service.title}
-                </Text>
-                <Text as="span" size="sm" weight="medium" className="tabular-nums">
-                  {formatCurrency({ amount: service.amount, currency })}
-                </Text>
-              </span>
-              <ShareBar value={service.amount} max={total} />
+              <ServiceSpendLines service={service} currency={currency} total={total} />
+              <ShareBar value={service.beforeDiscounts} max={total} />
             </button>
           </li>
         ))}
@@ -293,6 +315,61 @@ function ServiceSpendList({
         </div>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * A service's row: what's due, after the price before discounts struck
+ * through when something was taken off, then its share of the usage, which
+ * the bar under it shows, and the discount. The share is of usage before
+ * discounts, so the line says so: a service that's 100% off has a full bar
+ * beside $0.
+ */
+function ServiceSpendLines({
+  service,
+  currency,
+  total,
+}: {
+  service: ServiceSpend;
+  currency: string;
+  total: number;
+}) {
+  const discount = spendDiscount({
+    amount: service.amount,
+    beforeDiscounts: service.beforeDiscounts,
+    discount: service.discount,
+    currency,
+  });
+  const share = total > 0 ? Math.round((service.beforeDiscounts / total) * 100) : 0;
+  const percent = discount?.percent;
+  return (
+    <>
+      <span className="flex items-center justify-between gap-2">
+        <Text as="span" size="sm" ellipsis>
+          {service.title}
+        </Text>
+        <span className="flex shrink-0 items-baseline gap-1.5">
+          {discount ? (
+            <Text as="span" size="xs" textColor="muted" className="tabular-nums line-through">
+              {formatCurrency(discount.beforeDiscounts)}
+            </Text>
+          ) : null}
+          <Text as="span" size="sm" weight="medium" className="tabular-nums">
+            {formatCurrency({ amount: service.amount, currency })}
+          </Text>
+        </span>
+      </span>
+      <span className="flex items-center justify-between gap-2">
+        <Text as="span" size="xs" textColor="muted" className="tabular-nums">
+          <Trans>{share}% of usage</Trans>
+        </Text>
+        {discount ? (
+          <Text as="span" size="xs" textColor="muted" className="tabular-nums">
+            <Trans>{percent}% off</Trans>
+          </Text>
+        ) : null}
+      </span>
+    </>
   );
 }
 

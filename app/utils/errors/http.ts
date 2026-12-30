@@ -1,5 +1,21 @@
 import { AppError } from './base';
 
+/**
+ * What the browser sees when an upstream call fails on the server side. The
+ * upstream's own text (resource paths, webhook names, Go errors) stays in the
+ * logs and Sentry, under the same request ID.
+ */
+export const SERVER_ERROR_MESSAGE =
+  'Something went wrong on our side. Try again, or share the request ID with the platform team.';
+
+/**
+ * A 5xx, or no response at all: the upstream's message is internal detail.
+ * A 4xx message is written for the caller ("already exists", a validation
+ * error) and is kept.
+ */
+export const isServerFailure = (status: number | undefined): boolean =>
+  status === undefined || status >= 500;
+
 export class HttpError extends AppError {
   constructor(
     message: string = 'An unexpected error occurred',

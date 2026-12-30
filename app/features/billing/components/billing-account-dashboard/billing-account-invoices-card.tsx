@@ -8,6 +8,7 @@ import {
   summarizeInvoices,
   type InvoiceAgingBucket,
 } from '../../lib/invoice-summary';
+import { getBillingMode } from '../../lib/payment-terms';
 import {
   formatMoney,
   getAccountCurrency,
@@ -21,6 +22,7 @@ import {
 } from '../../utils';
 import {
   BILLING_ACCOUNT_SECTION_IDS,
+  CardLink,
   CardQueryState,
   SectionAnchor,
   TableRowsSkeleton,
@@ -42,8 +44,9 @@ import {
   TABLE_CARD_FRAME_CLASS,
   TableCard,
 } from '@/features/milo';
-import { resolveCycleTerms } from '@/modules/billing/billing-cycle';
+import { accountCycleTerms, resolveCycleTerms } from '@/modules/billing/billing-cycle';
 import { ACTION_ICONS } from '@/utils/config/icons.config';
+import { billingAccountRoutes } from '@/utils/config/routes.config';
 import { createColumnHelper, type ColumnDef } from '@/utils/table';
 import { Button } from '@datum-cloud/datum-ui/button';
 import { DataTable } from '@datum-cloud/datum-ui/data-table';
@@ -54,7 +57,6 @@ import { Text } from '@datum-cloud/datum-ui/typography';
 import { cn } from '@datum-cloud/datum-ui/utils';
 import { t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
-import { ArrowRight, ChevronUp } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 
 interface InvoicesCardProps {
@@ -63,6 +65,8 @@ interface InvoicesCardProps {
   now: Date;
   /** The account's contract, which sets its billing day once it starts. */
   contract?: ContractState | null;
+  /** Every invoice, with search and paging: the account's Invoices page. */
+  full?: boolean;
 }
 
 /** Rows shown before "All invoices" expands the table. */
@@ -71,16 +75,16 @@ const PREVIEW_ROWS = 6;
 const PAGE_SIZE = 10;
 const PAGE_SIZE_OPTIONS = [PAGE_SIZE, 25, 50];
 
-const agingLabel = (bucket: InvoiceAgingBucket): string => {
+const agingLabel = (bucket: InvoiceAgingBucket, byCard: boolean): string => {
   switch (bucket) {
     case 'days1to30':
       return t`1–30 days overdue`;
     case 'days31to60':
-      return t`31–60 days`;
+      return t`31–60 days overdue`;
     case 'days60plus':
-      return t`60+ days`;
+      return t`61+ days overdue`;
     default:
-      return t`Not yet due`;
+      return byCard ? t`Awaiting card payment` : t`Not yet due`;
   }
 };
 
@@ -91,6 +95,17 @@ interface InvoiceRow {
 }
 
 const columnHelper = createColumnHelper<InvoiceRow>();
+
+/** How much of an invoice the account's credit paid. */
+function CreditUsed({ invoice }: { invoice: Invoice }) {
+  const used = Number(invoice.status?.creditsApplied ?? 0);
+  if (!used) return null;
+  return (
+    <Text as="span" size="xs" textColor="muted" className="block whitespace-nowrap">
+      <Trans>{formatMoney(used, invoice.status?.currencyCode ?? 'USD')} credit</Trans>
+    </Text>
+  );
+}
 
 /**
  * Billing periods and due dates are UTC midnights, so show them in UTC: in
@@ -103,23 +118,27 @@ const billingDate = (date: string | undefined): ReactNode =>
 const shortDate = (date: string | undefined): ReactNode =>
   date ? <InlineDate date={date} variant="absolute" format="MMM d" /> : '—';
 
-const buildColumns = (now: Date) => [
-  columnHelper.display({
-    id: 'invoice',
-    enableSorting: false,
-    header: ({ column }) => <ListColumnHeader column={column} title={t`Invoice`} />,
-    cell: ({ row }) => <DisplayId value={row.original.invoice.metadata?.name ?? ''} />,
-  }),
+// byCard: the account pays by card, so an invoice is charged rather than
+// due on a date, and its due date only matters once it's overdue.
+const buildColumns = (now: Date, byCard: boolean) => [
+  // The number printed on the invoice comes first: it's what the customer
+  // quotes. Billing's own name for the invoice follows, for staff.
   columnHelper.display({
     id: 'stripeNumber',
     enableSorting: false,
-    header: ({ column }) => <ListColumnHeader column={column} title={t`Stripe number`} />,
+    header: ({ column }) => <ListColumnHeader column={column} title={t`Invoice number`} />,
     cell: ({ row }) =>
       row.original.display.stripeNumber ? (
         <DisplayId value={row.original.display.stripeNumber} />
       ) : (
         '—'
       ),
+  }),
+  columnHelper.display({
+    id: 'invoice',
+    enableSorting: false,
+    header: ({ column }) => <ListColumnHeader column={column} title={t`Internal ID`} />,
+    cell: ({ row }) => <DisplayId value={row.original.invoice.metadata?.name ?? ''} />,
   }),
   columnHelper.display({
     id: 'period',
@@ -149,6 +168,13 @@ const buildColumns = (now: Date) => [
     cell: ({ row }) => {
       const { invoice } = row.original;
       const days = isPastDueInvoice(invoice) ? getDaysOverdue(invoice, now) : 0;
+      if (byCard && days === 0) {
+        return (
+          <Text size="xs" className="text-muted-foreground whitespace-nowrap">
+            <Trans>Card</Trans>
+          </Text>
+        );
+      }
       return (
         <Text
           size="xs"
@@ -170,6 +196,7 @@ const buildColumns = (now: Date) => [
     cell: ({ row }) => (
       <Text size="xs" weight="medium" className="block text-right tabular-nums">
         {row.original.display.amount}
+        <CreditUsed invoice={row.original.invoice} />
       </Text>
     ),
   }),
@@ -183,9 +210,9 @@ const buildColumns = (now: Date) => [
     },
   }),
   columnHelper.display({
-    id: 'download',
+    id: 'open',
     enableSorting: false,
-    header: () => <span className="sr-only">{t`Download`}</span>,
+    header: () => <span className="sr-only">{t`Open`}</span>,
     cell: ({ row }) => {
       const url = row.original.invoice.status?.documentUri;
       return (
@@ -194,10 +221,11 @@ const buildColumns = (now: Date) => [
           theme="borderless"
           size="small"
           disabled={!url}
-          icon={<ACTION_ICONS.download className="size-4" />}
+          title={url ? t`Open the invoice in Stripe` : undefined}
+          icon={<ACTION_ICONS.externalLink className="size-4" />}
           onClick={url ? () => window.open(url, '_blank', 'noopener,noreferrer') : undefined}>
           <span className="sr-only">
-            {url ? <Trans>Download invoice</Trans> : <Trans>Download unavailable</Trans>}
+            {url ? <Trans>Open invoice</Trans> : <Trans>Invoice unavailable</Trans>}
           </span>
         </Button>
       );
@@ -207,11 +235,18 @@ const buildColumns = (now: Date) => [
 
 /**
  * The account's invoices: an aging summary, then past-due invoices first.
- * "All invoices" expands the table in place with search and paging.
+ * The overview shows the first few, with a link to the account's Invoices
+ * page, which has them all (`full`) with search and paging.
  */
-export function BillingAccountInvoicesCard({ orgName, account, now, contract }: InvoicesCardProps) {
+export function BillingAccountInvoicesCard({
+  orgName,
+  account,
+  now,
+  contract,
+  full = false,
+}: InvoicesCardProps) {
   const { invoices, hasMore, isLoading, isError } = useAccountInvoices(orgName, account);
-  const [expanded, setExpanded] = useState(false);
+  const expanded = full;
   const [search, setSearch] = useState('');
 
   const sorted = useMemo(
@@ -228,7 +263,11 @@ export function BillingAccountInvoicesCard({ orgName, account, now, contract }: 
     () => (invoices ? summarizeInvoices(invoices, now) : undefined),
     [invoices, now]
   );
-  const columns = useMemo(() => buildColumns(now) as ColumnDef<InvoiceRow, unknown>[], [now]);
+  const byCard = getBillingMode(account) === 'card';
+  const columns = useMemo(
+    () => buildColumns(now, byCard) as ColumnDef<InvoiceRow, unknown>[],
+    [now, byCard]
+  );
   const filtered = useMemo(
     () =>
       expanded && search.trim()
@@ -237,10 +276,12 @@ export function BillingAccountInvoicesCard({ orgName, account, now, contract }: 
     [sorted, expanded, search]
   );
   const rows = expanded ? filtered : sorted.slice(0, PREVIEW_ROWS);
-  const canExpand = sorted.length > PREVIEW_ROWS;
+  const canExpand = !full && sorted.length > PREVIEW_ROWS;
 
-  const terms = billingCycleTerms(account.spec?.paymentTerms, contract);
-  const netDays = getEffectiveNetDays(account);
+  const terms = billingCycleTerms(accountCycleTerms(account), contract);
+  // Net days only mean something on invoice terms: a card account is charged
+  // when it's invoiced, whatever spec.paymentTerms says.
+  const netDays = getBillingMode(account) === 'invoice' ? getEffectiveNetDays(account) : undefined;
   const count = sorted.length;
   // Some of the org's invoices weren't read, so the count is a floor.
   const invoiceCount = hasMore ? (
@@ -272,16 +313,9 @@ export function BillingAccountInvoicesCard({ orgName, account, now, contract }: 
         description={subtitle}
         action={
           canExpand ? (
-            <Button
-              type="quaternary"
-              theme="borderless"
-              size="small"
-              aria-expanded={expanded}
-              onClick={() => setExpanded((open) => !open)}
-              icon={<Icon icon={expanded ? ChevronUp : ArrowRight} size={14} />}
-              iconPosition="right">
-              {expanded ? <Trans>Show fewer</Trans> : <Trans>All invoices</Trans>}
-            </Button>
+            <CardLink href={billingAccountRoutes.invoices(orgName, account.metadata?.name ?? '')}>
+              <Trans>All invoices</Trans>
+            </CardLink>
           ) : undefined
         }>
         <CardQueryState
@@ -298,8 +332,12 @@ export function BillingAccountInvoicesCard({ orgName, account, now, contract }: 
           }
           error={<Trans>Couldn&apos;t load invoices</Trans>}
           empty={<Trans>No invoices yet</Trans>}>
-          {summary ? (
-            <AgingSummary aging={summary.aging} currency={getAccountCurrency(account)} />
+          {summary && (!byCard || hasOverdue(summary.aging)) ? (
+            <AgingSummary
+              aging={summary.aging}
+              currency={getAccountCurrency(account)}
+              byCard={byCard}
+            />
           ) : null}
           {expanded ? (
             <Input
@@ -344,12 +382,19 @@ export function BillingAccountInvoicesCard({ orgName, account, now, contract }: 
   );
 }
 
+// A card account's invoices are charged, not left to fall due, so their
+// aging only shows once a charge has failed long enough to be overdue.
+const hasOverdue = (aging: Readonly<Record<InvoiceAgingBucket, number>>): boolean =>
+  INVOICE_AGING_BUCKETS.some((bucket) => bucket !== 'notDue' && aging[bucket] > 0);
+
 function AgingSummary({
   aging,
   currency,
+  byCard,
 }: {
   aging: Readonly<Record<InvoiceAgingBucket, number>>;
   currency: string;
+  byCard: boolean;
 }) {
   return (
     <dl className="grid grid-cols-2 gap-2 @3xl/main:grid-cols-4">
@@ -367,7 +412,7 @@ function AgingSummary({
                 as="span"
                 size="xs"
                 className={overdue ? 'text-destructive' : 'text-muted-foreground'}>
-                {agingLabel(bucket)}
+                {agingLabel(bucket, byCard)}
               </Text>
             </dt>
             <dd>

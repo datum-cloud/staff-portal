@@ -3,7 +3,7 @@
  * and `ProjectPluginOutlet` (`portal.page/project`) — the two extension
  * kinds resolve to the same page shape (`{path, component: {$codeRef}}`), so
  * this is the one place that actually builds the nested `<Routes>`, wires MF
- * lazy-loading, and renders the error boundary / dev badge / 404 fallback.
+ * lazy-loading, and renders the error boundary / 404 fallback.
  *
  * Each page lazy-loads its `$codeRef` through Module Federation only when
  * navigated to, inside a Suspense skeleton, and the whole subtree is wrapped
@@ -11,11 +11,13 @@
  * card instead of taking down the portal shell. Unmatched paths render
  * in-app 404 content.
  */
-import { DevPluginBadge } from './dev-plugin-badge';
 import type { PluginRemoteRef } from './federation-host';
 import { LazyPluginComponent } from './lazy-plugin-component';
 import { normalizePagePath } from './match-extension';
+import { PAGE_FILL_WRAPPER_CLASSES, usePageFillPassthrough } from './page-fill';
 import { PluginErrorBoundary } from './plugin-error-boundary';
+import { PluginMountProvider } from './sdk/plugin-mount';
+import type { PluginMountScope } from './sdk/staff-sdk.types';
 import type { PublicPlugin } from '@/modules/plugins/types';
 import { Button } from '@datum-cloud/datum-ui/button';
 import { Card, CardContent } from '@datum-cloud/datum-ui/card';
@@ -43,7 +45,7 @@ function PluginPageSkeleton() {
 
 function PluginPage({ pluginRef, codeRef }: { pluginRef: PluginRemoteRef; codeRef: string }) {
   return (
-    <div data-testid="plugin-page" className="flex flex-1 flex-col">
+    <div data-testid="plugin-page" className={`flex flex-1 flex-col ${PAGE_FILL_WRAPPER_CLASSES}`}>
       <LazyPluginComponent
         pluginRef={pluginRef}
         codeRef={codeRef}
@@ -83,11 +85,19 @@ function PluginNotFound() {
 export function PluginPageOutlet({
   plugin,
   pages,
+  scope,
+  projectName,
+  serviceName,
 }: {
   plugin: PublicPlugin;
   pages: PluginPageLike[];
+  /** Which mount this is; scopes the plugin SDK's hooks. */
+  scope: PluginMountScope;
+  projectName?: string;
+  serviceName?: string;
 }) {
   const location = useLocation();
+  const [fillRef, fill] = usePageFillPassthrough();
 
   const pluginRef = useMemo<PluginRemoteRef>(
     () => ({
@@ -99,39 +109,38 @@ export function PluginPageOutlet({
   );
 
   return (
-    <div className={`relative flex flex-1 flex-col ${plugin.devMode ? 'pt-9' : ''}`}>
-      {plugin.devMode && (
-        // A small reserved strip (`pt-9`) rather than overlaying directly on
-        // top of the plugin's own first element: plugins commonly render a
-        // bordered Card flush with their own top padding, which the badge
-        // would otherwise sit on top of/inside. Reserving just enough height
-        // for the badge itself keeps it floating clear of whatever the
-        // plugin renders, without the plugin needing to know this badge
-        // exists.
-        <div className="absolute top-2 right-4 z-10">
-          <DevPluginBadge />
-        </div>
-      )}
-      <PluginErrorBoundary
+    // `data-page-fill` is passed up from a filling plugin page so a parent
+    // shell (e.g. `DetailShell`) grows too; see `PluginComponentProps`.
+    <div
+      ref={fillRef}
+      data-page-fill={fill ? '' : undefined}
+      className={`relative flex flex-1 flex-col ${PAGE_FILL_WRAPPER_CLASSES}`}>
+      <PluginMountProvider
         slug={plugin.slug}
-        displayName={plugin.displayName}
-        resetKey={location.pathname}>
-        <Routes>
-          {pages.map((page) => {
-            const path = normalizePagePath(page.properties.path);
-            const element = (
-              <PluginPage pluginRef={pluginRef} codeRef={page.properties.component.$codeRef} />
-            );
-            // An empty page path is the plugin's index at the mount root.
-            return path === '' ? (
-              <Route key="__index__" index element={element} />
-            ) : (
-              <Route key={path} path={path} element={element} />
-            );
-          })}
-          <Route path="*" element={<PluginNotFound />} />
-        </Routes>
-      </PluginErrorBoundary>
+        scope={scope}
+        projectName={projectName}
+        serviceName={serviceName}>
+        <PluginErrorBoundary
+          slug={plugin.slug}
+          displayName={plugin.displayName}
+          resetKey={location.pathname}>
+          <Routes>
+            {pages.map((page) => {
+              const path = normalizePagePath(page.properties.path);
+              const element = (
+                <PluginPage pluginRef={pluginRef} codeRef={page.properties.component.$codeRef} />
+              );
+              // An empty page path is the plugin's index at the mount root.
+              return path === '' ? (
+                <Route key="__index__" index element={element} />
+              ) : (
+                <Route key={path} path={path} element={element} />
+              );
+            })}
+            <Route path="*" element={<PluginNotFound />} />
+          </Routes>
+        </PluginErrorBoundary>
+      </PluginMountProvider>
     </div>
   );
 }

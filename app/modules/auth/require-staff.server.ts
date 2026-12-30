@@ -1,28 +1,46 @@
+import {
+  isStaffCheckSkipped,
+  PAGE_STAFF_MAX_AGE_MS,
+  staffMembershipForSession,
+} from './staff-access.server';
 import { authenticator } from '@/modules/auth';
 import { redirectToReauth } from '@/modules/auth/reauth.server';
 import { userDetailQuery } from '@/resources/request/server';
-import { userGroupMembershipsQuery } from '@/resources/request/server/group.request';
-import { env } from '@/utils/config/env.server';
 import { getLoginUrl, getRedirectToPath } from '@/utils/cookies';
-import { redirect } from 'react-router';
+import { createContext, redirect, type MiddlewareFunction } from 'react-router';
+
+/** The signed-in staff session, set by `staffAccessMiddleware` for everything under it. */
+export type StaffSession = {
+  accessToken: string;
+  userId: string;
+  /** True under Cypress, where the caller is a CI account with no staff membership or User. */
+  isStaffCheckSkipped: boolean;
+};
 
 /**
- * Authenticates the request and enforces staff-group membership for the private
- * layouts. Throws redirect Responses for the unauthenticated, invalid-session,
- * and non-staff cases; returns the resolved staff `user` on success.
- *
- * Under Cypress (E2E) the caller is a CI service account — not a human staff
- * user (no staff-group membership, no User record) — so the staff gate and the
- * user lookup are skipped. CYPRESS is never set in real environments; child
- * route loaders still fetch real data with the session token.
- *
- * `url` is the loader's normalized URL: v8 passes the raw `request`, whose URL
- * carries `.data` and `_routes` on client navigations.
- *
- * Single source of truth so the gate (and its Cypress bypass) can't drift
- * between layouts. The `.server` suffix keeps it out of the client bundle.
+ * Has no default: reading it where `staffAccessMiddleware` didn't run throws,
+ * so a route that forgets the gate fails closed.
  */
-export async function requireStaffUser(request: Request, url: URL) {
+export const staffSessionContext = createContext<StaffSession>();
+
+/**
+ * Staff gate for the private routes, as React Router server middleware on the
+ * Milo shell. It runs on every document and `.data` request under the shell,
+ * whichever loaders `shouldRevalidate` lets run, so no private route data is
+ * returned without a staff check on that same request.
+ *
+ * Throws redirect Responses for the unauthenticated, invalid-session,
+ * rejected-token and non-staff cases. Membership is asked of Milo on every
+ * request (`PAGE_STAFF_MAX_AGE_MS`), as the page check always did; concurrent
+ * requests of one session share the lookup.
+ *
+ * `url` is the normalized URL: on client navigations the raw `request` URL
+ * carries `.data` and `_routes`.
+ */
+export const staffAccessMiddleware: MiddlewareFunction<Response> = async (
+  { request, url, context },
+  next
+) => {
   const isAuthenticated = await authenticator.isAuthenticated(request);
   if (!isAuthenticated) {
     throw redirect(getLoginUrl(getRedirectToPath(url.href)));
@@ -36,38 +54,32 @@ export async function requireStaffUser(request: Request, url: URL) {
   }
 
   const session = await authenticator.getSession(request);
-  const token = session?.accessToken ?? '';
+  const accessToken = session?.accessToken ?? '';
   const userId = session?.sub ?? '';
+  const skipped = isStaffCheckSkipped();
 
-  if (env.isCypress) {
-    return { user: null };
+  if (!skipped) {
+    // Always a fresh answer: revoking staff access applies on the next request.
+    const membership = await staffMembershipForSession(accessToken, userId, PAGE_STAFF_MAX_AGE_MS);
+    // The API refused the token although the cookie hasn't expired, so the
+    // session is dead: sign in again instead of showing Access Denied.
+    if (membership === 'token-rejected') {
+      throw await redirectToReauth(request, getRedirectToPath(url.href));
+    }
+    if (membership === 'not-staff') {
+      throw redirect('/error/unauthorized');
+    }
   }
 
-  const isStaff = await isStaffMember(token, userId);
-  if (!isStaff) {
-    throw redirect('/error/unauthorized');
-  }
-
-  const user = await userDetailQuery(token, userId);
-  return { user };
-}
+  context.set(staffSessionContext, { accessToken, userId, isStaffCheckSkipped: skipped });
+  return next();
+};
 
 /**
- * Whether `userId` belongs to the configured staff group. Shared by the page
- * gate above and the API middleware so both decide membership the same way.
- *
- * A 401/403 from the membership lookup means the user can't list memberships,
- * so it counts as not staff. Other errors (network, 500) are rethrown so they
- * aren't silently swallowed.
+ * The staff user record for display, read with the gated session. Under Cypress
+ * there is no User record, so it's null.
  */
-export async function isStaffMember(token: string, userId: string): Promise<boolean> {
-  try {
-    const memberships = await userGroupMembershipsQuery(token, userId);
-    return memberships.some((m) => m.spec?.groupRef?.name === env.staffGroupName);
-  } catch (error) {
-    if (error instanceof Response && (error.status === 401 || error.status === 403)) {
-      return false;
-    }
-    throw error;
-  }
+export async function getStaffUser(staff: StaffSession) {
+  if (staff.isStaffCheckSkipped) return null;
+  return userDetailQuery(staff.accessToken, staff.userId);
 }

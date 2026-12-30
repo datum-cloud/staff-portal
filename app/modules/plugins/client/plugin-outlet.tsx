@@ -18,5 +18,5 @@ import { useMemo } from 'react';
 
 export function PluginOutlet({ plugin }: { plugin: PublicPlugin }) {
   const pages = useMemo(() => getPageExtensions(plugin.manifest), [plugin.manifest]);
-  return <PluginPageOutlet plugin={plugin} pages={pages} />;
+  return <PluginPageOutlet plugin={plugin} pages={pages} scope="platform" />;
 }

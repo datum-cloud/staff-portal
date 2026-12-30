@@ -1,4 +1,4 @@
-import { CONTRACT_CURRENCY, isContractResource } from '../../lib/contract';
+import { CONTRACT_CURRENCY, isContractResource, isCustomOfferName } from '../../lib/contract';
 import { getOfferOverrides, type PriceOverride } from '../../lib/offer-overrides';
 import {
   getEntitlementActiveSince,
@@ -18,12 +18,12 @@ import { feeChargeText, rateSlotText } from '../contract-fee-text';
 import {
   BILLING_ACCOUNT_SECTION_IDS,
   CardQueryState,
-  SectionAnchor,
   InlineDate,
+  PlanSection,
+  SectionAnchor,
 } from './card-parts';
 import { BadgeState } from '@/components/badge';
 import { DialogForm } from '@/components/dialog';
-import { SectionCard } from '@/features/milo';
 import {
   useBillingEntitlementForAccountQuery,
   useOfferDetailQuery,
@@ -53,6 +53,8 @@ interface OfferCardProps {
   /** The switch dialog, held by the page so its header can open it too. */
   switchOpen: boolean;
   onSwitchOpenChange: (open: boolean) => void;
+  /** Shows the offer without the button to switch it. */
+  readOnly?: boolean;
 }
 
 /**
@@ -64,17 +66,34 @@ export function BillingAccountOfferCard({
   account,
   switchOpen,
   onSwitchOpenChange,
+  readOnly = false,
 }: OfferCardProps) {
   const accountName = account.metadata?.name ?? '';
   const entitlementQuery = useBillingEntitlementForAccountQuery(orgName, accountName);
   const entitlement = entitlementQuery.data ?? null;
+  const switchDialog = entitlement ? (
+    <SwitchOfferDialog
+      orgName={orgName}
+      accountName={accountName}
+      entitlement={entitlement}
+      open={switchOpen}
+      onOpenChange={onSwitchOpenChange}
+    />
+  ) : null;
+
+  // The account's own offer has its own section:
+  // repeating it here by its resource name adds nothing. The header's menu
+  // still switches the account off it.
+  if (isCustomOfferName(entitlement?.spec?.offerRef?.name)) {
+    return switchDialog;
+  }
 
   return (
     <SectionAnchor id={BILLING_ACCOUNT_SECTION_IDS.offer}>
-      <SectionCard
+      <PlanSection
         title={<Trans>Offer</Trans>}
         action={
-          entitlement ? (
+          entitlement && !readOnly ? (
             <Button
               type="quaternary"
               theme="borderless"
@@ -105,16 +124,8 @@ export function BillingAccountOfferCard({
           }>
           {entitlement ? <ActiveOffer entitlement={entitlement} /> : null}
         </CardQueryState>
-      </SectionCard>
-      {entitlement ? (
-        <SwitchOfferDialog
-          orgName={orgName}
-          accountName={accountName}
-          entitlement={entitlement}
-          open={switchOpen}
-          onOpenChange={onSwitchOpenChange}
-        />
-      ) : null}
+      </PlanSection>
+      {switchDialog}
     </SectionAnchor>
   );
 }
@@ -342,15 +353,11 @@ function SwitchOfferDialog({
     [offersQuery.data?.items, activeOfferName]
   );
 
+  // A failure throws: DialogForm stays open and shows its one error toast.
   const handleSubmit = async ({ offerName }: z.infer<typeof switchOfferSchema>) => {
     if (!entitlementName) return;
-    try {
-      await switchMutation.mutateAsync({ entitlementName, offerName });
-      toast.success(t`Offer switched`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : t`Failed to switch Offer`);
-      throw err; // keep the dialog open
-    }
+    await switchMutation.mutateAsync({ entitlementName, offerName });
+    toast.success(t`Offer switched`);
   };
 
   return (

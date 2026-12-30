@@ -1,3 +1,4 @@
+import { isSafePath } from './api-path';
 import { isToolError, jsonFetch, type ToolError } from './http';
 import { env } from '@/utils/config/env.server';
 import { tool } from 'ai';
@@ -29,20 +30,7 @@ export function toIssuePathSegment(issueId: unknown): string | ToolError {
 
 /** True when the path (before any query string) cannot leave `/api/0/`. */
 export function isSafeSentryPath(path: string): boolean {
-  const [pathname] = path.split('?');
-  if (pathname.startsWith('/') || pathname.includes('\\')) return false;
-  return !pathname.split('/').some((segment) => {
-    const decoded = safeDecode(segment);
-    return decoded === null || decoded === '.' || decoded === '..';
-  });
-}
-
-function safeDecode(segment: string): string | null {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return null;
-  }
+  return !path.startsWith('/') && isSafePath(path);
 }
 
 async function sentryApi(path: string) {

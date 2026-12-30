@@ -31,17 +31,17 @@ describe('Admin — Service Catalog', () => {
   });
 });
 
-describe('Admin — Offers', () => {
+describe('Admin — Billing offers', () => {
   beforeEach(() => {
     cy.login();
   });
 
-  it('loads the offers list page', () => {
+  it('loads the billing offers list page', () => {
     cy.visit(offerRoutes.list());
     cy.location('pathname').should('eq', offerRoutes.list());
-    cy.title().should('include', 'Offers');
+    cy.title().should('include', 'Billing offers');
 
     cy.get('table', { timeout: 15000 }).should('exist');
-    cy.get('input[placeholder="Search offers..."]').should('exist');
+    cy.get('input[placeholder="Search billing offers..."]').should('exist');
   });
 });

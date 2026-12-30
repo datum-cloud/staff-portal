@@ -21,7 +21,7 @@ import type { ComMiloapisBillingV1Alpha1Offer } from '@openapi/billing.miloapis.
 import { useMemo, useState } from 'react';
 
 export const meta: Route.MetaFunction = () => {
-  return metaObject(t`Offers`);
+  return metaObject(t`Billing offers`);
 };
 
 const columnHelper = createColumnHelper<ComMiloapisBillingV1Alpha1Offer>();
@@ -103,14 +103,15 @@ export default function Page() {
     <ListPage>
       <ListTable
         loading={tableQuery.isLoading}
+        error={tableQuery.error}
         data={offers ?? []}
         columns={columns}
         pageSize={50}
         layout="flush"
         getRowId={(row) => row.metadata?.name ?? ''}
         defaultSort={[{ id: 'metadata.creationTimestamp', desc: true }]}
-        searchPlaceholder={t`Search offers...`}
-        emptyMessage={t`No offers found.`}
+        searchPlaceholder={t`Search billing offers...`}
+        emptyMessage={t`No billing offers found.`}
         filterFields={[
           {
             id: 'name',
@@ -163,9 +164,9 @@ export default function Page() {
                 size="xs"
                 onClick={() => setShowContracts((show) => !show)}>
                 {showContracts ? (
-                  <Trans>Hide contract offers</Trans>
+                  <Trans>Hide customer offers</Trans>
                 ) : (
-                  <Trans>Show contract offers ({contractCount})</Trans>
+                  <Trans>Show customer offers ({contractCount})</Trans>
                 )}
               </Button>
             ) : null}

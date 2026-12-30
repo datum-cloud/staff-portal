@@ -83,6 +83,20 @@ export interface FilterRuleSet {
 
 export const EMPTY_RULE_SET: FilterRuleSet = { conjunction: 'and', rules: [] };
 
+/**
+ * A choice at the top of the filter editor that decides which rows the list
+ * loads (e.g. open, shipped or closed posts), where a rule only narrows the
+ * rows already loaded. Anything but `defaultValue` counts as a filter.
+ */
+export interface FilterScope {
+  /** What the choice is called in the editor, e.g. "Show". */
+  label: string;
+  value: string;
+  defaultValue: string;
+  options: { value: string; label: string }[];
+  onChange: (value: string) => void;
+}
+
 export const OPERATORS: Record<FieldType, FilterOperator[]> = {
   text: ['contains', 'notContains', 'is', 'isEmpty'],
   enum: ['anyOf', 'noneOf'],

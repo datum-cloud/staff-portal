@@ -13,6 +13,7 @@ import { useLiveProject } from '@/resources/request/client';
 import { orgDetailQuery, projectDetailQuery } from '@/resources/request/server';
 import { ACTION_ICONS, ENTITY_ICONS, TAB_ICONS } from '@/utils/config/icons.config';
 import { orgRoutes, projectRoutes } from '@/utils/config/routes.config';
+import { revalidateOnParamChange } from '@/utils/helpers';
 import { LinkButton } from '@datum-cloud/datum-ui/button';
 import { toast } from '@datum-cloud/datum-ui/toast';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -31,9 +32,10 @@ type LoaderData = {
 export const handle = {
   // `handle` is module scope (no hooks, no `useLingui` macro — see
   // entity-scoped-left-nav.md's i18n gap, tracked as a follow-up), so these
-  // labels are plain strings, same as `NAV_SECTIONS`. The Compute tab is
-  // gated on an installed workload plugin, a client hook — `useEntityNav`
-  // injects it (see `withProjectCompute`), it can't live here.
+  // labels are plain strings, same as `NAV_SECTIONS`. Plugin entries
+  // (Compute and any other plugin with a project index page) depend on the
+  // installed plugins, a client hook — `useEntityNav` injects them after
+  // Domains (see `withProjectPluginNav`), they can't live here.
   entityNav: (data: LoaderData, params: { projectName?: string }): EntityNav => {
     const projectName = params.projectName ?? data?.project?.metadata?.name ?? '';
     const displayName =
@@ -148,6 +150,9 @@ export const loader = async ({ params, request }: Route.LoaderArgs) => {
 
   return { project, organization };
 };
+
+// Tab switches and search-param changes keep the same entity: don't reload it.
+export const shouldRevalidate = revalidateOnParamChange(['projectName']);
 
 export default function Layout() {
   const { t } = useLingui();

@@ -1,26 +1,13 @@
 import { getContactDetailMetadata, useContactDetailData } from '../shared';
 import type { Route } from './+types/activity';
 import { EmptyState } from '@/components/empty-state';
-import {
-  createActivityClientConfig,
-  getUserControlPlanePath,
-} from '@/features/activity/lib/activity-client';
-import {
-  staffResourceLinkResolver,
-  staffTenantLinkResolver,
-} from '@/features/activity/lib/activity-link-resolvers';
+import { StaffActivityExplorer } from '@/features/activity/datum-ui';
 import { isPlatformUser } from '@/features/contact';
 import { ENTITY_ICONS } from '@/utils/config/icons.config';
 import { metaObject } from '@/utils/helpers';
-import {
-  ActivityFeed,
-  ActivityApiClient,
-  TenantBadge,
-  type Tenant,
-} from '@datum-cloud/activity-ui';
+import type { ActivityScope } from '@datum-cloud/datum-ui/activity';
 import { Trans } from '@lingui/react/macro';
-import { useCallback, useMemo } from 'react';
-import { useNavigate } from 'react-router';
+import { useMemo } from 'react';
 
 export const handle = { breadcrumb: () => <Trans>Activity</Trans> };
 
@@ -37,49 +24,10 @@ export const meta: Route.MetaFunction = ({ matches }) => {
  */
 export default function Page() {
   const detail = useContactDetailData();
-  const navigate = useNavigate();
 
   const linked = isPlatformUser(detail.contact);
   const userId = linked ? (detail.user?.metadata?.name ?? '') : '';
-
-  const client = useMemo(
-    () => new ActivityApiClient(createActivityClientConfig(getUserControlPlanePath(userId))),
-    [userId]
-  );
-
-  const handleTenantClick = useCallback(
-    (tenant: Tenant, e: React.MouseEvent) => {
-      e.stopPropagation();
-      e.preventDefault();
-      const url = staffTenantLinkResolver(tenant);
-      if (url) {
-        navigate(url);
-      }
-    },
-    [navigate]
-  );
-
-  const renderTenant = useCallback(
-    (tenant: Tenant) => {
-      const url = staffTenantLinkResolver(tenant);
-      return (
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={(e) => handleTenantClick(tenant, e)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              handleTenantClick(tenant, e as unknown as React.MouseEvent);
-            }
-          }}
-          className={url ? 'cursor-pointer' : ''}
-          style={{ pointerEvents: 'auto' }}>
-          <TenantBadge tenant={tenant} size="compact" />
-        </div>
-      );
-    },
-    [handleTenantClick]
-  );
+  const scope = useMemo<ActivityScope>(() => ({ type: 'user', userId }), [userId]);
 
   if (!linked) {
     return (
@@ -97,15 +45,10 @@ export default function Page() {
     );
   }
 
+  // A user's activity can't be watched, so there's no Live toggle.
   return (
     <div className="p-4">
-      <ActivityFeed
-        client={client}
-        tenantRenderer={renderTenant}
-        resourceLinkResolver={staffResourceLinkResolver}
-        pageSize={50}
-        className="shadow-none"
-      />
+      {userId && <StaffActivityExplorer key={userId} scope={scope} live={false} />}
     </div>
   );
 }

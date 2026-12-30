@@ -1,3 +1,4 @@
+import { unsetServiceDates } from '../../lib/service-dates';
 import { supplyDateText } from '../contract-fee-text';
 import { billsNoUsage, summaryFees } from './contract-summary';
 import type { ContractFeeRow, ListFeeRowValues } from './schema';
@@ -10,7 +11,7 @@ vi.mock('@lingui/core/macro', () => ({
 }));
 
 const days = { setPeriod: true, periodStart: '2027-03-03', periodEnd: '2027-03-05' };
-const unset = { setPeriod: false, periodStart: '', periodEnd: '' };
+const unset = { setPeriod: false, periodStart: '', periodEnd: '', ...unsetServiceDates };
 
 const own = (changes: Partial<ContractFeeRow>): ContractFeeRow => ({
   label: 'Cage install',
@@ -23,6 +24,8 @@ const own = (changes: Partial<ContractFeeRow>): ContractFeeRow => ({
   quantity: '1',
   pricingUnit: '',
   sku: '',
+  taxCode: '',
+  notTaxable: false,
   serviceRef: 'none',
   ...changes,
 });
@@ -49,6 +52,7 @@ const option = (name: string, chargeType: 'OneTime' | 'Recurring') => ({
   amount: '500.00',
   description: '',
   notes: '',
+  locations: [],
   ...(chargeType === 'Recurring' ? { interval: 'monthly' as const } : {}),
 });
 

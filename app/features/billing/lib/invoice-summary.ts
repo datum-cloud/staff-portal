@@ -1,6 +1,7 @@
 import { getEffectiveNetDays, getInvoicePhase, parseAmount, type Invoice } from '../utils';
 import { billingCycleTerms, type ContractState } from './contract';
 import {
+  accountCycleTerms,
   getNextCycleStart,
   resolveCycleTerms,
   type InvoiceFrequency,
@@ -137,7 +138,7 @@ export const getNextInvoice = (
   now: Date,
   contract?: ContractState | null
 ): NextInvoice => {
-  const terms = billingCycleTerms(account.spec?.paymentTerms, contract);
+  const terms = billingCycleTerms(accountCycleTerms(account), contract);
   const firstContractInvoice = contract && !contract.started ? contract.startsAt : undefined;
   const issuedAt = firstContractInvoice ?? getNextCycleStart(terms, now);
   const netDays = getEffectiveNetDays(account);

@@ -1,22 +1,41 @@
 import {
+  billingActivityFilter,
+  summarizeAccountAttention,
   summarizeAccountStanding,
   summarizeApplication,
   summarizeArrangement,
+  summarizeBalance,
+  summarizeBillingActivity,
+  summarizeInvoiceDrafts,
+  summarizeContract,
+  summarizeContractDraft,
+  summarizeCreditGrants,
   summarizeEntitlement,
+  summarizeFleetAttention,
   summarizeInvoice,
   summarizeOffer,
+  summarizeOrganizationOverview,
   summarizeUsage,
 } from './billing-summaries';
+import type { InvoiceDraft } from '@/features/billing/lib/invoice-drafts';
 import type { OrgUsageDashboardData } from '@/modules/billing/usage.types';
+import type { ComMiloapisGoActivityPkgApisActivityV1Alpha1Activity } from '@openapi/activity.miloapis.com/v1alpha1';
 import type {
   ComMiloapisBillingV1Alpha1BillingAccount,
   ComMiloapisBillingV1Alpha1BillingArrangement,
   ComMiloapisBillingV1Alpha1BillingArrangementApplication,
   ComMiloapisBillingV1Alpha1BillingEntitlement,
+  ComMiloapisBillingV1Alpha1CreditGrant,
   ComMiloapisBillingV1Alpha1Invoice,
   ComMiloapisBillingV1Alpha1Offer,
+  ComMiloapisBillingV1Alpha1PaymentMethod,
 } from '@openapi/billing.miloapis.com/v1alpha1';
 import { describe, expect, it } from 'vitest';
+
+type BillingAccount = ComMiloapisBillingV1Alpha1BillingAccount;
+type BillingEntitlement = ComMiloapisBillingV1Alpha1BillingEntitlement;
+type Invoice = ComMiloapisBillingV1Alpha1Invoice;
+type Offer = ComMiloapisBillingV1Alpha1Offer;
 
 const now = new Date('2026-11-20T12:00:00Z');
 
@@ -85,6 +104,30 @@ describe('summarizeInvoice', () => {
   });
 });
 
+describe('summarizeInvoice numbers and credits', () => {
+  const invoice = (extra: { annotations?: Record<string, string>; number?: string }) =>
+    ({
+      metadata: { name: 'acme-2026-10-abc', annotations: extra.annotations },
+      spec: { billingAccountRef: { name: 'acme' } },
+      status: { phase: 'Paid', total: '80.00', creditsApplied: '20.00', number: extra.number },
+    }) as unknown as Invoice;
+
+  it('gives the number printed on the invoice, as the invoices card does', () => {
+    const summary = summarizeInvoice(
+      invoice({ annotations: { 'openmeter.miloapis.com/stripeInvoiceNumber': '1042-0003' } }),
+      now
+    );
+    expect(summary.number).toBe('1042-0003');
+    expect(summary.name).toBe('acme-2026-10-abc');
+    expect(summary.creditsApplied).toBe('20.00');
+  });
+
+  it("falls back to the invoice's own number, and has none before it is issued", () => {
+    expect(summarizeInvoice(invoice({ number: '1042-0004' }), now).number).toBe('1042-0004');
+    expect(summarizeInvoice(invoice({}), now).number).toBeNull();
+  });
+});
+
 describe('summarizeArrangement', () => {
   it('keeps the terms and whether they are in effect', () => {
     const arrangement = {
@@ -130,32 +173,53 @@ describe('summarizeApplication', () => {
 });
 
 describe('summarizeEntitlement', () => {
-  it('reports a contract with its billing day and any waiting change', () => {
-    const entitlement = {
-      metadata: { annotations: { 'openmeter.miloapis.com/offerChangeAt': '2026-12-03T00:00:00Z' } },
+  /** An account on an offer of its own since 3 November, billed on `invoiceDay` if set. */
+  const ownOfferEntitlement = (invoiceDay?: number) =>
+    ({
       spec: {
         billingAccountRef: { name: 'acme' },
         offerRef: { name: 'contract-acme-1' },
-        contract: { startsAt: '2026-11-03T00:00:00Z' },
+        ...(invoiceDay ? { invoiceDay } : {}),
       },
-    } as unknown as ComMiloapisBillingV1Alpha1BillingEntitlement;
-    expect(summarizeEntitlement(entitlement, null, now)).toMatchObject({
+      status: {
+        offers: [
+          { name: 'payg', from: '2026-09-01T00:00:00Z' },
+          { name: 'contract-acme-1', from: '2026-11-03T00:00:00Z' },
+        ],
+      },
+    }) as unknown as ComMiloapisBillingV1Alpha1BillingEntitlement;
+  const account = {
+    spec: { paymentTerms: { invoiceDayOfMonth: 15 } },
+  } as unknown as ComMiloapisBillingV1Alpha1BillingAccount;
+
+  it("reports an offer of the account's own with when it started and its billing day", () => {
+    expect(summarizeEntitlement(ownOfferEntitlement(), null, undefined, now)).toMatchObject({
       offerName: 'contract-acme-1',
       contract: {
-        startsAt: '2026-11-03T00:00:00Z',
+        startsAt: '2026-11-03T00:00:00.000Z',
         started: true,
-        billingDay: 3,
-        offerChangeAt: '2026-12-03T00:00:00Z',
+        // The standard terms invoice on the 1st.
+        billingDay: 1,
+        billingDayBasis: 'InvoiceDay',
       },
     });
+  });
+
+  it("bills on the account's invoice day, or a day of its own", () => {
+    expect(summarizeEntitlement(ownOfferEntitlement(), null, account, now)?.contract).toMatchObject(
+      { billingDay: 15, billingDayBasis: 'InvoiceDay' }
+    );
+    expect(
+      summarizeEntitlement(ownOfferEntitlement(20), null, account, now)?.contract
+    ).toMatchObject({ billingDay: 20, billingDayBasis: 'DayOfMonth' });
   });
 
   it('has no contract for a pay-as-you-go account, and nothing without an entitlement', () => {
     const entitlement = {
       spec: { billingAccountRef: { name: 'acme' }, offerRef: { name: 'payg' } },
     } as ComMiloapisBillingV1Alpha1BillingEntitlement;
-    expect(summarizeEntitlement(entitlement, null, now)?.contract).toBeNull();
-    expect(summarizeEntitlement(undefined, null, now)).toBeNull();
+    expect(summarizeEntitlement(entitlement, null, undefined, now)?.contract).toBeNull();
+    expect(summarizeEntitlement(undefined, null, undefined, now)).toBeNull();
   });
 });
 
@@ -232,5 +296,1121 @@ describe('summarizeUsage', () => {
     expect(summary.cycleLabel).toBe('Nov 1 – Nov 30');
     expect(summary.meters.map((m) => m.label)).toEqual(['Egress', 'vCPU']);
     expect(summary.spend).toEqual({ amount: 12.5, currency: 'USD' });
+  });
+
+  it('keeps what usage costs before discounts, and the discount', () => {
+    const spend = { amount: 0, beforeDiscounts: 412.3, discount: 412.3, currency: 'USD' };
+    const dashboard = {
+      selectedProject: 'all',
+      selectedBillingCycle: 'current',
+      billingCycles: [],
+      usage: {
+        status: 'ok',
+        days: 30,
+        spend,
+        meters: [{ meterDefinition: 'a', label: 'vCPU', values: [], total: 100, spend }],
+      },
+    } as unknown as OrgUsageDashboardData;
+    const summary = summarizeUsage(dashboard);
+    expect(summary.spend).toEqual(spend);
+    // Fully discounted usage is still usage.
+    expect(summary.meters).toEqual([
+      { label: 'vCPU', service: null, total: 100, unit: null, spend },
+    ]);
+  });
+});
+
+// ─── Contracts ───────────────────────────────────────────────────────────────
+
+const contractOffer = (overrides: Partial<NonNullable<Offer['spec']>> = {}): Offer =>
+  ({
+    metadata: { name: 'contract-acme-1', creationTimestamp: '2026-10-20T00:00:00Z' },
+    spec: {
+      launchStage: 'GA',
+      chargeTypes: ['OneTime', 'Recurring', 'Usage'],
+      servicePricings: [
+        {
+          name: 'fee-setup',
+          servicePeriod: { start: '2026-11-10', end: '2026-11-10' },
+          spec: {
+            chargeType: 'OneTime',
+            currency: 'USD',
+            displayName: 'Setup fee',
+            amount: '1500.00',
+            sku: 'DC-SETUP',
+          },
+        },
+        {
+          name: 'fee-ports',
+          quantity: 4,
+          discount: { percentage: 25 },
+          billingTiming: 'InArrears',
+          periods: 12,
+          spec: {
+            chargeType: 'Recurring',
+            currency: 'USD',
+            displayName: 'Cross connect',
+            amount: '300.00',
+            pricingUnit: 'port',
+            interval: 'monthly',
+          },
+        },
+        {
+          name: 'fee-support',
+          billingTiming: 'InAdvance',
+          spec: {
+            chargeType: 'Recurring',
+            currency: 'USD',
+            displayName: 'Support',
+            amount: '6000.00',
+            interval: 'annual',
+          },
+        },
+      ],
+      ...overrides,
+    },
+  }) as unknown as Offer;
+
+const contractAccount = (
+  status: Record<string, unknown> = {},
+  spec: Record<string, unknown> = {}
+): BillingAccount =>
+  ({
+    metadata: { name: 'acme', namespace: 'organization-org-acme' },
+    spec: { currencyCode: 'USD', paymentTerms: { netDays: 30 }, ...spec },
+    status: { phase: 'Ready', ...status },
+  }) as unknown as BillingAccount;
+
+/**
+ * An account on an offer of its own from `startsAt`, billed on a day of its
+ * own (`invoiceDay`) or, without one, on the account's invoice day.
+ */
+const contractEntitlement = ({
+  startsAt,
+  invoiceDay,
+}: {
+  startsAt: string;
+  invoiceDay?: number;
+}): BillingEntitlement =>
+  ({
+    metadata: { name: 'acme-contract' },
+    spec: {
+      billingAccountRef: { name: 'acme' },
+      offerRef: { name: 'contract-acme-1' },
+      ...(invoiceDay ? { invoiceDay } : {}),
+    },
+    status: { offers: [{ name: 'contract-acme-1', from: startsAt }] },
+  }) as unknown as BillingEntitlement;
+
+describe('summarizeContract', () => {
+  const entitlement = contractEntitlement({ startsAt: '2026-11-03T00:00:00Z', invoiceDay: 3 });
+
+  it('is null without a contract', () => {
+    const payg = {
+      spec: { billingAccountRef: { name: 'acme' }, offerRef: { name: 'payg' } },
+    } as BillingEntitlement;
+    const account = contractAccount();
+    expect(summarizeContract({ account, entitlement: payg, offer: null, now })).toBeNull();
+    expect(summarizeContract({ account, entitlement: undefined, offer: null, now })).toBeNull();
+  });
+
+  it('lists the fees as the contract card does', () => {
+    const contract = summarizeContract({
+      account: contractAccount(),
+      entitlement,
+      offer: contractOffer(),
+      now,
+    });
+    expect(contract).toMatchObject({
+      startsAt: '2026-11-03T00:00:00.000Z',
+      started: true,
+      billingDay: 3,
+      billingDayBasis: 'DayOfMonth',
+      currency: 'USD',
+      usageBilled: true,
+      offerDiscountPercent: null,
+      // 4 × $300 less 25% a month; $6,000 a year.
+      recurring: { monthly: 900, quarterly: 0, annual: 6000 },
+      moreFees: 0,
+    });
+    expect(contract?.fees).toEqual([
+      {
+        name: 'Setup fee',
+        chargeType: 'OneTime',
+        alreadyCharged: true,
+        total: 1500,
+        unitAmount: 1500,
+        quantity: 1,
+        supplyDate: { start: '2026-11-10', end: '2026-11-10' },
+        sku: 'DC-SETUP',
+      },
+      {
+        name: 'Cross connect',
+        chargeType: 'Recurring',
+        total: 900,
+        unitAmount: 300,
+        quantity: 4,
+        pricingUnit: 'port',
+        discountPercent: 25,
+        totalBeforeDiscount: 1200,
+        interval: 'monthly',
+        billingTiming: 'InArrears',
+        periods: 12,
+        endsAt: '2027-11-03',
+      },
+      {
+        name: 'Support',
+        chargeType: 'Recurring',
+        total: 6000,
+        unitAmount: 6000,
+        quantity: 1,
+        interval: 'annual',
+        billingTiming: 'InAdvance',
+        periods: null,
+        endsAt: null,
+      },
+    ]);
+  });
+
+  it('lists the next invoice and the ones that differ from the monthly run', () => {
+    const contract = summarizeContract({
+      account: contractAccount(),
+      entitlement,
+      offer: contractOffer(),
+      now,
+    });
+    // Next: Dec 3, the first month of the fee billed in arrears, due in 30 days.
+    expect(contract?.upcomingInvoices?.[0]).toEqual({
+      date: '2026-12-03',
+      dueDate: '2027-01-02',
+      total: 900,
+      plusUsage: true,
+      charges: [
+        { name: 'Cross connect', total: 900, periodStart: '2026-11-03', periodEnd: '2026-12-03' },
+      ],
+      moreCharges: 0,
+    });
+    // Then the annual fee's renewal: billed on a set day, it renews in January.
+    expect(contract?.upcomingInvoices?.[1]).toMatchObject({
+      date: '2027-01-03',
+      total: 6900,
+      charges: [{ name: 'Cross connect' }, { name: 'Support' }],
+    });
+    expect(contract?.upcomingInvoices).toHaveLength(2);
+    // Twelve invoices in the contract's first 12 months, ten of them the monthly run.
+    expect(contract?.otherUpcomingInvoices).toBe(10);
+    expect(contract?.scheduleThrough).toBe('2027-11-03');
+  });
+
+  it('still lists invoices for a contract past its first year', () => {
+    // Fifteen months in: the fee with twelve periods has ended.
+    const later = new Date('2028-02-01T00:00:00Z');
+    const contract = summarizeContract({
+      account: contractAccount(),
+      entitlement,
+      offer: contractOffer(),
+      now: later,
+    });
+    // Next: Feb 3, with only usage on it.
+    expect(contract?.upcomingInvoices?.[0]).toEqual({
+      date: '2028-02-03',
+      dueDate: '2028-03-04',
+      total: 0,
+      plusUsage: true,
+      charges: [],
+      moreCharges: 0,
+    });
+    // Then the annual fee's next renewal.
+    expect(contract?.upcomingInvoices?.[1]).toMatchObject({
+      date: '2029-01-03',
+      total: 6000,
+      charges: [{ name: 'Support', periodStart: '2029-01-03', periodEnd: '2030-01-03' }],
+    });
+    expect(contract?.upcomingInvoices).toHaveLength(2);
+    // A year of invoices from now, however old the contract is.
+    expect(contract?.otherUpcomingInvoices).toBe(11);
+    expect(contract?.scheduleThrough).toBe('2029-02-03');
+  });
+
+  it('leaves a fee whose last period is over out of the recurring totals', () => {
+    const running = summarizeContract({
+      account: contractAccount(),
+      entitlement,
+      offer: contractOffer(),
+      now: new Date('2027-11-02T00:00:00Z'),
+    });
+    expect(running).toMatchObject({ recurring: { monthly: 900, quarterly: 0, annual: 6000 } });
+    expect(running?.fees?.[1]).not.toHaveProperty('ended');
+
+    // Its twelve periods end on Nov 3, 2027.
+    const over = summarizeContract({
+      account: contractAccount(),
+      entitlement,
+      offer: contractOffer(),
+      now: new Date('2027-11-03T00:00:00Z'),
+    });
+    expect(over).toMatchObject({ recurring: { monthly: 0, quarterly: 0, annual: 6000 } });
+    // Still listed, so staff can see what the contract used to charge.
+    expect(over?.fees?.[1]).toMatchObject({
+      name: 'Cross connect',
+      ended: true,
+      endsAt: '2027-11-03',
+    });
+    expect(over?.fees?.[2]).not.toHaveProperty('ended');
+  });
+
+  it("bills on the account's invoice day without a day of its own", () => {
+    const contract = summarizeContract({
+      account: contractAccount({}, { paymentTerms: { netDays: 30, invoiceDayOfMonth: 15 } }),
+      entitlement: contractEntitlement({ startsAt: '2026-11-03T00:00:00Z' }),
+      offer: contractOffer(),
+      now,
+    });
+    expect(contract).toMatchObject({ billingDay: 15, billingDayBasis: 'InvoiceDay' });
+    // The twelve periods are counted from the first billing date, Nov 15.
+    expect(contract?.fees?.[1]).toMatchObject({ endsAt: '2027-11-15' });
+    expect(contract?.upcomingInvoices?.[0]?.date).toBe('2026-12-15');
+  });
+
+  it("leaves the fees and schedule out when the offer couldn't be read", () => {
+    const account = contractAccount();
+    expect(summarizeContract({ account, entitlement, offer: null, now })).toMatchObject({
+      fees: null,
+      usageBilled: null,
+      // Unknown, not none.
+      upcomingInvoices: null,
+      otherUpcomingInvoices: null,
+      scheduleThrough: null,
+    });
+  });
+});
+
+describe('summarizeContractDraft', () => {
+  const draft = (annotations: Record<string, string> = {}) =>
+    ({
+      ...contractOffer({ launchStage: 'Draft' }),
+      metadata: {
+        name: 'contract-acme-draft',
+        creationTimestamp: '2026-11-19T09:00:00Z',
+        labels: { 'billing.miloapis.com/contract-billing-account': 'acme' },
+        annotations,
+      },
+    }) as unknown as Offer;
+
+  it('is a new offer for an account without its own', () => {
+    const summary = summarizeContractDraft({
+      draft: draft({ 'billing.miloapis.com/contract-starts-at': '2026-12-01T00:00:00Z' }),
+      hasPrices: true,
+      account: contractAccount(),
+      entitlement: undefined,
+      now,
+    });
+    expect(summary).toMatchObject({
+      name: 'contract-acme-draft',
+      kind: 'NewOffer',
+      savedAt: '2026-11-19T09:00:00Z',
+      appliesFrom: '2026-12-01T00:00:00.000Z',
+      publishProblem: null,
+      recurring: { monthly: 900, annual: 6000 },
+    });
+    // Nothing is charged yet, and the fee's periods run from the draft's start.
+    expect(summary.fees?.[0]).not.toHaveProperty('alreadyCharged');
+    expect(summary.fees?.[1]).toMatchObject({ endsAt: '2027-12-01' });
+  });
+
+  it('says why a draft cannot be published as it is', () => {
+    const summary = summarizeContractDraft({
+      draft: draft({ 'billing.miloapis.com/contract-starts-at': '2026-11-01T00:00:00Z' }),
+      hasPrices: true,
+      account: contractAccount(),
+      entitlement: undefined,
+      now,
+    });
+    expect(summary).toMatchObject({ publishProblem: 'from-passed' });
+  });
+
+  it('is a change to the offer once the account has its own, straight away without a day', () => {
+    const summary = summarizeContractDraft({
+      draft: draft(),
+      hasPrices: false,
+      account: contractAccount(),
+      entitlement: contractEntitlement({ startsAt: '2026-11-03T00:00:00Z' }),
+      now,
+    });
+    expect(summary).toMatchObject({
+      kind: 'OfferChange',
+      appliesFrom: null,
+      publishProblem: null,
+      fees: null,
+    });
+  });
+});
+
+// ─── Invoices that haven't gone out ─────────────────────────────────────────
+
+describe('summarizeInvoiceDrafts', () => {
+  const draft = (
+    name: string,
+    spec: Record<string, unknown>,
+    status: Record<string, unknown> = {}
+  ): InvoiceDraft =>
+    ({
+      metadata: { name, generation: 2 },
+      spec: { billingAccountRef: { name: 'acme' }, date: '2027-01-01T00:00:00Z', ...spec },
+      status: { phase: 'Draft', ...status },
+    }) as unknown as InvoiceDraft;
+  const hands = {
+    source: 'Staff',
+    description: 'Remote hands',
+    quantity: '2',
+    unit: 'hr',
+    unitAmount: '150.00',
+    amount: '300.00',
+    discount: '30.00',
+    period: { start: '2026-12-15T00:00:00Z', end: '2026-12-17T00:00:00Z' },
+    addedBy: 'staff@datum.net',
+    note: ' ticket 123 ',
+  };
+
+  it('says what is on the next invoice, and which lines staff added', () => {
+    const { upcoming, separate } = summarizeInvoiceDrafts([
+      draft('acme-2027-01-01', { send: 'OnDate', lines: [hands] }, { total: '270.00' }),
+      draft('acme-2026-12-01', { send: 'OnDate', date: '2026-12-01T00:00:00Z' }, { phase: 'Sent' }),
+    ]);
+    expect(upcoming).toMatchObject({
+      name: 'acme-2027-01-01',
+      date: '2027-01-01T00:00:00Z',
+      total: '270.00',
+      tax: null,
+      lines: [
+        {
+          source: 'Staff',
+          description: 'Remote hands',
+          servicePeriod: { start: '2026-12-15', end: '2026-12-16' },
+          amount: '300.00',
+          discount: '30.00',
+          addedBy: 'staff@datum.net',
+          note: 'ticket 123',
+        },
+      ],
+    });
+    expect(separate).toEqual([]);
+  });
+
+  it('gives a separate invoice its tax, but never for lines that have changed since', () => {
+    const preview = { observedGeneration: 2, tax: '27.00', amountDue: '297.00' };
+    const own = (observedGeneration: number) =>
+      summarizeInvoiceDrafts([
+        draft(
+          'own',
+          { send: 'Manual', lines: [hands], daysUntilDue: 45 },
+          { total: '270.00', preview: { ...preview, observedGeneration } }
+        ),
+      ]);
+    expect(own(2).upcoming).toBeNull();
+    expect(own(2).separate).toMatchObject([
+      { name: 'own', daysUntilDue: 45, tax: '27.00', amountDue: '297.00' },
+    ]);
+    expect(own(1).separate).toMatchObject([{ tax: null, amountDue: null }]);
+  });
+
+  it('says why an invoice is held, and counts what it leaves out', () => {
+    const { held, upcoming } = summarizeInvoiceDrafts([
+      draft(
+        'held',
+        { send: 'OnDate', lines: Array.from({ length: 33 }, () => hands) },
+        { phase: 'Held', holds: [{ check: 'MissingDays', message: 'usage is late' }] }
+      ),
+    ]);
+    expect(upcoming).toBeNull();
+    expect(held).toHaveLength(1);
+    expect(held[0]).toMatchObject({
+      phase: 'Held',
+      heldBecause: ['usage is late'],
+      moreLines: 3,
+    });
+    expect(held[0].lines).toHaveLength(30);
+  });
+});
+
+// ─── Credits ─────────────────────────────────────────────────────────────────
+
+describe('credits', () => {
+  const balance = {
+    status: {
+      retrievedAt: '2026-11-20T09:00:00Z',
+      currency: 'USD',
+      balance: { creditRemaining: '130.00', amountOwed: '75.00' },
+      forecast: {
+        periodStart: '2026-11-01T00:00:00Z',
+        periodEnd: '2026-12-01T00:00:00Z',
+        estimatedSpend: '60.00',
+        estimatedCreditUsed: '60.00',
+        estimatedAmountDue: '0.00',
+        estimatedCreditRemaining: '70.00',
+      },
+      grants: [{ name: 'signup-credit', amount: '100.00', used: '20.00', remaining: '80.00' }],
+    },
+  };
+  const grant = (name: string, extra: Record<string, unknown> = {}) =>
+    ({
+      metadata: { name, creationTimestamp: '2026-10-01T00:00:00Z', ...extra },
+      spec: {
+        billingAccountRef: { name: 'acme' },
+        amount: '100.00',
+        currency: 'USD',
+        reason: 'Promotional',
+        description: 'Welcome credit',
+        voided: false,
+      },
+      status: { phase: 'Active', expiresAt: '2027-01-01T00:00:00Z' },
+    }) as unknown as ComMiloapisBillingV1Alpha1CreditGrant;
+
+  it('reports the posted balance and the forecast of the current period', () => {
+    expect(summarizeBalance(balance)).toEqual({
+      retrievedAt: '2026-11-20T09:00:00Z',
+      currency: 'USD',
+      creditRemaining: '130.00',
+      amountOwed: '75.00',
+      forecast: {
+        periodStart: '2026-11-01T00:00:00Z',
+        periodEnd: '2026-12-01T00:00:00Z',
+        estimatedSpend: '60.00',
+        estimatedCreditUsed: '60.00',
+        estimatedAmountDue: '0.00',
+        estimatedCreditRemaining: '70.00',
+      },
+    });
+    expect(summarizeBalance({})).toMatchObject({ creditRemaining: null, forecast: null });
+  });
+
+  it("lists grants newest first, with what's left of each when the balance is served", () => {
+    const grants = [
+      grant('signup-credit', {
+        labels: { 'services.miloapis.com/credit-grant-default': 'true' },
+      }),
+      grant('goodwill', { creationTimestamp: '2026-11-05T00:00:00Z' }),
+    ];
+    const summary = summarizeCreditGrants(grants, balance);
+    expect(summary).toMatchObject({ grantCount: 2, activeGrantCount: 2, moreGrants: 0 });
+    expect(summary.grants.map((g) => g.name)).toEqual(['goodwill', 'signup-credit']);
+    expect(summary.grants[1]).toEqual({
+      name: 'signup-credit',
+      amount: '100.00',
+      currency: 'USD',
+      reason: 'Promotional',
+      description: 'Welcome credit',
+      phase: 'Active',
+      voided: false,
+      signupCredit: true,
+      grantedAt: '2026-10-01T00:00:00Z',
+      effectiveAt: null,
+      expiresAt: '2027-01-01T00:00:00Z',
+      used: '20.00',
+      remaining: '80.00',
+      services: null,
+    });
+    // Without the balance or a status, what's left isn't known.
+    expect(summarizeCreditGrants(grants, null).grants[1]).toMatchObject({
+      used: null,
+      remaining: null,
+    });
+  });
+});
+
+// ─── Activity ────────────────────────────────────────────────────────────────
+
+describe('billing activity', () => {
+  it("filters as the account's Activity page does", () => {
+    expect(billingActivityFilter('org-acme')).toBe(
+      'spec.resource.apiGroup == "billing.miloapis.com" && spec.resource.namespace == "organization-org-acme"'
+    );
+    expect(billingActivityFilter('a"b')).toContain('"organization-a\\"b"');
+  });
+
+  it('keeps the sentence, who and what, and clips long changes', () => {
+    const activity = {
+      metadata: { name: 'a1', creationTimestamp: '2026-11-19T14:02:00Z' },
+      spec: {
+        summary: 'Invoice 1042-0003 for acme is past due',
+        changeSource: 'system',
+        actor: { type: 'controller', name: 'stripe-provider' },
+        resource: { apiGroup: 'billing.miloapis.com', kind: 'Invoice', name: 'acme-2026-10-abc' },
+        changes: Array.from({ length: 6 }, (_, i) => ({
+          field: `spec.f${i}`,
+          old: 'x'.repeat(300),
+          new: 'y',
+        })),
+      },
+    } as unknown as ComMiloapisGoActivityPkgApisActivityV1Alpha1Activity;
+    const summary = summarizeBillingActivity(activity);
+    expect(summary).toMatchObject({
+      time: '2026-11-19T14:02:00Z',
+      summary: 'Invoice 1042-0003 for acme is past due',
+      actor: 'stripe-provider',
+      source: 'system',
+      kind: 'Invoice',
+      name: 'acme-2026-10-abc',
+      moreChanges: 2,
+    });
+    expect(summary.changes).toHaveLength(4);
+    expect(summary.changes?.[0].old).toHaveLength(121);
+    expect(summary.changes?.[0].new).toBe('y');
+  });
+
+  it("prefers a person's name, and leaves changes out when there are none", () => {
+    const activity = {
+      spec: {
+        summary: 'Sam granted payment terms to acme',
+        changeSource: 'human',
+        actor: { type: 'user', name: 'u-1', email: 'sam@datum.net', displayName: 'Sam Lee' },
+        resource: { kind: 'BillingArrangement', name: 'acme-terms' },
+      },
+    } as unknown as ComMiloapisGoActivityPkgApisActivityV1Alpha1Activity;
+    const summary = summarizeBillingActivity(activity);
+    expect(summary.actor).toBe('Sam Lee');
+    expect(summary).not.toHaveProperty('changes');
+  });
+});
+
+// ─── Attention ───────────────────────────────────────────────────────────────
+
+const cardAccount = (
+  name: string,
+  status: Record<string, unknown> = {},
+  spec: Record<string, unknown> = {}
+): BillingAccount =>
+  ({
+    metadata: { name, namespace: `organization-org-${name}` },
+    spec: {
+      currencyCode: 'USD',
+      defaultPaymentMethodRef: { name: 'primary' },
+      contactInfo: { email: 'a@example.com', name: 'A' },
+      ...spec,
+    },
+    status: {
+      phase: 'Ready',
+      linkedProjectsCount: 1,
+      conditions: [{ type: 'PaymentReady', status: 'True', reason: 'PaymentMethodReady' }],
+      ...status,
+    },
+  }) as unknown as BillingAccount;
+
+const cardFor = (accountName: string, status: Record<string, unknown> = {}) =>
+  ({
+    metadata: { name: 'primary', namespace: `organization-org-${accountName}` },
+    spec: { billingAccountRef: { name: accountName } },
+    status: {
+      phase: 'Active',
+      details: {
+        type: 'card',
+        card: { brand: 'visa', last4: '4242', expiryMonth: 2, expiryYear: 2029 },
+      },
+      ...status,
+    },
+  }) as unknown as ComMiloapisBillingV1Alpha1PaymentMethod;
+
+const invoiceFor = (accountName: string, name: string, status: Record<string, unknown>) =>
+  ({
+    metadata: { name, namespace: `organization-org-${accountName}` },
+    spec: {
+      billingAccountRef: { name: accountName },
+      period: { start: '2026-10-01T00:00:00Z', end: '2026-10-31T00:00:00Z' },
+    },
+    status,
+  }) as unknown as Invoice;
+
+const pastDue = (accountName: string, name: string, amount: string, dueDate: string) =>
+  invoiceFor(accountName, name, {
+    phase: 'PastDue',
+    currencyCode: 'USD',
+    total: amount,
+    amountDue: amount,
+    dueDate,
+  });
+
+const entitlementFor = (accountName: string) =>
+  ({
+    metadata: { namespace: `organization-org-${accountName}` },
+    spec: { billingAccountRef: { name: accountName }, offerRef: { name: 'payg' } },
+  }) as unknown as BillingEntitlement;
+
+describe('summarizeAccountAttention', () => {
+  it('rolls every past-due invoice into one issue, and names the checks it could not run', () => {
+    const attention = summarizeAccountAttention({
+      account: cardAccount('acme', {
+        paymentArrangement: { name: 't', type: 'Invoice', invoice: { creditLimit: '5000' } },
+      }),
+      invoices: [
+        pastDue('acme', 'i1', '100.00', '2026-11-10T00:00:00Z'),
+        pastDue('acme', 'i2', '250.00', '2026-10-21T00:00:00Z'),
+      ],
+      paymentMethods: [cardFor('acme')],
+      entitlement: entitlementFor('acme'),
+      now,
+    });
+    expect(attention.issues).toEqual([
+      {
+        key: 'invoicePastDue',
+        severity: 'error',
+        invoiceCount: 2,
+        amount: 350,
+        currency: 'USD',
+        maxDaysOverdue: 30,
+      },
+    ]);
+    // Both read usage, which the tools don't load.
+    expect(attention.notChecked).toEqual(['creditLimit', 'usageSpike']);
+  });
+
+  it('leaves a check out, rather than passing it, when its list could not be read', () => {
+    const attention = summarizeAccountAttention({ account: cardAccount('acme'), now });
+    expect(attention.issues).toEqual([]);
+    expect(attention.notChecked).toEqual(
+      expect.arrayContaining(['invoicePastDue', 'paymentMethod', 'cardExpiry', 'offer'])
+    );
+  });
+
+  it('adds payment terms about to end', () => {
+    const attention = summarizeAccountAttention({
+      account: cardAccount('acme', {
+        conditions: [{ type: 'PaymentReady', status: 'True', reason: 'InvoiceTerms' }],
+        paymentArrangement: { name: 't', type: 'Invoice', endsAt: '2026-12-05T00:00:00Z' },
+      }),
+      invoices: [],
+      paymentMethods: [],
+      entitlement: entitlementFor('acme'),
+      now,
+    });
+    expect(attention.issues).toEqual([
+      { key: 'paymentTermsEnding', severity: 'info', endsAt: '2026-12-05T00:00:00Z' },
+    ]);
+  });
+
+  it('ignores terms ending later or already over', () => {
+    const account = (endsAt: string) =>
+      cardAccount('acme', {
+        conditions: [{ type: 'PaymentReady', status: 'True', reason: 'InvoiceTerms' }],
+        paymentArrangement: { name: 't', type: 'Invoice', endsAt },
+      });
+    const issuesFor = (endsAt: string) =>
+      summarizeAccountAttention({
+        account: account(endsAt),
+        invoices: [],
+        paymentMethods: [],
+        entitlement: entitlementFor('acme'),
+        now,
+      }).issues;
+    expect(issuesFor('2027-03-01T00:00:00Z')).toEqual([]);
+    expect(issuesFor('2026-11-01T00:00:00Z')).toEqual([]);
+  });
+
+  it('flags a missing card on any account, unless card checks need projects', () => {
+    const inputs = {
+      account: cardAccount('idle', { linkedProjectsCount: 0 }),
+      invoices: [],
+      paymentMethods: [],
+      entitlement: entitlementFor('idle'),
+      now,
+    };
+    expect(summarizeAccountAttention(inputs).issues).toEqual([
+      { key: 'paymentMethod', severity: 'error', reason: 'missing' },
+    ]);
+    expect(summarizeAccountAttention(inputs, { cardChecksNeedProjects: true }).issues).toEqual([]);
+  });
+});
+
+describe('summarizeFleetAttention', () => {
+  const fleet = (minSeverity?: 'error' | 'warning' | 'info') =>
+    summarizeFleetAttention({
+      accounts: [
+        cardAccount('healthy'),
+        cardAccount('small-debt'),
+        cardAccount('big-debt'),
+        // No card, but nothing to bill.
+        cardAccount('idle', { linkedProjectsCount: 0 }),
+        cardAccount('no-card'),
+        cardAccount('archived', { phase: 'Archived' }),
+        // A business with no tax ID: worth knowing, not worth a list.
+        cardAccount('no-tax-id', {}, { contactInfo: { email: 'a@b.c', businessName: 'Acme' } }),
+        cardAccount('no-offer'),
+      ],
+      invoices: [
+        pastDue('small-debt', 'i1', '40.00', '2026-11-10T00:00:00Z'),
+        pastDue('big-debt', 'i2', '900.00', '2026-11-10T00:00:00Z'),
+        pastDue('archived', 'i3', '10.00', '2026-11-10T00:00:00Z'),
+        // A leftover from the provider before OpenMeter, which nothing updates.
+        {
+          ...pastDue('healthy', 'i4', '5000.00', '2026-01-10T00:00:00Z'),
+          metadata: {
+            name: 'i4',
+            namespace: 'organization-org-healthy',
+            annotations: { 'amberflo.billing.miloapis.com/invoiceKey': 'k' },
+          },
+        } as Invoice,
+      ],
+      paymentMethods: [
+        'healthy',
+        'small-debt',
+        'big-debt',
+        'archived',
+        'no-tax-id',
+        'no-offer',
+      ].map((name) => cardFor(name)),
+      entitlements: [
+        'healthy',
+        'small-debt',
+        'big-debt',
+        'idle',
+        'no-card',
+        'archived',
+        'no-tax-id',
+      ].map(entitlementFor),
+      invoicesComplete: true,
+      now,
+      minSeverity,
+    });
+
+  it('lists the accounts with something wrong, worst and most owed first', () => {
+    const summary = fleet();
+    expect(summary).toMatchObject({
+      checkedAccounts: 7,
+      flaggedAccounts: 4,
+      minSeverity: 'warning',
+      byIssue: { invoicePastDue: 2, paymentMethod: 1, offer: 1, taxId: 1 },
+      moreAccounts: 0,
+      // Usage isn't loaded, so its check ran for no account.
+      notChecked: { usageSpike: 7 },
+      invoicesComplete: true,
+    });
+    expect(summary.accounts.map((a) => a.billingAccountName)).toEqual([
+      'big-debt',
+      'small-debt',
+      'no-card',
+      'no-offer',
+    ]);
+    expect(summary.accounts[0]).toEqual({
+      orgName: 'org-big-debt',
+      billingAccountName: 'big-debt',
+      displayName: 'A',
+      phase: 'Ready',
+      linkedProjects: 1,
+      issues: [
+        {
+          key: 'invoicePastDue',
+          severity: 'error',
+          invoiceCount: 1,
+          amount: 900,
+          currency: 'USD',
+          maxDaysOverdue: 10,
+        },
+      ],
+      notChecked: ['usageSpike'],
+      url: '/customers/billing-accounts/org-big-debt/big-debt',
+    });
+  });
+
+  it('narrows to errors, or widens to things worth knowing', () => {
+    expect(fleet('error').accounts.map((a) => a.billingAccountName)).toEqual([
+      'big-debt',
+      'small-debt',
+      'no-card',
+    ]);
+    expect(fleet('info').accounts.map((a) => a.billingAccountName)).toContain('no-tax-id');
+  });
+
+  it("skips the offer check when entitlements couldn't be read, and says the invoices were partial", () => {
+    const summary = summarizeFleetAttention({
+      accounts: [cardAccount('no-offer')],
+      invoices: [],
+      paymentMethods: [cardFor('no-offer')],
+      entitlements: undefined,
+      invoicesComplete: false,
+      now,
+    });
+    expect(summary.flaggedAccounts).toBe(0);
+    expect(summary.notChecked).toMatchObject({ offer: 1 });
+    expect(summary.invoicesComplete).toBe(false);
+  });
+
+  describe('when a list stopped before its end', () => {
+    // Each owes money, so each is listed whatever its card or offer says.
+    const debt = (name: string) => pastDue(name, `${name}-i1`, '100.00', '2026-11-10T00:00:00Z');
+    const partial = (overrides: Partial<Parameters<typeof summarizeFleetAttention>[0]> = {}) =>
+      summarizeFleetAttention({
+        // "later-page" has a card and an offer, but neither record was read.
+        accounts: [cardAccount('seen'), cardAccount('later-page')],
+        invoices: [debt('seen'), debt('later-page')],
+        paymentMethods: [cardFor('seen')],
+        entitlements: [entitlementFor('seen')],
+        invoicesComplete: true,
+        now,
+        ...overrides,
+      });
+    const row = (summary: ReturnType<typeof partial>, name: string) =>
+      summary.accounts.find((account) => account.billingAccountName === name);
+    const keys = (summary: ReturnType<typeof partial>, name: string) =>
+      row(summary, name)?.issues.map((issue) => issue.key);
+
+    it('reports a missing card and a missing offer from lists read to their end', () => {
+      const summary = partial();
+      expect(keys(summary, 'later-page')).toEqual(['invoicePastDue', 'paymentMethod', 'offer']);
+      expect(row(summary, 'later-page')?.notChecked).toEqual(['usageSpike']);
+      expect(summary.byIssue).toMatchObject({ paymentMethod: 1, offer: 1 });
+    });
+
+    it("doesn't call a card missing when the payment method list was cut short", () => {
+      const summary = partial({ paymentMethodsComplete: false });
+      // No card was read for it, which isn't the same as it having none.
+      expect(keys(summary, 'later-page')).toEqual(['invoicePastDue', 'offer']);
+      expect(row(summary, 'later-page')?.notChecked).toEqual([
+        'paymentMethod',
+        'cardExpiry',
+        'usageSpike',
+      ]);
+      expect(summary.byIssue).not.toHaveProperty('paymentMethod');
+      expect(summary.notChecked).toMatchObject({ paymentMethod: 1, cardExpiry: 1 });
+      // The account whose default card was read is still checked.
+      expect(row(summary, 'seen')?.notChecked).toEqual(['usageSpike']);
+    });
+
+    it("doesn't call an offer missing when the entitlement list was cut short", () => {
+      const summary = partial({ entitlementsComplete: false });
+      expect(keys(summary, 'later-page')).toEqual(['invoicePastDue', 'paymentMethod']);
+      expect(row(summary, 'later-page')?.notChecked).toEqual(['usageSpike', 'offer']);
+      expect(summary.byIssue).not.toHaveProperty('offer');
+      expect(summary.notChecked).toMatchObject({ offer: 1 });
+      expect(row(summary, 'seen')?.notChecked).toEqual(['usageSpike']);
+    });
+
+    it("leaves an account off the list when all that's wrong with it can't be confirmed", () => {
+      const summary = partial({
+        invoices: [],
+        paymentMethodsComplete: false,
+        entitlementsComplete: false,
+      });
+      expect(summary.flaggedAccounts).toBe(0);
+      expect(summary.notChecked).toEqual({
+        usageSpike: 2,
+        paymentMethod: 1,
+        cardExpiry: 1,
+        offer: 1,
+      });
+    });
+
+    it('still reports a default card that was read and has failed', () => {
+      const summary = partial({
+        paymentMethods: [cardFor('seen', { phase: 'Failed', failureMessage: 'Card declined' })],
+        paymentMethodsComplete: false,
+      });
+      expect(keys(summary, 'seen')).toEqual(['invoicePastDue', 'paymentMethod']);
+      expect(row(summary, 'seen')?.issues[1]).toMatchObject({ reason: 'failed' });
+    });
+
+    it("doesn't trust a card that isn't the account's default, from a list cut short", () => {
+      // The only card read is a spare that failed; the default wasn't read.
+      const spare = {
+        ...cardFor('seen', { phase: 'Failed' }),
+        metadata: { name: 'spare', namespace: 'organization-org-seen' },
+      } as ComMiloapisBillingV1Alpha1PaymentMethod;
+      const cutShort = partial({ paymentMethods: [spare], paymentMethodsComplete: false });
+      expect(keys(cutShort, 'seen')).toEqual(['invoicePastDue']);
+      expect(row(cutShort, 'seen')?.notChecked).toEqual(
+        expect.arrayContaining(['paymentMethod', 'cardExpiry'])
+      );
+      // Read to its end, the same list says it's the account's only card.
+      const whole = partial({ paymentMethods: [spare] });
+      expect(keys(whole, 'seen')).toEqual(['invoicePastDue', 'paymentMethod']);
+    });
+
+    it("doesn't count card checks as unrun for an account that funds no project", () => {
+      const summary = partial({
+        accounts: [cardAccount('later-page', { linkedProjectsCount: 0 })],
+        paymentMethodsComplete: false,
+      });
+      expect(row(summary, 'later-page')?.notChecked).toEqual(['usageSpike']);
+    });
+  });
+});
+
+describe('unusual invoices from part of the invoice list', () => {
+  const invoices = [
+    ...['a', 'b', 'c'].map((name) =>
+      invoiceFor('acme', name, { phase: 'Paid', total: '10.00', amountPaid: '10.00' })
+    ),
+    invoiceFor('acme', 'huge', { phase: 'Paid', total: '5000.00', amountPaid: '5000.00' }),
+  ];
+  const attention = (invoicesComplete: boolean) =>
+    summarizeAccountAttention({
+      account: cardAccount('acme'),
+      invoices,
+      paymentMethods: [cardFor('acme')],
+      entitlement: entitlementFor('acme'),
+      invoicesComplete,
+      now,
+    });
+
+  it('flags one against the rest when every invoice was read', () => {
+    expect(attention(true).issues.map((issue) => issue.key)).toEqual(['invoiceUnusual']);
+  });
+
+  it("doesn't compare against a baseline it only read part of", () => {
+    const partial = attention(false);
+    expect(partial.issues).toEqual([]);
+    expect(partial.notChecked).toContain('invoiceUnusual');
+    expect(partial.incomplete).not.toContain('invoiceUnusual');
+  });
+});
+
+// ─── Fleet contracts ─────────────────────────────────────────────────────────
+
+describe('summarizeOrganizationOverview', () => {
+  const binding = (project: string, accountName: string) =>
+    ({
+      metadata: { name: `${project}-binding` },
+      spec: { projectRef: { name: project }, billingAccountRef: { name: accountName } },
+      status: { phase: 'Active' },
+    }) as any;
+
+  const projects = [
+    { name: 'web', displayName: 'Website' },
+    { name: 'api', displayName: 'API' },
+    { name: 'lab', displayName: 'Lab' },
+  ];
+
+  const overview = (overrides: Partial<Parameters<typeof summarizeOrganizationOverview>[0]> = {}) =>
+    summarizeOrganizationOverview({
+      orgName: 'org-acme',
+      accounts: [
+        cardAccount('main'),
+        cardAccount('debt'),
+        cardAccount('old', { phase: 'Archived' }),
+      ],
+      bindings: [binding('web', 'main'), binding('api', 'debt')],
+      paymentMethods: [cardFor('main'), cardFor('debt')],
+      entitlements: [entitlementFor('main'), entitlementFor('debt')],
+      offers: new Map([
+        [
+          'payg',
+          {
+            metadata: {
+              name: 'payg',
+              annotations: { 'kubernetes.io/display-name': 'Pay as you go' },
+            },
+          } as any,
+        ],
+      ]),
+      invoices: [pastDue('debt', 'i1', '300.00', '2026-11-01T00:00:00Z')],
+      projects,
+      now,
+      ...overrides,
+    });
+
+  it('summarizes each account that is not archived, with its offer and issues', () => {
+    const summary = overview();
+
+    expect(summary.billingAccounts.map((a) => a.name)).toEqual(['main', 'debt']);
+    expect(summary.archivedAccountCount).toBe(1);
+    const main = summary.billingAccounts[0];
+    expect(main).toMatchObject({
+      phase: 'Ready',
+      linkedProjectCount: 1,
+      offer: { offerName: 'payg', offerDisplayName: 'Pay as you go' },
+      issues: [],
+      url: '/customers/billing-accounts/org-acme/main',
+    });
+    expect(summary.billingAccounts[1].issues[0]).toMatchObject({
+      key: 'invoicePastDue',
+      invoiceCount: 1,
+    });
+  });
+
+  it('maps each project to the account that funds it and flags the rest', () => {
+    const summary = overview();
+
+    expect(summary.projects).toEqual([
+      expect.objectContaining({ name: 'web', billingAccountName: 'main' }),
+      expect.objectContaining({ name: 'api', billingAccountName: 'debt' }),
+      expect.objectContaining({ name: 'lab', billingAccountName: null }),
+    ]);
+    expect(summary.unboundProjectCount).toBe(1);
+  });
+
+  it('lists what needs doing, past due before the gaps it finds', () => {
+    const summary = overview();
+
+    expect(summary.needsAction.map((a) => a.key)).toEqual([
+      'invoicePastDue',
+      'projectsWithoutBillingAccount',
+    ]);
+    expect(summary.needsAction[0]).toMatchObject({
+      billingAccountName: 'debt',
+      billingAccountUrl: '/customers/billing-accounts/org-acme/debt',
+    });
+    expect(summary.needsAction[1]).toMatchObject({ projects: ['lab'] });
+  });
+
+  it('flags an organization with projects and no billing account', () => {
+    const summary = overview({ accounts: [], bindings: [] });
+
+    expect(summary.needsAction).toEqual([
+      { key: 'noBillingAccount', severity: 'warning', projectCount: 3 },
+    ]);
+  });
+
+  it('leaves checks that could not run unchecked rather than passing or failing them', () => {
+    const summary = overview({
+      bindings: undefined,
+      paymentMethods: undefined,
+      entitlements: undefined,
+    });
+
+    expect(summary.notChecked).toEqual(['projectBindings']);
+    expect(summary.unboundProjectCount).toBe(0);
+    expect(summary.needsAction.map((a) => a.key)).toEqual(['invoicePastDue']);
+    expect(summary.billingAccounts[0].notChecked).toEqual(
+      expect.arrayContaining(['paymentMethod', 'cardExpiry', 'offer'])
+    );
+  });
+
+  it('only flags an organization with no billing account when every account was read', () => {
+    const summary = overview({
+      accounts: [cardAccount('old', { phase: 'Archived' })],
+      bindings: [],
+      accountsComplete: false,
+    });
+
+    // The bindings were read in full, so the projects are still unfunded.
+    expect(summary.needsAction.map((a) => a.key)).toEqual(['projectsWithoutBillingAccount']);
+    expect(summary.notChecked).toEqual(['billingAccounts']);
+  });
+
+  it('gives an unknown linked project count rather than zero when the bindings stopped early', () => {
+    const counted = overview({
+      accounts: [
+        cardAccount('main', { linkedProjectsCount: 4 }),
+        cardAccount('debt', { linkedProjectsCount: undefined }),
+      ],
+      bindings: [binding('web', 'main'), binding('api', 'debt')],
+      bindingsComplete: false,
+    });
+
+    expect(counted.billingAccounts.map((a) => [a.name, a.linkedProjectCount])).toEqual([
+      ['main', 4],
+      ['debt', null],
+    ]);
+  });
+
+  it('does not call a project unfunded when the bindings stopped before their end', () => {
+    const summary = overview({ bindings: [binding('web', 'main')], bindingsComplete: false });
+
+    expect(summary.projects).toEqual([
+      expect.objectContaining({ name: 'web', billingAccountName: 'main' }),
+      expect.objectContaining({ name: 'api', billingAccountName: undefined }),
+      expect.objectContaining({ name: 'lab', billingAccountName: undefined }),
+    ]);
+    expect(summary.unboundProjectCount).toBe(0);
+    expect(summary.needsAction.map((a) => a.key)).toEqual(['invoicePastDue']);
+    expect(summary.notChecked).toEqual(['projectBindings']);
   });
 });

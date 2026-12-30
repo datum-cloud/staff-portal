@@ -243,6 +243,20 @@ describe('KubeClient', () => {
     );
   });
 
+  test('identifies the portal on requests', async () => {
+    let captured: Record<string, string> = {};
+    const fetchImpl = vi.fn(async (_url: string, init: RequestInit) => {
+      captured = init.headers as Record<string, string>;
+      return new Response('{}', { status: 200 });
+    });
+    const client = new KubeClient(resolveKubeContext(parseKubeconfig(BEARER)), {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+
+    await client.request('/healthz');
+    expect(captured['User-Agent']).toBe('datum-staff-portal/test');
+  });
+
   test('injects an exec-resolved token on requests', async () => {
     let captured: Record<string, string> = {};
     const fetchImpl = vi.fn(async (_url: string, init: RequestInit) => {

@@ -1,8 +1,8 @@
 import { formatUsagePair } from '../usage.format';
 import type { MeterPoint, UsageMeter } from '../usage.types';
 import { humanizeDimension } from '../usage.view';
+import { DiscountedSpend } from './discounted-spend';
 import { MeterAreaChart, type MeterStack } from './meter-area-chart';
-import { SpendValue } from './spend-value';
 import { QuotaIndicator } from '@/features/organization/components/quota-ring';
 import { Card, CardContent, CardHeader } from '@datum-cloud/datum-ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@datum-cloud/datum-ui/tabs';
@@ -80,10 +80,11 @@ export function MeterCard({ meter }: MeterCardProps) {
           <div className="flex items-center gap-2 sm:gap-3">
             {meter.spend || meter.spendError ? (
               <Text size="xs" textColor="muted" className="text-right">
-                <SpendValue
+                <DiscountedSpend
                   spend={meter.spend}
                   spendError={meter.spendError}
                   className="text-foreground font-medium"
+                  beforeClassName="mr-1"
                 />{' '}
                 spent
               </Text>
@@ -116,11 +117,11 @@ export function MeterCard({ meter }: MeterCardProps) {
 
       <CardContent className="min-w-0 px-4 pt-4 pb-6 sm:px-8 sm:pb-8">
         {isBreakdownView && !isStackedChart ? (
-          <Text as="div" textColor="muted" className="flex h-[220px] items-center justify-center">
+          <Text as="div" textColor="muted" className="flex h-55 items-center justify-center">
             No {activeTab.toLowerCase()} breakdown recorded in this period.
           </Text>
         ) : chartData.length === 0 ? (
-          <Text as="div" textColor="muted" className="flex h-[220px] items-center justify-center">
+          <Text as="div" textColor="muted" className="flex h-55 items-center justify-center">
             No usage recorded in this period.
           </Text>
         ) : (

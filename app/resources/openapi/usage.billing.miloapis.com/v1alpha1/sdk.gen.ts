@@ -12,6 +12,12 @@ import type {
   CreateUsageBillingMiloapisComV1Alpha1UsageQueryResponses,
   GetUsageBillingMiloapisComV1Alpha1ApiResourcesData,
   GetUsageBillingMiloapisComV1Alpha1ApiResourcesResponses,
+  ListUsageBillingMiloapisComV1Alpha1BillingAccountLedgerForAllNamespacesData,
+  ListUsageBillingMiloapisComV1Alpha1BillingAccountLedgerForAllNamespacesResponses,
+  ListUsageBillingMiloapisComV1Alpha1NamespacedBillingAccountLedgerData,
+  ListUsageBillingMiloapisComV1Alpha1NamespacedBillingAccountLedgerResponses,
+  ReadUsageBillingMiloapisComV1Alpha1NamespacedBillingAccountLedgerData,
+  ReadUsageBillingMiloapisComV1Alpha1NamespacedBillingAccountLedgerResponses,
 } from './types.gen';
 
 export type Options<
@@ -45,6 +51,81 @@ export const getUsageBillingMiloapisComV1Alpha1ApiResources = <ThrowOnError exte
   >({
     responseType: 'json',
     url: '/apis/usage.billing.miloapis.com/v1alpha1/',
+    ...options,
+  });
+
+/**
+ * list objects of kind BillingAccountLedger
+ */
+export const listUsageBillingMiloapisComV1Alpha1BillingAccountLedgerForAllNamespaces = <
+  ThrowOnError extends boolean = true,
+>(
+  options?: Options<
+    ListUsageBillingMiloapisComV1Alpha1BillingAccountLedgerForAllNamespacesData,
+    ThrowOnError
+  >
+): RequestResult<
+  ListUsageBillingMiloapisComV1Alpha1BillingAccountLedgerForAllNamespacesResponses,
+  unknown,
+  ThrowOnError
+> =>
+  (options?.client ?? client).get<
+    ListUsageBillingMiloapisComV1Alpha1BillingAccountLedgerForAllNamespacesResponses,
+    unknown,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    url: '/apis/usage.billing.miloapis.com/v1alpha1/billingaccountledgers',
+    ...options,
+  });
+
+/**
+ * list objects of kind BillingAccountLedger
+ */
+export const listUsageBillingMiloapisComV1Alpha1NamespacedBillingAccountLedger = <
+  ThrowOnError extends boolean = true,
+>(
+  options: Options<
+    ListUsageBillingMiloapisComV1Alpha1NamespacedBillingAccountLedgerData,
+    ThrowOnError
+  >
+): RequestResult<
+  ListUsageBillingMiloapisComV1Alpha1NamespacedBillingAccountLedgerResponses,
+  unknown,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListUsageBillingMiloapisComV1Alpha1NamespacedBillingAccountLedgerResponses,
+    unknown,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    url: '/apis/usage.billing.miloapis.com/v1alpha1/namespaces/{namespace}/billingaccountledgers',
+    ...options,
+  });
+
+/**
+ * read the specified BillingAccountLedger
+ */
+export const readUsageBillingMiloapisComV1Alpha1NamespacedBillingAccountLedger = <
+  ThrowOnError extends boolean = true,
+>(
+  options: Options<
+    ReadUsageBillingMiloapisComV1Alpha1NamespacedBillingAccountLedgerData,
+    ThrowOnError
+  >
+): RequestResult<
+  ReadUsageBillingMiloapisComV1Alpha1NamespacedBillingAccountLedgerResponses,
+  unknown,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ReadUsageBillingMiloapisComV1Alpha1NamespacedBillingAccountLedgerResponses,
+    unknown,
+    ThrowOnError
+  >({
+    responseType: 'json',
+    url: '/apis/usage.billing.miloapis.com/v1alpha1/namespaces/{namespace}/billingaccountledgers/{name}',
     ...options,
   });
 

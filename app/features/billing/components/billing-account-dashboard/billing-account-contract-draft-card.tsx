@@ -1,20 +1,18 @@
 import {
-  contractBillingDay,
   contractInvoiceDay,
   draftPublishProblem,
   getContractState,
-  getDraftBillingDay,
   getDraftStartsAt,
+  startOfUtcDay,
   withDraftSnapshot,
   type DraftPublishProblem,
 } from '../../lib/contract';
+import { isInvoicedByBilling } from '../../lib/invoice-drafts';
 import { DEFAULT_SERVICE_PRICING_NAMESPACE } from '../../utils';
 import { ContractFees, InvoicePreviewDialog } from './billing-account-contract-card';
-import { InlineDate } from './card-parts';
+import { InlineDate, PlanSection } from './card-parts';
 import { DialogConfirm } from '@/components/dialog';
-import { SectionCard } from '@/features/milo';
 import {
-  type ContractDraftPreview,
   useContractDraftQuery,
   useDiscardContractDraftMutation,
   usePublishContractDraftMutation,
@@ -27,6 +25,7 @@ import { Icon } from '@datum-cloud/datum-ui/icons';
 import { Skeleton } from '@datum-cloud/datum-ui/skeleton';
 import { toast } from '@datum-cloud/datum-ui/toast';
 import { Text } from '@datum-cloud/datum-ui/typography';
+import { cn } from '@datum-cloud/datum-ui/utils';
 import { t } from '@lingui/core/macro';
 import { Trans } from '@lingui/react/macro';
 import type {
@@ -46,11 +45,14 @@ export function BillingAccountContractDraftCard({
   account,
   entitlement,
   now,
+  readOnly = false,
 }: {
   orgName: string;
   account: ComMiloapisBillingV1Alpha1BillingAccount;
   entitlement: ComMiloapisBillingV1Alpha1BillingEntitlement | null;
   now: Date;
+  /** Shows the draft without ways to edit, publish or discard it. */
+  readOnly?: boolean;
 }) {
   const accountName = account.metadata?.name ?? '';
   const draftQuery = useContractDraftQuery(orgName, accountName);
@@ -70,87 +72,63 @@ export function BillingAccountContractDraftCard({
 
   const draftName = raw.metadata?.name ?? '';
   const contract = getContractState(entitlement, now);
-  const startsAt = contract ? undefined : getDraftStartsAt(raw);
-  // The day it bills on: the draft's for a new contract, the contract's for a change.
-  const invoiceDay = contractInvoiceDay(
-    contract ? contract.billingDay : getDraftBillingDay(raw),
-    account.spec?.paymentTerms
-  );
+  const from = getDraftStartsAt(raw);
+  const invoiceDay =
+    contractInvoiceDay(contract, account.spec?.paymentTerms) ?? entitlement?.spec?.invoiceDay;
   const problem = draftPublishProblem(raw, entitlement, now);
-  // A new contract's first invoice, once it could be published as it is.
-  const preview: ContractDraftPreview | undefined =
-    !contract && startsAt && !problem
-      ? { offerName: draftName, startsAt, billingDay: getDraftBillingDay(raw) }
-      : undefined;
+  // Billing previews it on the invoice it's building, for an account it
+  // invoices. Today is straight away, as publishing it is.
+  const canPreview = isInvoicedByBilling(entitlement) && !problem;
+  const offerChange = {
+    offerName: draftName,
+    from: from && from.getTime() !== startOfUtcDay(now).getTime() ? from : undefined,
+  };
 
+  // A failure throws: DialogConfirm stays open and shows its one error toast.
   const run = async (action: 'publish' | 'discard') => {
-    try {
-      if (action === 'publish') {
-        await publish.mutateAsync(draftName);
-        toast.success(contract ? t`New contract fees published` : t`Contract published`);
-      } else {
-        await discard.mutateAsync(draftName);
-        toast.success(t`Draft discarded`);
-      }
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : t`Something went wrong. Try again.`);
-      // DialogConfirm stays open on a throw; the toast says why.
-      throw err;
+    if (action === 'publish') {
+      await publish.mutateAsync(draftName);
+      toast.success(t`Offer published`);
+    } else {
+      await discard.mutateAsync(draftName);
+      toast.success(t`Draft discarded`);
     }
   };
 
   return (
-    <SectionCard
-      title={contract ? <Trans>Draft fee change</Trans> : <Trans>Draft contract</Trans>}
+    <PlanSection
+      title={contract ? <Trans>Draft fee change</Trans> : <Trans>Draft offer</Trans>}
       action={
-        <LinkButton
-          type="quaternary"
-          theme="borderless"
-          size="small"
-          href={billingAccountRoutes.contract(orgName, accountName)}
-          icon={<Icon icon={ACTION_ICONS.edit} size={14} />}
-          iconPosition="right">
-          <Trans>Edit</Trans>
-        </LinkButton>
+        readOnly ? undefined : (
+          <LinkButton
+            type="quaternary"
+            theme="borderless"
+            size="small"
+            href={billingAccountRoutes.contract.edit(orgName, accountName)}
+            icon={<Icon icon={ACTION_ICONS.edit} size={14} />}
+            iconPosition="right">
+            <Trans>Edit</Trans>
+          </LinkButton>
+        )
       }>
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
           <Text size="sm" weight="medium">
-            {contract ? (
-              <Trans>New fees for the account&apos;s contract</Trans>
-            ) : startsAt ? (
+            {from ? (
               <Trans>
-                Starts{' '}
+                Applies from{' '}
                 <InlineDate
-                  date={startsAt.toISOString()}
+                  date={from.toISOString()}
                   variant="absolute"
                   format="MMM d, yyyy"
                   timezone="UTC"
                 />
               </Trans>
             ) : (
-              <Trans>No start date yet</Trans>
+              <Trans>Applies as soon as it&apos;s published</Trans>
             )}
           </Text>
           <Text size="xs" textColor="muted">
-            {contract ? (
-              contract.started ? (
-                <Trans>Published, they apply from the account&apos;s next billing date.</Trans>
-              ) : (
-                <Trans>Published, they apply when the contract starts.</Trans>
-              )
-            ) : startsAt ? (
-              invoiceDay ? (
-                <Trans>
-                  Bills on day {invoiceDay} of each month once published, with the first month
-                  prorated.
-                </Trans>
-              ) : (
-                <Trans>
-                  Bills on day {contractBillingDay(startsAt)} of each month once published.
-                </Trans>
-              )
-            ) : null}{' '}
             <Trans>Not published, so nothing is billed from it yet.</Trans>
           </Text>
         </div>
@@ -158,7 +136,7 @@ export function BillingAccountContractDraftCard({
         {draft ? (
           <ContractFees
             offer={draft}
-            startsAt={startsAt ?? contract?.startsAt}
+            startsAt={contract?.startsAt ?? from}
             invoiceDay={invoiceDay}
           />
         ) : pricingsQuery.isLoading ? (
@@ -175,7 +153,7 @@ export function BillingAccountContractDraftCard({
           </Text>
         ) : null}
 
-        <div className="flex flex-wrap gap-2 border-t pt-3">
+        <div className={cn('flex flex-wrap gap-2 border-t pt-3', readOnly && 'hidden')}>
           <Button
             size="small"
             disabled={Boolean(problem) || discard.isPending}
@@ -190,7 +168,7 @@ export function BillingAccountContractDraftCard({
             onClick={() => setConfirm('discard')}>
             <Trans>Discard</Trans>
           </Button>
-          {preview ? (
+          {canPreview ? (
             <Button
               type="secondary"
               theme="outline"
@@ -198,18 +176,18 @@ export function BillingAccountContractDraftCard({
               className="ml-auto"
               icon={<Icon icon={FileSearch} size={14} />}
               onClick={() => setPreviewOpen(true)}>
-              <Trans>Preview first invoice</Trans>
+              <Trans>Preview next invoice</Trans>
             </Button>
           ) : null}
         </div>
       </div>
 
-      {preview && previewOpen ? (
+      {previewOpen ? (
         <InvoicePreviewDialog
           orgName={orgName}
           account={account}
-          firstInvoice
-          contractDraft={preview}
+          firstInvoice={false}
+          offerChange={offerChange}
           onClose={() => setPreviewOpen(false)}
         />
       ) : null}
@@ -217,13 +195,11 @@ export function BillingAccountContractDraftCard({
       <DialogConfirm
         open={confirm === 'publish'}
         onOpenChange={(open) => setConfirm(open ? 'publish' : null)}
-        title={contract ? t`Publish the new fees?` : t`Publish the contract?`}
+        title={contract ? t`Publish the changes?` : t`Publish the offer?`}
         description={
           contract
-            ? contract.started
-              ? t`The contract's fees change from the account's next billing date.`
-              : t`The account moves onto these fees when the contract starts.`
-            : t`The account moves onto the contract on its start date, when its charges start. A contract can't be removed or its start moved afterwards.`
+            ? t`Each fee changes from its next renewal. Fees the draft adds start on the day it applies from, unless they have dates of their own.`
+            : t`The account moves onto the offer on the day it applies from, when its fees and usage prices start.`
         }
         confirmText={t`Publish`}
         onConfirm={() => run('publish')}
@@ -237,21 +213,15 @@ export function BillingAccountContractDraftCard({
         variant="destructive"
         onConfirm={() => run('discard')}
       />
-    </SectionCard>
+    </PlanSection>
   );
 }
 
 const publishProblemText = (problem: DraftPublishProblem) => {
   switch (problem) {
-    case 'no-start':
-      return t`Pick a start date before publishing: edit the draft.`;
-    case 'start-passed':
-      return t`The start date has passed. Edit the draft to pick another.`;
-    case 'start-too-far':
-      return t`The start date is too far ahead. Edit the draft to pick another.`;
-    case 'contract-exists':
-      return t`The account is on a contract now, so this draft can't set one up. Edit it to change the contract's fees instead.`;
-    case 'one-time-after-start':
-      return t`The contract has started, so the draft's one-time fees would be charged again. Edit it to remove them.`;
+    case 'from-passed':
+      return t`The day it applies from has passed, and the account may have been invoiced for it. Edit the draft to pick another.`;
+    case 'from-too-far':
+      return t`The day it applies from is too far ahead. Edit the draft to pick another.`;
   }
 };

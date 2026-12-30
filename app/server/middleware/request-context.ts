@@ -1,5 +1,6 @@
 import { authenticator } from '@/modules/auth';
 import { withRequestContext, getRequestContext } from '@/modules/axios/axios.server';
+import { upstreamUserAgent } from '@/modules/axios/user-agent.server';
 import { requestIdContext } from '@/server/context';
 import { Context, Next } from 'hono';
 import { createMiddleware } from 'hono/factory';
@@ -17,7 +18,8 @@ import type { RouterContextProvider } from 'react-router';
 export function requestContextMiddleware() {
   return createMiddleware(async (c: Context, next: Next) => {
     const requestId = c.get('requestId');
-    const userAgent = c.req.header('User-Agent');
+    // Stored in the form sent upstream, so the axios and GraphQL clients forward the same value.
+    const userAgent = upstreamUserAgent(c.req.header('User-Agent'));
 
     // Read the session token directly from the cookie (same as authMiddleware does).
     // authMiddleware is per-route and hasn't run yet, so we cannot use c.get('token').

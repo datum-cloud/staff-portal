@@ -272,36 +272,42 @@ export const warningEventsQuery = (scope: EventScope, signal?: AbortSignal) =>
     { maxPages: WARNING_EVENTS_MAX_PAGES }
   );
 
-// A few more than the overview shows, so failed requests can be dropped and
-// still leave enough.
-const RECENT_CHANGES_LIMIT = 20;
+/** One page of audit events from an AuditLogQuery, newest first. */
+export interface AuditEventPage {
+  events: IoK8sApiserverPkgApisAuditV1Event[];
+  /** Cursor for the rest of the same window, when the limit cut it short. */
+  continue?: string;
+}
 
 /**
- * The newest changes from the last 24 hours on one control plane, through
- * AuditLogQuery: writes only, no `system:` users and no activity or auth
- * queries (the same rules as the assistant's activity tool).
+ * Runs one AuditLogQuery and returns its events. `controlPlanePath` scopes the
+ * query (a user's control plane limits it to what that user did); without it
+ * the query is platform-wide.
  */
-export const recentChangesQuery = async (
-  scope: EventScope,
-  signal?: AbortSignal
-): Promise<IoK8sApiserverPkgApisAuditV1Event[]> => {
-  const now = new Date();
+export const auditEventPageQuery = async (params: {
+  controlPlanePath?: string;
+  startTime: string;
+  endTime: string;
+  filter: string;
+  limit?: number;
+  cursor?: string;
+}): Promise<AuditEventPage> => {
   const response = await createActivityMiloapisComV1Alpha1AuditLogQuery({
-    baseURL: eventScopeBaseURL(scope),
-    signal,
-    // The generated SDK sends `*/*`, which the API rejects.
-    headers: { 'Content-Type': 'application/json' },
+    baseURL: `${PROXY_URL}${params.controlPlanePath ?? ''}`,
     body: {
       apiVersion: 'activity.miloapis.com/v1alpha1',
       kind: 'AuditLogQuery',
-      metadata: { name: `recent-changes-${now.getTime()}` },
+      metadata: { name: `query-${Date.now()}` },
       spec: {
-        startTime: subDays(now, 1).toISOString(),
-        endTime: now.toISOString(),
-        limit: RECENT_CHANGES_LIMIT,
-        filter: buildActivityFilter({}),
+        startTime: params.startTime,
+        endTime: params.endTime,
+        filter: params.filter,
+        limit: params.limit ?? 100,
+        ...(params.cursor && { continue: params.cursor }),
       },
     },
+    headers: { 'Content-Type': 'application/json' },
   });
-  return response.data.data?.status?.results ?? [];
+  const status = response.data?.data?.status;
+  return { events: status?.results ?? [], continue: status?.continue || undefined };
 };

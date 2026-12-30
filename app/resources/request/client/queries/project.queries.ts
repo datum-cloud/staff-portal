@@ -1,9 +1,10 @@
-import { recentChangesQuery, warningEventsQuery } from '../apis/activity.api';
+import { warningEventsQuery } from '../apis/activity.api';
 import {
   listAllProjects,
   listProjects,
   projectComputeQuery,
   projectNetworkQuery,
+  projectDeleteMutation,
   projectDnsListQuery,
   projectDnsRecordListQuery,
   projectDomainListQuery,
@@ -13,12 +14,20 @@ import {
   projectSuspensionForProjectListQuery,
   projectSuspensionListQuery,
 } from '../apis/project.api';
+import { refreshLists } from './deleted-rows';
 import { isProjectDeleting } from '@/features/project/lib/project-phase';
 import { retryOnceUnlessClientError } from '@/modules/tanstack/query';
 import { ListQueryParams } from '@/resources/schemas';
 import { createConcurrencyLimit } from '@/utils/helpers';
 import type { ComMiloapisResourcemanagerV1Alpha1Project } from '@openapi/resourcemanager.miloapis.com/v1alpha1';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import {
+  mutationOptions,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 
 export const projectQueryKeys = {
   all: ['projects'] as const,
@@ -50,7 +59,6 @@ export const projectQueryKeys = {
   compute: (projectName: string) => ['projects', projectName, 'compute'] as const,
   network: (projectName: string) => ['projects', projectName, 'network'] as const,
   warningEvents: (projectName: string) => ['projects', projectName, 'warning-events'] as const,
-  recentChanges: (projectName: string) => ['projects', projectName, 'recent-changes'] as const,
   suspensions: (projectName: string) => ['projects', projectName, 'suspensions'] as const,
   suspensionsAll: () => ['projects', 'suspensions', 'all'] as const,
 };
@@ -237,26 +245,16 @@ export function useProjectWarningEventQueries(
   });
 }
 
-/**
- * Each project's newest changes from the last 24 hours (audit log), one query
- * per project, sharing the other fan-outs' limit (#770). Each project loads
- * and fails on its own.
- */
-export function useProjectRecentChangesQueries(
-  projectNames: readonly string[],
-  options: { enabled?: boolean } = {}
-) {
-  return useQueries({
-    queries: projectNames.map((projectName) => ({
-      queryKey: projectQueryKeys.recentChanges(projectName),
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        projectFanOutLimit(() =>
-          recentChangesQuery({ kind: 'project', name: projectName }, signal)
-        ),
-      enabled: (options.enabled ?? true) && Boolean(projectName),
-      staleTime: 60 * 1000,
-      retry: retryOnceUnlessClientError,
-      refetchOnWindowFocus: false,
-    })),
+/** A deleted project stays, marked as deleting, until its cleanup is done. */
+export const projectDeleteOptions = (queryClient: QueryClient) =>
+  mutationOptions({
+    mutationFn: (projectName: string) => projectDeleteMutation(projectName),
+    onSuccess: async (_, projectName) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: projectQueryKeys.detail(projectName) }),
+        refreshLists(queryClient, 'projects'),
+      ]);
+    },
   });
-}
+
+export const useDeleteProjectMutation = () => useMutation(projectDeleteOptions(useQueryClient()));

@@ -7,12 +7,15 @@ import {
   feeEndsAt,
   getContractFees,
   feeTotal,
-  getContractFirstInvoice,
   getContractState,
   offerBillsUsage,
+  recurringTotals,
   type ContractState,
 } from '../../lib/contract';
 import { contractInvoiceSchedule, upcomingInvoices } from '../../lib/contract-schedule';
+import { invoiceForBillingDate } from '../../lib/contract-view';
+import { isInvoicedByBilling } from '../../lib/invoice-drafts';
+import { formatUnitPrice, parseUnitPrice } from '../../lib/invoice-line-values';
 import {
   DEFAULT_SERVICE_PRICING_NAMESPACE,
   formatMoney,
@@ -25,19 +28,25 @@ import {
   billingTimingText,
   feeChargeText,
   periodsText,
+  recurringTotalsText,
   supplyDateText,
 } from '../contract-fee-text';
 import { ContractScheduleList } from '../contract-schedule-list';
 import { PricingInfo } from '../pricing-info';
-import { BILLING_ACCOUNT_SECTION_IDS, CardMessage, InlineDate, SectionAnchor } from './card-parts';
+import {
+  BILLING_ACCOUNT_SECTION_IDS,
+  CardMessage,
+  InlineDate,
+  PlanSection,
+  SectionAnchor,
+} from './card-parts';
 import { BadgeState } from '@/components/badge';
-import { SectionCard } from '@/features/milo';
 import {
   useOfferDetailQuery,
   usePreviewNextInvoiceMutation,
+  type OfferChangePreview,
   useServiceListQuery,
   useServicePricingListQuery,
-  type ContractDraftPreview,
   type InvoiceRequest,
 } from '@/resources/request/client';
 import { ACTION_ICONS } from '@/utils/config/icons.config';
@@ -47,14 +56,14 @@ import { Dialog } from '@datum-cloud/datum-ui/dialog';
 import { Icon } from '@datum-cloud/datum-ui/icons';
 import { Skeleton } from '@datum-cloud/datum-ui/skeleton';
 import { Text } from '@datum-cloud/datum-ui/typography';
-import { t } from '@lingui/core/macro';
+import { plural, t } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
 import type {
   ComMiloapisBillingV1Alpha1BillingAccount,
   ComMiloapisBillingV1Alpha1BillingEntitlement,
   ComMiloapisBillingV1Alpha1Offer,
 } from '@openapi/billing.miloapis.com/v1alpha1';
-import { FileSearch } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 /** A date as fee details show it, e.g. "Feb 12, 2027" (UTC). */
@@ -71,44 +80,59 @@ interface ContractCardProps {
   account: ComMiloapisBillingV1Alpha1BillingAccount;
   entitlement: ComMiloapisBillingV1Alpha1BillingEntitlement | null;
   now: Date;
+  /** The next-invoice preview, opened from the page header. */
+  previewOpen: boolean;
+  onPreviewOpenChange: (open: boolean) => void;
+  /** Shows the contract without the link to change its fees. */
+  readOnly?: boolean;
 }
 
 /**
- * A negotiated contract on the account: its fees, when it starts and bills,
- * and a preview of the next invoice. Hidden for accounts without a contract,
- * which the header's Actions menu can set one up for.
+ * A negotiated contract on the account, in its Plan card: its fees, when it
+ * starts and bills, and the next-invoice preview the page header opens.
+ * Nothing for accounts without a contract, which the header's menu can set
+ * one up for.
  */
 export function BillingAccountContractCard({
   orgName,
   account,
   entitlement,
   now,
+  previewOpen,
+  onPreviewOpenChange,
+  readOnly = false,
 }: ContractCardProps) {
   const accountName = account.metadata?.name ?? '';
   const contract = getContractState(entitlement, now);
-  const invoiceDay = contractInvoiceDay(contract?.billingDay, account.spec?.paymentTerms);
+  const invoiceDay = contractInvoiceDay(contract, account.spec?.paymentTerms);
+  const invoicedByBilling = isInvoicedByBilling(entitlement);
   const offerQuery = useOfferDetailQuery(entitlement?.spec?.offerRef?.name ?? '');
-  const [previewOpen, setPreviewOpen] = useState(false);
 
   return (
     <>
       {contract ? (
         <SectionAnchor id={BILLING_ACCOUNT_SECTION_IDS.contract}>
-          <SectionCard
-            title={<Trans>Contract</Trans>}
+          <PlanSection
+            title={<Trans>Offer</Trans>}
             action={
-              <LinkButton
-                type="quaternary"
-                theme="borderless"
-                size="small"
-                href={billingAccountRoutes.contract(orgName, accountName)}
-                icon={<Icon icon={ACTION_ICONS.edit} size={14} />}
-                iconPosition="right">
-                <Trans>Change fees</Trans>
-              </LinkButton>
+              readOnly ? undefined : (
+                <LinkButton
+                  type="quaternary"
+                  theme="borderless"
+                  size="small"
+                  href={billingAccountRoutes.contract.edit(orgName, accountName)}
+                  icon={<Icon icon={ACTION_ICONS.edit} size={14} />}
+                  iconPosition="right">
+                  <Trans>Change offer</Trans>
+                </LinkButton>
+              )
             }>
             <div className="flex flex-col gap-3">
-              <ContractDates contract={contract} invoiceDay={invoiceDay} />
+              <ContractDates
+                contract={contract}
+                invoiceDay={invoiceDay}
+                invoicedByBilling={invoicedByBilling}
+              />
               {offerQuery.isLoading ? (
                 <Skeleton className="h-10 w-full rounded" />
               ) : offerQuery.data ? (
@@ -117,43 +141,35 @@ export function BillingAccountContractCard({
                     offer={offerQuery.data}
                     startsAt={contract.startsAt}
                     invoiceDay={invoiceDay}
+                    summarize
+                    chargedOneTime={contract.started}
                   />
-                  <div className="border-t pt-3">
-                    <ContractScheduleList
-                      upcoming={upcomingInvoices(
-                        contractInvoiceSchedule({
-                          startsAt: contract.startsAt,
-                          fees: getContractFees(offerQuery.data),
-                          billsUsage: offerBillsUsage(offerQuery.data),
-                          netDays: getEffectiveNetDays(account),
-                          invoiceDay,
-                        }),
-                        now
-                      )}
-                    />
-                  </div>
+                  {/* Each fee has its own dates where billing invoices: the
+                  upcoming invoice shows what it comes to. */}
+                  {invoicedByBilling ? null : (
+                    <div className="border-t pt-3">
+                      <ContractScheduleList
+                        upcoming={upcomingInvoices(
+                          contractInvoiceSchedule({
+                            startsAt: contract.startsAt,
+                            fees: getContractFees(offerQuery.data),
+                            billsUsage: offerBillsUsage(offerQuery.data),
+                            netDays: getEffectiveNetDays(account),
+                            invoiceDay,
+                          }),
+                          now
+                        )}
+                      />
+                    </div>
+                  )}
                 </>
               ) : (
                 <CardMessage className="py-0">
-                  <Trans>Couldn&apos;t load the contract&apos;s offer.</Trans>
+                  <Trans>Couldn&apos;t load the offer.</Trans>
                 </CardMessage>
               )}
-              <div className="border-t pt-3">
-                <Button
-                  type="secondary"
-                  theme="outline"
-                  size="small"
-                  onClick={() => setPreviewOpen(true)}
-                  icon={<Icon icon={FileSearch} size={14} />}>
-                  {contract.started ? (
-                    <Trans>Preview next invoice</Trans>
-                  ) : (
-                    <Trans>Preview first invoice</Trans>
-                  )}
-                </Button>
-              </div>
             </div>
-          </SectionCard>
+          </PlanSection>
         </SectionAnchor>
       ) : null}
 
@@ -163,15 +179,26 @@ export function BillingAccountContractCard({
           account={account}
           firstInvoice={contract ? !contract.started : false}
           startedAt={contract?.started ? contract.startsAt : undefined}
-          onClose={() => setPreviewOpen(false)}
+          onClose={() => onPreviewOpenChange(false)}
         />
       ) : null}
     </>
   );
 }
 
-function BillingDay({ startsAt, invoiceDay }: { startsAt: Date; invoiceDay?: number }) {
-  const day = contractBillingDay(startsAt, invoiceDay);
+interface ContractDatesProps {
+  contract: ContractState;
+  invoiceDay?: number;
+  /** Billing invoices the account, each fee for its own periods. */
+  invoicedByBilling: boolean;
+}
+
+function BillingDay({ contract, invoiceDay, invoicedByBilling }: ContractDatesProps) {
+  const day = contractBillingDay(contract.startsAt, invoiceDay);
+  if (invoicedByBilling) return <Trans>Invoiced on day {day} of each month.</Trans>;
+  if (invoiceDay && contract.billingDay === 'DayOfMonth') {
+    return <Trans>Bills on day {day} of each month; the first month is prorated.</Trans>;
+  }
   if (invoiceDay) {
     return (
       <Trans>
@@ -187,7 +214,8 @@ function BillingDay({ startsAt, invoiceDay }: { startsAt: Date; invoiceDay?: num
   );
 }
 
-function ContractDates({ contract, invoiceDay }: { contract: ContractState; invoiceDay?: number }) {
+function ContractDates(props: ContractDatesProps) {
+  const { contract } = props;
   const start = contract.startsAt.toISOString();
   return (
     <div className="flex flex-col gap-1">
@@ -205,7 +233,7 @@ function ContractDates({ contract, invoiceDay }: { contract: ContractState; invo
         )}
       </Text>
       <Text size="xs" textColor="muted">
-        <BillingDay startsAt={contract.startsAt} invoiceDay={invoiceDay} />
+        <BillingDay {...props} />
         {contract.started ? null : (
           <>
             {' '}
@@ -213,20 +241,6 @@ function ContractDates({ contract, invoiceDay }: { contract: ContractState; invo
           </>
         )}
       </Text>
-      {contract.changeAt ? (
-        <Text size="xs" textColor="warning">
-          <Trans>
-            New fees take effect on{' '}
-            <InlineDate
-              date={contract.changeAt.toISOString()}
-              variant="absolute"
-              format="MMM d, yyyy"
-              timezone="UTC"
-            />
-            , the next billing date.
-          </Trans>
-        </Text>
-      ) : null}
     </div>
   );
 }
@@ -249,16 +263,40 @@ export function ContractFees({
   offer,
   startsAt,
   invoiceDay,
+  summarize = false,
+  chargedOneTime = false,
 }: {
   offer: ComMiloapisBillingV1Alpha1Offer;
   startsAt?: Date;
   invoiceDay?: number;
+  /** Leads with what the recurring fees come to each period. */
+  summarize?: boolean;
+  /**
+   * The contract has started, so its one-time fees are charged already:
+   * they're kept closed under a line with their total.
+   */
+  chargedOneTime?: boolean;
 }) {
-  const fees = getContractFees(offer);
+  const allFees = getContractFees(offer);
+  const oneTime = chargedOneTime ? allFees.filter((fee) => fee.chargeType === 'OneTime') : [];
+  const fees = chargedOneTime ? allFees.filter((fee) => fee.chargeType !== 'OneTime') : allFees;
+  const totals = recurringTotals(
+    allFees.map((fee) => ({ ...fee, amount: discountedFeeTotal(fee), quantity: 1 }))
+  );
+  const recurring = recurringTotalsText({
+    monthly: totals.monthly > 0 ? formatMoney(totals.monthly, CONTRACT_CURRENCY) : undefined,
+    quarterly: totals.quarterly > 0 ? formatMoney(totals.quarterly, CONTRACT_CURRENCY) : undefined,
+    annual: totals.annual > 0 ? formatMoney(totals.annual, CONTRACT_CURRENCY) : undefined,
+  });
+  const oneTimeTotal = formatMoney(
+    oneTime.reduce((sum, fee) => sum + discountedFeeTotal(fee), 0),
+    CONTRACT_CURRENCY
+  );
   const discount = offer.spec?.discount?.percentage;
   const customRates = (offer.spec?.servicePricings ?? []).filter(
     (snapshot) => snapshot.spec?.chargeType === 'Usage' && snapshot.spec.basedOn
   ).length;
+  const [oneTimeOpen, setOneTimeOpen] = useState(false);
   const servicesQuery = useServiceListQuery();
   const servicesByRef = useMemo(
     () => indexServicesByRef(servicesQuery.data?.items ?? []),
@@ -287,13 +325,23 @@ export function ContractFees({
   );
   return (
     <div className="flex flex-col gap-1.5">
-      {fees.length === 0 ? (
+      {summarize && recurring ? (
+        <div className="flex items-baseline justify-between gap-3">
+          <Text size="sm" weight="medium">
+            <Trans>Recurring</Trans>
+          </Text>
+          <Text size="sm" weight="medium" className="text-right tabular-nums">
+            {recurring}
+          </Text>
+        </div>
+      ) : null}
+      {allFees.length === 0 ? (
         <Text size="sm" textColor="muted">
           <Trans>This offer has no fixed fees.</Trans>
         </Text>
       ) : (
         <ul className="flex flex-col gap-1">
-          {fees.map((fee) => {
+          {[...fees, ...(oneTimeOpen ? oneTime : [])].map((fee) => {
             // What the customer pays, after any discount; the full amount is
             // shown with the discount underneath.
             const total = formatMoney(discountedFeeTotal(fee), CONTRACT_CURRENCY);
@@ -329,7 +377,7 @@ export function ContractFees({
                   ) : null}
                   <PricingInfo
                     description={fee.description}
-                    notes={notesByName.get(fee.name)}
+                    notes={notesByName.get(fee.pricing ?? fee.name)}
                     clamp
                   />
                 </div>
@@ -341,6 +389,25 @@ export function ContractFees({
           })}
         </ul>
       )}
+      {oneTime.length > 0 ? (
+        <button
+          type="button"
+          className="flex items-center gap-1.5 text-left"
+          aria-expanded={oneTimeOpen}
+          onClick={() => setOneTimeOpen((open) => !open)}>
+          <Icon
+            icon={oneTimeOpen ? ChevronDown : ChevronRight}
+            size={14}
+            className="text-muted-foreground shrink-0"
+          />
+          <Text as="span" size="sm" textColor="muted">
+            {plural(oneTime.length, {
+              one: `# one-time fee · ${oneTimeTotal}, charged when the offer started`,
+              other: `# one-time fees · ${oneTimeTotal}, charged when the offer started`,
+            })}
+          </Text>
+        </button>
+      ) : null}
       <Text size="xs" textColor="muted">
         {!offerBillsUsage(offer) ? (
           <Trans>Fixed fees only: usage isn&apos;t billed.</Trans>
@@ -366,15 +433,15 @@ export function ContractFees({
 
 /**
  * Asks the invoicing provider for the account's next invoice, and shows its
- * lines. Before a contract starts, that's the contract's first invoice; for
- * a draft contract, the first invoice it would have once published.
+ * lines. Before a contract starts, that's the contract's first invoice. With
+ * `offerChange`, it's as it would be on an offer that isn't published yet.
  */
 export function InvoicePreviewDialog({
   orgName,
   account,
   firstInvoice,
   startedAt,
-  contractDraft,
+  offerChange,
   onClose,
 }: {
   orgName: string;
@@ -382,15 +449,11 @@ export function InvoicePreviewDialog({
   firstInvoice: boolean;
   /** When the contract started, once it has: its first invoice is shown too. */
   startedAt?: Date;
-  /** A draft contract to preview instead of the account's billing. */
-  contractDraft?: ContractDraftPreview;
+  /** A draft offer to preview it on. */
+  offerChange?: OfferChangePreview;
   onClose: () => void;
 }) {
-  const preview = usePreviewNextInvoiceMutation(
-    orgName,
-    account.metadata?.name ?? '',
-    contractDraft
-  );
+  const preview = usePreviewNextInvoiceMutation(orgName, account.metadata?.name ?? '', offerChange);
   const { mutate } = preview;
   useEffect(() => {
     mutate();
@@ -401,16 +464,16 @@ export function InvoicePreviewDialog({
       <Dialog.Content className="sm:max-w-lg">
         <Dialog.Header
           title={
-            contractDraft
-              ? t`Draft contract's first invoice`
+            offerChange
+              ? t`Next invoice with the draft offer`
               : firstInvoice
                 ? t`First invoice preview`
                 : t`Next invoice preview`
           }
           description={
-            contractDraft
-              ? t`Worked out by the billing provider as if the draft were published. Nothing is published or sent to the customer.`
-              : t`Worked out by the billing provider. Nothing is sent to the customer.`
+            offerChange
+              ? t`As if the draft were published, with usage so far. Nothing is published or sent to the customer.`
+              : t`Nothing is sent to the customer.`
           }
         />
         <Dialog.Body className="px-5">
@@ -433,7 +496,7 @@ export function InvoicePreviewDialog({
                 <StripeDraft
                   orgName={orgName}
                   accountName={account.metadata?.name ?? ''}
-                  contractDraft={contractDraft}
+                  offerChange={offerChange}
                 />
               ) : null}
             </>
@@ -452,10 +515,19 @@ export function InvoicePreviewDialog({
   );
 }
 
+/** How long after a contract starts its first invoice can still be on its way. */
+const FIRST_INVOICE_WAIT_MS = 24 * 60 * 60 * 1000;
+
 /**
  * The invoice the contract's first charges went on. OpenMeter invoices a
  * contract's setup fees and first month as it starts, so after the start the
  * preview only shows what comes next.
+ *
+ * It's picked out by date, as the Contract page matches a fee's last bill
+ * (invoiceForBillingDate): issued on the start date or just after, for a
+ * period that starts then. An invoice for no period isn't one, such as a
+ * charge invoiced on its own that day. When none fits, nothing is called
+ * the first invoice.
  */
 function ContractFirstInvoice({
   orgName,
@@ -467,7 +539,12 @@ function ContractFirstInvoice({
   startedAt: Date;
 }) {
   const { invoices, isLoading } = useAccountInvoices(orgName, account);
-  const first = invoices ? getContractFirstInvoice(invoices, startedAt) : undefined;
+  const first = invoices
+    ? invoiceForBillingDate(invoices, startedAt, { since: startedAt })
+    : undefined;
+  // Fixed while the dialog is open.
+  const [openedAt] = useState(() => Date.now());
+  const justStarted = openedAt - startedAt.getTime() < FIRST_INVOICE_WAIT_MS;
   const row = first ? toPastInvoiceRow(first) : null;
   const documentUri = first?.status?.documentUri;
 
@@ -485,7 +562,7 @@ function ContractFirstInvoice({
               <Trans>First invoice</Trans>
             </Text>
             <Text size="xs" textColor="muted" className="truncate font-mono">
-              {row.invoiceNumber}
+              {row.stripeNumber || row.invoiceNumber}
             </Text>
             {first?.metadata?.creationTimestamp ? (
               <Text size="xs" textColor="muted">
@@ -518,10 +595,17 @@ function ContractFirstInvoice({
         </div>
       ) : (
         <Text size="sm" textColor="muted">
-          <Trans>
-            The first invoice hasn&apos;t come through yet. OpenMeter sends it a few minutes after
-            the contract starts.
-          </Trans>
+          {justStarted ? (
+            <Trans>
+              The first invoice hasn&apos;t come through yet. OpenMeter sends it a few minutes after
+              the offer starts.
+            </Trans>
+          ) : (
+            <Trans>
+              Couldn&apos;t tell which invoice the offer&apos;s first charges went on. The
+              account&apos;s invoices list them all.
+            </Trans>
+          )}
         </Text>
       )}
     </div>
@@ -536,13 +620,13 @@ function ContractFirstInvoice({
 function StripeDraft({
   orgName,
   accountName,
-  contractDraft,
+  offerChange,
 }: {
   orgName: string;
   accountName: string;
-  contractDraft?: ContractDraftPreview;
+  offerChange?: OfferChangePreview;
 }) {
-  const draft = usePreviewNextInvoiceMutation(orgName, accountName, contractDraft);
+  const draft = usePreviewNextInvoiceMutation(orgName, accountName, offerChange);
   const url = draft.data?.status?.draft?.url;
   const message = draft.data?.status?.conditions?.find(
     (condition) => condition.type === 'Completed'
@@ -637,6 +721,16 @@ export function CarriedBalance({
   );
 }
 
+/**
+ * A preview line's unit price, with every decimal place a charge's price
+ * can have ("$26.480729"). One with more, such as a usage rate, is shown
+ * to the cent as before.
+ */
+const previewUnitPrice = (unitAmount: string, currency: string) =>
+  parseUnitPrice(unitAmount) !== null
+    ? formatUnitPrice(unitAmount, currency)
+    : formatMoney(Number.parseFloat(unitAmount), currency);
+
 function PreviewResult({ request }: { request: InvoiceRequest }) {
   const status = request.status;
   const completed = status?.conditions?.find((condition) => condition.type === 'Completed');
@@ -664,7 +758,7 @@ function PreviewResult({ request }: { request: InvoiceRequest }) {
               </Text>
               {line.quantity && line.unitAmount ? (
                 <Text size="xs" textColor="muted" className="tabular-nums">
-                  {line.quantity} × {formatMoney(Number.parseFloat(line.unitAmount), currency)}
+                  {line.quantity} × {previewUnitPrice(line.unitAmount, currency)}
                 </Text>
               ) : null}
               {line.period ? (

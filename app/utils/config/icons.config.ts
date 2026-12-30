@@ -34,6 +34,7 @@ import {
   type LucideIcon,
   Mail,
   Megaphone,
+  MessageSquareText,
   Minus,
   MoreHorizontal,
   Newspaper,
@@ -53,10 +54,12 @@ import {
   SquareActivity,
   StickyNote,
   Tag,
+  Tags,
   Trash2,
   UserPlus,
   Users,
   UsersRound,
+  Wallet,
   X,
   XCircle,
 } from 'lucide-react';
@@ -97,6 +100,8 @@ export const ENTITY_ICONS = {
   group: ShieldUser,
   serviceCatalog: Newspaper,
   offer: Tag,
+  priceList: Tags,
+  billingOverview: Wallet,
   // Resources (global views across all projects)
   edge: Gauge,
   dns: Signpost,
@@ -106,6 +111,7 @@ export const ENTITY_ICONS = {
   instance: Box,
   // Not in the menu
   fraud: ShieldAlert,
+  feedback: MessageSquareText,
 } satisfies Record<string, LucideIcon>;
 
 /** Top-level nav sections (the navbar chips). */

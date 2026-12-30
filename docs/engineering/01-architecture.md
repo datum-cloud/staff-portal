@@ -116,6 +116,7 @@ Shell navigation is driven by `app/features/milo/lib/nav-config.ts` (`NAV_SECTIO
 - Section sub-nav: a section's `subNav` renders in the left rail (`MiloSubNav`), or in the list toolbar when `placement: 'toolbar'`
 - Entity nav: a detail layout declares `handle.entityNav`, and the rail shows that entity's pages instead of the section sub-nav (`organization/detail`, `contact/detail`, `group/detail`)
 - Breadcrumb: `MiloContextBar`, fed by route `handle.breadcrumb`
+- Pages that need a service some environments don't run: tag the sub-nav item and the breadcrumb switcher option with `feature`, and they are left out where it is off (`app/hooks/use-features.ts`). Feedback is the one so far, turned on with `FEEDBACK_ENABLED`
 
 Choose based on information architecture:
 

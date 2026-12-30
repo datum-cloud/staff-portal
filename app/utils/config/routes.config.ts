@@ -7,14 +7,16 @@
 // Customers → Users
 export const userRoutes = {
   list: () => '/customers/users',
+  /** The user page's default tab (see `routes/customer/user/detail/index.tsx`). */
   detail: (userId: string) => `/customers/users/${userId}`,
-  activity: {
-    root: (userId: string) => `/customers/users/${userId}/activity`,
-    auditLogs: (userId: string) => `/customers/users/${userId}/activity/audit-logs`,
-  },
+  overview: (userId: string) => `/customers/users/${userId}/overview`,
+  accountRisk: (userId: string) => `/customers/users/${userId}/account-risk`,
   organization: (userId: string) => `/customers/users/${userId}/organizations`,
-  contacts: (userId: string) => `/customers/users/${userId}/contacts`,
+  notes: (userId: string) => `/customers/users/${userId}/notes`,
+  feedback: (userId: string) => `/customers/users/${userId}/feedback`,
+  contactGroups: (userId: string) => `/customers/users/${userId}/contact-groups`,
   emailActivity: (userId: string) => `/customers/users/${userId}/email-activity`,
+  auditLogs: (userId: string) => `/customers/users/${userId}/audit-logs`,
 } as const;
 
 // Customers → Organizations
@@ -37,6 +39,8 @@ export const orgRoutes = {
   },
   featureFlags: (orgName: string) => `/customers/organizations/${orgName}/feature-flags`,
   usage: (orgName: string) => `/customers/organizations/${orgName}/usage`,
+  billing: (orgName: string) => `/customers/organizations/${orgName}/billing`,
+  feedback: (orgName: string) => `/customers/organizations/${orgName}/feedback`,
 } as const;
 
 // Customers → Projects
@@ -114,9 +118,23 @@ export const billingAccountRoutes = {
   list: () => '/customers/billing-accounts',
   detail: (orgName: string, accountName: string) =>
     `/customers/billing-accounts/${orgName}/${accountName}`,
-  // Set up the account's contract, or change its fees.
-  contract: (orgName: string, accountName: string) =>
-    `/customers/billing-accounts/${orgName}/${accountName}/contract`,
+  // The account's contract: what it's on, and the editor that sets one up
+  // or changes its fees.
+  contract: {
+    root: (orgName: string, accountName: string) =>
+      `/customers/billing-accounts/${orgName}/${accountName}/contract`,
+    edit: (orgName: string, accountName: string) =>
+      `/customers/billing-accounts/${orgName}/${accountName}/contract/edit`,
+  },
+  // The account's sections with a page of their own, beside its overview.
+  invoices: (orgName: string, accountName: string) =>
+    `/customers/billing-accounts/${orgName}/${accountName}/invoices`,
+  ledger: (orgName: string, accountName: string) =>
+    `/customers/billing-accounts/${orgName}/${accountName}/ledger`,
+  activity: (orgName: string, accountName: string) =>
+    `/customers/billing-accounts/${orgName}/${accountName}/activity`,
+  // Invoices billing held because they look wrong, across every account.
+  heldInvoices: () => '/customers/billing-accounts/held-invoices',
   // Payment terms applications: the review queue and one application.
   applications: {
     list: () => '/customers/billing-accounts/applications',
@@ -126,6 +144,27 @@ export const billingAccountRoutes = {
 } as const;
 
 // Customers → Fraud & Abuse
+// Customer feedback: the review queue, one submission, the public posts, and
+// what organizations want.
+// A submission's name can be chosen by whoever sent it, so its page sits
+// under `submissions/` where a name can't collide with a sibling view.
+export const feedbackRoutes = {
+  root: () => '/customers/feedback',
+  submissions: {
+    list: () => '/customers/feedback',
+    detail: (name: string) => `/customers/feedback/submissions/${name}`,
+  },
+  posts: {
+    list: () => '/customers/feedback/posts',
+    detail: (name: string) => `/customers/feedback/posts/${name}`,
+  },
+  insights: {
+    topRequests: () => '/customers/feedback/insights',
+    organizations: () => '/customers/feedback/insights/organizations',
+    organization: (orgName: string) => `/customers/feedback/insights/organizations/${orgName}`,
+  },
+};
+
 export const fraudRoutes = {
   root: () => '/customers/fraud',
   evaluations: {
@@ -198,8 +237,9 @@ export const emailActivityRoutes = {
 // Admin → Groups
 export const groupRoutes = {
   list: () => '/admin/groups',
-  detail: (groupName: string) => `/admin/groups/${groupName}`,
-  member: (groupName: string) => `/admin/groups/${groupName}/members`,
+  detail: (namespace: string, groupName: string) => `/admin/groups/${namespace}/${groupName}`,
+  member: (namespace: string, groupName: string) =>
+    `/admin/groups/${namespace}/${groupName}/members`,
 } as const;
 
 // Admin → Service Catalog
@@ -221,12 +261,18 @@ export const serviceCatalogRoutes = {
   },
 } as const;
 
-// Admin → Offers (sibling of Service Catalog)
+// Admin → Billing offers (sibling of Service Catalog)
 export const offerRoutes = {
   root: () => '/admin/offers',
   list: () => '/admin/offers',
   create: () => '/admin/offers/create',
   detail: (name: string) => `/admin/offers/${name}`,
+} as const;
+
+// Admin → Price list: the public price list the pricing page shows (milo-os/billing#336)
+export const priceListRoutes = {
+  root: () => '/admin/price-list',
+  edit: () => '/admin/price-list/edit',
 } as const;
 
 // ───────────────────────────────── Account (/profile) ─────────────────────────────────
@@ -244,6 +290,11 @@ export const profileRoutes = {
 export const pluginRoutes = {
   mount: (slug: string) => `/plugins/${slug}`,
   page: (slug: string, splat: string) => `/plugins/${slug}/${splat}`,
+  /** A mount-relative path from a nav extension: `""` (or `"/"`) is the mount itself. */
+  navPath: (slug: string, path: string) => {
+    const splat = path.replace(/^\/+/, '').replace(/\/+$/, '');
+    return splat === '' ? `/plugins/${slug}` : `/plugins/${slug}/${splat}`;
+  },
 } as const;
 
 // ───────────────────────────────── Aggregate + root/auth ─────────────────────────────────
@@ -271,6 +322,7 @@ export const routes = {
   domains: domainRoutes,
   billingAccounts: billingAccountRoutes,
   fraud: fraudRoutes,
+  feedback: feedbackRoutes,
 
   // Marketing
   contacts: contactRoutes,
@@ -286,6 +338,7 @@ export const routes = {
   groups: groupRoutes,
   serviceCatalog: serviceCatalogRoutes,
   offers: offerRoutes,
+  priceList: priceListRoutes,
 
   // Account
   profile: profileRoutes,

@@ -1,7 +1,27 @@
+import {
+  accessChangeEvents,
+  currentAccessEvent,
+  fraudEvaluationEvents,
+  recoveryLinkInfo,
+  userActionEvents,
+  type RecoveryLinkInfo,
+  type TimelineAuditEvent,
+  type TimelineFraudEvaluation,
+  type TimelinePlatformAccess,
+} from './timeline-sources';
+import {
+  emailTitle,
+  getEmailCondition,
+  providerTemplateLabel,
+  templateDisplayName,
+  type DeliveryConditionLike,
+  type EmailTemplateLike,
+} from '@/features/email/email-utils';
 import { format } from 'date-fns';
 
 /** The kinds of events the contact timeline merges, each with its own dot + copy. */
-export type TimelineEventType = 'note' | 'email' | 'org' | 'group' | 'access' | 'signup';
+export type TimelineEventType =
+  'note' | 'email' | 'org' | 'group' | 'access' | 'signup' | 'fraud' | 'action';
 
 interface BaseEvent {
   /** Stable React key, unique across types. */
@@ -18,15 +38,57 @@ export type TimelineEvent =
   | (BaseEvent & { type: 'note'; creator: string; content: string })
   | (BaseEvent & {
       type: 'email';
-      subject: string;
+      /** The subject, or the template's friendly name when there is none. */
+      title: string;
+      /** The template's friendly name (never the raw resource name). */
       template?: string;
+      /** The provider-hosted template it was sent as, e.g. `Resend: welcome`. */
+      providerTemplate?: string;
       to: string;
       delivered: boolean;
+      /** The `Delivered` condition, for the failure reason when it is `False`. */
+      delivery?: DeliveryConditionLike;
+      /** Set when the email is a passkey recovery link. */
+      recovery?: RecoveryLinkInfo;
     })
   | (BaseEvent & { type: 'org'; org: string; role?: string })
   | (BaseEvent & { type: 'group'; group: string })
-  | (BaseEvent & { type: 'access' })
-  | (BaseEvent & { type: 'signup'; linked: boolean });
+  | (BaseEvent & {
+      type: 'access';
+      /** The state after the change (or now, when `current`). */
+      state: string;
+      /** The state before the change, derived from the previous one. */
+      previous?: string;
+      reason?: string;
+      /** Username, or the field manager for a `current` event. */
+      actor?: string;
+      actorKind: 'staff' | 'system' | 'unknown';
+      /** True for the fallback: the current state, not a recorded change. */
+      current: boolean;
+      /** On the fallback: true when the audit log couldn't be read, not empty. */
+      historyError?: boolean;
+    })
+  | (BaseEvent & { type: 'signup'; linked: boolean })
+  | (BaseEvent & {
+      type: 'fraud';
+      /** FraudEvaluation name, for the link to its page. */
+      evaluation: string;
+      score?: string;
+      decision?: string;
+      trigger?: string;
+    })
+  | (BaseEvent & {
+      type: 'action';
+      verb: string;
+      resource: string;
+      name?: string;
+      namespace?: string;
+      /** The organization or project the call was made in, when known. */
+      scope?: { type: string; name: string };
+      code?: number;
+      /** The server refused the call (status 400 or more). */
+      failed: boolean;
+    });
 
 // Structural shapes — only the fields the builder reads, so callers can pass the
 // full generated resources and tests can pass minimal fixtures.
@@ -35,12 +97,18 @@ interface TimelineNote {
   spec?: { content?: string; creatorRef?: { name?: string } };
 }
 interface TimelineEmail {
-  metadata?: { name?: string; namespace?: string; creationTimestamp?: string };
+  metadata?: {
+    name?: string;
+    namespace?: string;
+    creationTimestamp?: string;
+    labels?: Record<string, string>;
+    annotations?: Record<string, string>;
+  };
   spec?: { templateRef?: { name?: string } };
   status?: {
     subject?: string;
     emailAddress?: string;
-    conditions?: { type?: string; status?: string }[];
+    conditions?: { type?: string; status?: string; reason?: string; message?: string }[];
   };
 }
 interface TimelineOrgMembership {
@@ -59,12 +127,24 @@ export interface BuildTimelineInput {
   /** Resolved note-creator display names, keyed by creator id. */
   creatorNames?: Record<string, string>;
   emails?: TimelineEmail[];
+  /** The EmailTemplates the emails were sent with, keyed by name; any may be missing. */
+  emailTemplates?: Record<string, EmailTemplateLike>;
   orgs?: TimelineOrgMembership[];
   groups?: TimelineGroupMembership[];
   /** Fallback recipient for an email with no resolved address. */
   recipientEmail?: string;
-  platformAccessState?: string;
-  platformAccessTimestamp?: string;
+  /** The user's PlatformAccess; its current state is the fallback for `accessChanges`. */
+  platformAccess?: TimelinePlatformAccess;
+  /**
+   * Audit events for writes to the user's PlatformAccess. When this holds no
+   * state change (or is omitted), the current state from `platformAccess` is shown.
+   */
+  accessChanges?: TimelineAuditEvent[];
+  /** True when reading `accessChanges` failed; the fallback then says so. */
+  accessChangesError?: boolean;
+  fraudEvaluations?: TimelineFraudEvaluation[];
+  /** Audit events for the user's own calls. */
+  actions?: TimelineAuditEvent[];
   signupTimestamp?: string;
   linked?: boolean;
 }
@@ -83,11 +163,15 @@ export function buildTimelineEvents(input: BuildTimelineInput): TimelineEvent[] 
     notes = [],
     creatorNames = {},
     emails = [],
+    emailTemplates = {},
     orgs = [],
     groups = [],
     recipientEmail = '',
-    platformAccessState,
-    platformAccessTimestamp,
+    platformAccess,
+    accessChanges = [],
+    accessChangesError = false,
+    fraudEvaluations = [],
+    actions = [],
     signupTimestamp,
     linked = false,
   } = input;
@@ -106,16 +190,22 @@ export function buildTimelineEvents(input: BuildTimelineInput): TimelineEvent[] 
   }
 
   for (const e of emails) {
+    const templateName = e.spec?.templateRef?.name;
+    const template = templateName ? emailTemplates[templateName] : undefined;
+    const condition = getEmailCondition(e);
     out.push({
       id: `email/${e.metadata?.namespace}/${e.metadata?.name}`,
       type: 'email',
       timestamp: ts(e.metadata?.creationTimestamp),
-      subject: e.status?.subject || e.spec?.templateRef?.name || '',
-      template: e.spec?.templateRef?.name,
+      title: emailTitle(e, template),
+      template: templateName ? templateDisplayName(templateName, template) : undefined,
+      providerTemplate: providerTemplateLabel(template),
       to: e.status?.emailAddress || recipientEmail,
       delivered: Boolean(
         e.status?.conditions?.some((c) => c.type === 'Delivered' && c.status === 'True')
       ),
+      delivery: condition,
+      recovery: recoveryLinkInfo(e.metadata),
     });
   }
 
@@ -143,12 +233,13 @@ export function buildTimelineEvents(input: BuildTimelineInput): TimelineEvent[] 
     });
   }
 
-  if (linked && platformAccessState === 'Approved') {
-    out.push({
-      id: 'access/approved',
-      type: 'access',
-      timestamp: ts(platformAccessTimestamp),
-    });
+  if (linked) {
+    const changes = accessChangeEvents(accessChanges);
+    const current = changes.length
+      ? undefined
+      : currentAccessEvent(platformAccess, accessChangesError);
+    out.push(...changes, ...(current ? [current] : []));
+    out.push(...fraudEvaluationEvents(fraudEvaluations), ...userActionEvents(actions));
   }
 
   if (signupTimestamp) {

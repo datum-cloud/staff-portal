@@ -1,11 +1,16 @@
+import { unsetServiceDates } from '../../lib/service-dates';
 import {
   buildContractSchema,
   fromListFeeRowValues,
   fromUsageRowValues,
+  rowTax,
+  sameFeePricing,
+  taxFields,
   toListFeeRowValues,
   toUsageRowValues,
   type ContractFormValues,
 } from './schema';
+import { digitsOnly } from './whole-number-input';
 import { describe, expect, it, vi } from 'vitest';
 
 // Lingui's macros are compiled away in the app; tests run the source as is.
@@ -59,6 +64,7 @@ describe('list fee rows', () => {
       amount: '300.00',
       billingTiming: 'InArrears' as const,
       periods: '',
+      ...unsetServiceDates,
       setPeriod: false,
       periodStart: '',
       periodEnd: '',
@@ -82,6 +88,7 @@ describe('list fee rows', () => {
       amount: '500.00',
       billingTiming: 'InArrears' as const,
       periods: '',
+      ...unsetServiceDates,
       setPeriod: true,
       periodStart: '2027-03-03',
       periodEnd: '2027-03-05',
@@ -96,12 +103,12 @@ describe('list fee rows', () => {
 
 describe('buildContractSchema', () => {
   const now = new Date('2026-11-06T12:00:00Z');
+  const anyDay = { earliest: now, problem: () => null };
   const empty: ContractFormValues = {
     fees: [],
     usage: [],
     listFees: [],
     startsAt: undefined,
-    billingDay: 'StartDate',
   };
   const listFee = {
     name: 'cross-connect-v1',
@@ -111,6 +118,7 @@ describe('buildContractSchema', () => {
     amount: '',
     billingTiming: 'InArrears' as const,
     periods: '',
+    ...unsetServiceDates,
     setPeriod: false,
     periodStart: '',
     periodEnd: '',
@@ -121,6 +129,7 @@ describe('buildContractSchema', () => {
     interval: 'annual' as const,
     billingTiming: 'InAdvance' as const,
     periods: '',
+    ...unsetServiceDates,
     setPeriod: false,
     periodStart: '',
     periodEnd: '',
@@ -128,11 +137,13 @@ describe('buildContractSchema', () => {
     quantity: '1',
     pricingUnit: '',
     sku: '',
+    taxCode: '',
+    notTaxable: false,
     serviceRef: 'none',
   };
 
   it('takes renewals as a whole number from 1, or blank for no end', () => {
-    const schema = buildContractSchema(false, true, now);
+    const schema = buildContractSchema(now, anyDay);
     expect(schema.safeParse({ ...empty, fees: [{ ...fee, periods: '36' }] }).success).toBe(true);
     expect(schema.safeParse({ ...empty, fees: [{ ...fee, periods: '' }] }).success).toBe(true);
     const result = schema.safeParse({
@@ -147,7 +158,7 @@ describe('buildContractSchema', () => {
   });
 
   it('takes a SKU of letters, numbers, dots, dashes and underscores', () => {
-    const schema = buildContractSchema(false, true, now);
+    const schema = buildContractSchema(now, anyDay);
     const parse = (sku: string) => schema.safeParse({ ...empty, fees: [{ ...fee, sku }] });
     expect(parse('').success).toBe(true);
     expect(parse('DC-CAB_01.v2').success).toBe(true);
@@ -155,8 +166,22 @@ describe('buildContractSchema', () => {
     expect(parse('-DC').success).toBe(false);
   });
 
+  it('takes a tax code as billing does: letters, numbers, dots, dashes and underscores', () => {
+    const schema = buildContractSchema(now, anyDay);
+    const parse = (taxCode: string) => schema.safeParse({ ...empty, fees: [{ ...fee, taxCode }] });
+    expect(parse('').success).toBe(true);
+    expect(parse('txcd_10103001').success).toBe(true);
+    expect(parse(' txcd_10103001 ').success).toBe(true);
+    expect(parse('txcd 10103001').error?.issues.map((i) => i.path.join('.'))).toEqual([
+      'fees.0.taxCode',
+    ]);
+    expect(parse('_txcd').success).toBe(false);
+    expect(parse('t'.repeat(64)).success).toBe(true);
+    expect(parse('t'.repeat(65)).success).toBe(false);
+  });
+
   it("takes a recurring fee's interval and timing, and refuses others", () => {
-    const schema = buildContractSchema(false, true, now);
+    const schema = buildContractSchema(now, anyDay);
     expect(schema.safeParse({ ...empty, fees: [fee] }).success).toBe(true);
     const result = schema.safeParse({
       ...empty,
@@ -169,7 +194,7 @@ describe('buildContractSchema', () => {
   });
 
   it('needs something to bill: a fee of its own, or one or usage from the price list', () => {
-    const schema = buildContractSchema(false, true, now);
+    const schema = buildContractSchema(now, anyDay);
     expect(schema.safeParse(empty).success).toBe(false);
     expect(schema.safeParse({ ...empty, listFees: [listFee] }).success).toBe(true);
     const meter = {
@@ -186,7 +211,7 @@ describe('buildContractSchema', () => {
   });
 
   it("checks a list fee's quantity, discount and customer amount", () => {
-    const schema = buildContractSchema(false, true, now);
+    const schema = buildContractSchema(now, anyDay);
     const result = schema.safeParse({
       ...empty,
       listFees: [{ ...listFee, quantity: '0', discount: '120', amount: 'abc' }],
@@ -199,21 +224,31 @@ describe('buildContractSchema', () => {
     ]);
   });
 
-  it('lets a draft leave the start date for later, but not a published contract', () => {
-    let draft = false;
-    const schema = buildContractSchema(true, true, now, () => draft);
+  it('applies from the day picked, when billing takes it, or straight away', () => {
+    const schema = buildContractSchema(now, {
+      earliest: new Date('2026-11-01T00:00:00Z'),
+      problem: (from) =>
+        from < new Date('2026-11-01T00:00:00Z')
+          ? 'past'
+          : from > new Date('2027-11-06T00:00:00Z')
+            ? 'too-far'
+            : null,
+    });
     const values = { ...empty, listFees: [listFee] };
-    expect(schema.safeParse(values).error?.issues.map((i) => i.path.join('.'))).toEqual([
-      'startsAt',
+    const messages = (startsAt?: Date) =>
+      schema.safeParse({ ...values, startsAt }).error?.issues.map((i) => i.message) ?? [];
+    expect(messages()).toEqual([]);
+    expect(messages(new Date(2026, 10, 1))).toEqual([]);
+    expect(messages(new Date(2026, 9, 31))).toEqual([
+      'Pick Nov 1, 2026 or later: the account has been invoiced for before then, or was on another offer.',
     ]);
-    draft = true;
-    expect(schema.safeParse(values).success).toBe(true);
-    // A date it does have is still checked.
-    expect(schema.safeParse({ ...values, startsAt: new Date('2000-01-01') }).success).toBe(false);
+    expect(messages(new Date(2028, 0, 1))).toEqual([
+      'An offer can apply from at most 366 days ahead.',
+    ]);
   });
 
-  it("needs the customer's amount for a list fee priced per contract, even in a draft", () => {
-    const schema = buildContractSchema(false, true, now, () => true, new Set(['cage-build-v1']));
+  it("needs the customer's amount for a list fee priced per contract", () => {
+    const schema = buildContractSchema(now, anyDay, new Set(['cage-build-v1']));
     const cageBuild = { ...listFee, name: 'cage-build-v1' };
     const result = schema.safeParse({ ...empty, listFees: [cageBuild] });
     expect(result.error?.issues.map((i) => i.path.join('.'))).toEqual(['listFees.0.amount']);
@@ -228,7 +263,7 @@ describe('buildContractSchema', () => {
     const setup = { ...fee, label: 'Cage install', chargeType: 'OneTime' as const };
     const install = { ...listFee, name: 'rack-install-v1' };
     const paths = (values: Partial<ContractFormValues>) =>
-      buildContractSchema(false, true, now)
+      buildContractSchema(now, anyDay)
         .safeParse({ ...empty, ...values })
         .error?.issues.map((i) => `${i.path.join('.')}: ${i.message}`) ?? [];
 
@@ -277,7 +312,7 @@ describe('buildContractSchema', () => {
   });
 
   it("ignores rows that aren't ticked", () => {
-    const schema = buildContractSchema(false, true, now);
+    const schema = buildContractSchema(now, anyDay);
     expect(
       schema.safeParse({
         ...empty,
@@ -288,10 +323,72 @@ describe('buildContractSchema', () => {
 });
 
 describe('digitsOnly', () => {
-  it('drops anything that is not a digit', async () => {
-    const { digitsOnly } = await import('./whole-number-input');
+  it('drops anything that is not a digit', () => {
     expect(digitsOnly('1a2b')).toBe('12');
     expect(digitsOnly('-3.5')).toBe('35');
     expect(digitsOnly('abc')).toBe('');
+  });
+});
+
+describe('fee tax', () => {
+  it("sends a row's tax as its pricing takes it", () => {
+    expect(rowTax({ taxCode: '', notTaxable: false })).toBeUndefined();
+    expect(rowTax({ taxCode: ' txcd_10103001 ', notTaxable: false })).toEqual({
+      code: 'txcd_10103001',
+    });
+    expect(rowTax({ taxCode: 'txcd_10103001', notTaxable: true })).toEqual({ taxable: false });
+  });
+
+  it("reads a pricing's tax back into a row", () => {
+    expect(taxFields(undefined)).toEqual({ taxCode: '', notTaxable: false });
+    expect(taxFields({ code: 'txcd_10103001' })).toEqual({
+      taxCode: 'txcd_10103001',
+      notTaxable: false,
+    });
+    expect(taxFields({ taxable: false })).toEqual({ taxCode: '', notTaxable: true });
+  });
+
+  it('keeps a pricing only while the row is taxed the same', () => {
+    const row = {
+      label: 'Rack space',
+      chargeType: 'Recurring' as const,
+      interval: 'monthly' as const,
+      billingTiming: 'InAdvance' as const,
+      periods: '',
+      ...unsetServiceDates,
+      setPeriod: false,
+      periodStart: '',
+      periodEnd: '',
+      amount: '1000.00',
+      quantity: '1',
+      pricingUnit: '',
+      sku: '',
+      taxCode: 'txcd_10103001',
+      notTaxable: false,
+      serviceRef: 'none',
+    };
+    const pricing = {
+      name: 'rack',
+      label: 'Rack space',
+      chargeType: 'Recurring' as const,
+      amount: 1000,
+      quantity: 1,
+      interval: 'monthly' as const,
+      tax: { code: 'txcd_10103001' },
+    };
+    expect(sameFeePricing(row, pricing)).toBe(true);
+    expect(sameFeePricing({ ...row, taxCode: '' }, pricing)).toBe(false);
+    expect(sameFeePricing({ ...row, taxCode: 'txcd_20030000' }, pricing)).toBe(false);
+    expect(sameFeePricing({ ...row, notTaxable: true }, pricing)).toBe(false);
+    expect(
+      sameFeePricing(
+        { ...row, taxCode: '', notTaxable: true },
+        { ...pricing, tax: { taxable: false } }
+      )
+    ).toBe(true);
+    // A pricing that says it's taxable, with no code, is the account's default.
+    expect(sameFeePricing({ ...row, taxCode: '' }, { ...pricing, tax: { taxable: true } })).toBe(
+      true
+    );
   });
 });

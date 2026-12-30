@@ -1,12 +1,18 @@
 import { contractOfferPlan, getContractFees } from './contract';
 import {
+  anotherFeeOption,
+  feeOptionLabel,
+  feeRowKey,
+  withFeeCopies,
   buildListFeePlan,
+  feeOptionsByLocation,
   isPricedPerContract,
-  listFeeNames,
+  listFeeKeys,
   listFeeOptions,
   listFeeRowsFromOffer,
   type ListFeeRow,
 } from './contract-list-fees';
+import { unsetServiceDates } from './service-dates';
 import type {
   ComMiloapisBillingV1Alpha1Offer,
   ComMiloapisBillingV1Alpha1ServicePricing,
@@ -65,6 +71,7 @@ const options = listFeeOptions(pricings);
 const offer = (
   refs: {
     name: string;
+    location?: string;
     quantity?: number;
     discount?: { percentage: number };
     billingTiming?: 'InAdvance' | 'InArrears';
@@ -73,6 +80,8 @@ const offer = (
   }[],
   snapshots: {
     name: string;
+    location?: string;
+    key?: string;
     spec: Spec;
     quantity?: number;
     discount?: { percentage: number };
@@ -98,6 +107,7 @@ const row = (name: string, changes: Partial<ListFeeRow> = {}): ListFeeRow => ({
   amount: '',
   billingTiming: 'InArrears',
   periods: '',
+  ...unsetServiceDates,
   setPeriod: false,
   periodStart: '',
   periodEnd: '',
@@ -110,6 +120,16 @@ describe('listFeeOptions', () => {
       ['', 'rack-install-v1', '500.00'],
       ['bare-metal.datumapis.com', 'cross-connect-v1', '300.00'],
     ]);
+  });
+
+  it('lists only the latest version of each', () => {
+    const versions = ['rack-v9', 'rack-v10', 'rack-v1', 'rack-setup-v1', 'custom'].map((name) =>
+      pricing(name, install)
+    );
+    expect(listFeeOptions(versions).map((o) => o.name)).toEqual(
+      expect.arrayContaining(['rack-v10', 'rack-setup-v1', 'custom'])
+    );
+    expect(listFeeOptions(versions)).toHaveLength(3);
   });
 });
 
@@ -164,7 +184,7 @@ describe('list fee rows', () => {
       amount: '250.00',
       currentPricing: 'contract-acme-1-fee-1',
     });
-    expect([...listFeeNames(listFeeRowsFromOffer(options, current))]).toContain(
+    expect([...listFeeKeys(listFeeRowsFromOffer(options, current))]).toContain(
       'contract-acme-1-fee-1'
     );
   });
@@ -186,7 +206,7 @@ describe('list fee rows', () => {
       custom: false,
       quantity: '2',
     });
-    expect([...listFeeNames(rows)]).toEqual(['cross-connect-v1']);
+    expect([...listFeeKeys(rows)]).toEqual(['cross-connect-v1']);
   });
 });
 
@@ -419,5 +439,161 @@ describe('list fees priced per contract', () => {
     expect(cageBuild).toMatchObject({ name: 'cage-build-v1', amount: '0' });
     expect(isPricedPerContract(cageBuild)).toBe(true);
     expect(options.some(isPricedPerContract)).toBe(false);
+  });
+});
+
+describe('a fee sold by location', () => {
+  const rack: Spec = {
+    ...crossConnect,
+    displayName: 'Rack',
+    amount: '900.00',
+    locations: [{ name: 'east' }, { name: 'west' }],
+  };
+  const byLocation = feeOptionsByLocation(
+    listFeeOptions([pricing('rack-v1', rack), pricing('cross-connect-v1', crossConnect)])
+  );
+  const current = offer(
+    [
+      { name: 'rack-v1', location: 'east', quantity: 2 },
+      { name: 'contract-acme-1-fee-1', location: 'west' },
+    ],
+    [
+      { name: 'rack-v1', location: 'east', key: 'rack-v1-east', spec: rack, quantity: 2 },
+      {
+        name: 'contract-acme-1-fee-1',
+        location: 'west',
+        key: 'contract-acme-1-fee-1-west',
+        spec: { ...rack, amount: '800.00', basedOn: 'rack-v1' },
+      },
+    ]
+  );
+
+  it('is an option at each place, and any other fee just one', () => {
+    expect(byLocation.map((o) => [o.name, o.location])).toEqual([
+      ['cross-connect-v1', undefined],
+      ['rack-v1', 'east'],
+      ['rack-v1', 'west'],
+    ]);
+  });
+
+  it('is ticked only where the contract has it, at its own price there', () => {
+    const rows = listFeeRowsFromOffer(byLocation, current);
+    expect(rows.map((r) => [r.name, r.location, r.selected, r.quantity, r.custom])).toEqual([
+      ['cross-connect-v1', undefined, false, '1', false],
+      ['rack-v1', 'east', true, '2', false],
+      ['rack-v1', 'west', true, '1', true],
+    ]);
+    expect([...listFeeKeys(rows)]).toEqual(['rack-v1-east', 'contract-acme-1-fee-1-west']);
+  });
+
+  it('is planned at each place, and a new amount is sold wherever the list fee is', () => {
+    const rows = listFeeRowsFromOffer(byLocation, current).map((r) =>
+      r.location === 'west' ? { ...r, amount: '750' } : r
+    );
+    const plan = buildListFeePlan(rows, byLocation, current);
+    expect(plan).toHaveLength(2);
+    expect(plan[0]).toMatchObject({
+      existingPricing: 'rack-v1',
+      location: 'east',
+      quantity: 2,
+      key: 'rack-v1-east',
+    });
+    expect(plan[1]).toMatchObject({
+      amount: '750.00',
+      basedOn: 'rack-v1',
+      location: 'west',
+      locations: ['east', 'west'],
+      key: 'contract-acme-1-fee-1-west',
+    });
+    expect(plan[1].existingPricing).toBeUndefined();
+  });
+});
+
+describe('another of the same list fee', () => {
+  const option = options.find(({ name }) => name === 'cross-connect-v1')!;
+  const another = anotherFeeOption(options, option);
+  const all = [...options, another];
+  const own = (name: string, amount = crossConnect.amount) => ({
+    name,
+    spec: { ...crossConnect, amount, basedOn: 'cross-connect-v1' },
+  });
+
+  it('is numbered after the ones there are', () => {
+    expect([another.copy, anotherFeeOption(all, option).copy]).toEqual([1, 2]);
+    expect(feeOptionLabel(option)).not.toContain('#');
+    expect(feeOptionLabel(another)).toMatch(/ #2$/);
+    expect(feeRowKey(another)).not.toBe(feeRowKey(option));
+  });
+
+  it('is a customer fee at the list price, so each has its own pricing', () => {
+    const [first, second] = buildListFeePlan(
+      [
+        row('cross-connect-v1', { quantity: '2', currentKey: 'cross-connect-v1' }),
+        row('cross-connect-v1', { copy: 1, startDate: '2026-12-10' }),
+      ],
+      all
+    );
+    expect(first).toMatchObject({ existingPricing: 'cross-connect-v1', key: 'cross-connect-v1' });
+    expect(second).toMatchObject({
+      basedOn: 'cross-connect-v1',
+      quantity: 1,
+      dates: { startsAt: '2026-12-10T00:00:00Z' },
+    });
+    expect(Number(second.amount)).toBe(Number(option.amount));
+    expect(second.existingPricing).toBeUndefined();
+    expect(second.key).toBeUndefined();
+  });
+
+  // On the list fee's own pricing, billing would take it for the one dropped.
+  it("doesn't take the place of one that's dropped", () => {
+    const plan = buildListFeePlan(
+      [row('cross-connect-v1', { selected: false }), row('cross-connect-v1', { copy: 1 })],
+      all
+    );
+    expect(plan).toHaveLength(1);
+    expect(plan[0].existingPricing).toBeUndefined();
+  });
+
+  it('has a row for each one the contract has, which saving keeps as they are', () => {
+    const current = offer(
+      [{ name: 'cross-connect-v1', quantity: 2 }, { name: 'acme-fee-1' }, { name: 'acme-fee-2' }],
+      [
+        { name: 'cross-connect-v1', spec: crossConnect, quantity: 2 },
+        own('acme-fee-1'),
+        own('acme-fee-2', '250.00'),
+      ]
+    );
+    const copies = withFeeCopies(options, current);
+    expect(copies).toHaveLength(options.length + 2);
+    const rows = listFeeRowsFromOffer(copies, current).filter((r) => r.selected);
+    // The second is at the list price, so there's no customer price to show.
+    expect(rows.map((r) => [r.copy, r.quantity, r.custom, r.currentKey])).toEqual([
+      [undefined, '2', false, 'cross-connect-v1'],
+      [1, '1', false, 'acme-fee-1'],
+      [2, '1', true, 'acme-fee-2'],
+    ]);
+    const kept = buildListFeePlan(rows, copies, current);
+    expect(kept.map((fee) => [fee.existingPricing, fee.key])).toEqual([
+      ['cross-connect-v1', 'cross-connect-v1'],
+      ['acme-fee-1', 'acme-fee-1'],
+      ['acme-fee-2', 'acme-fee-2'],
+    ]);
+  });
+
+  it('never charges the list fee itself twice, whichever goes to the list price', () => {
+    // The customer's own fee is first on the contract, and the list one second.
+    const current = offer(
+      [{ name: 'acme-fee-1' }, { name: 'cross-connect-v1' }],
+      [own('acme-fee-1', '250.00'), { name: 'cross-connect-v1', spec: crossConnect }]
+    );
+    const copies = withFeeCopies(options, current);
+    const rows = listFeeRowsFromOffer(copies, current)
+      .filter((r) => r.selected)
+      .map((r) => ({ ...r, custom: false }));
+    const plan = buildListFeePlan(rows, copies, current);
+    expect(plan.map((fee) => [fee.existingPricing, fee.key])).toEqual([
+      [undefined, 'acme-fee-1'],
+      ['cross-connect-v1', 'cross-connect-v1'],
+    ]);
   });
 });
