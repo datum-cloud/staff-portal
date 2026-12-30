@@ -9,6 +9,7 @@ export const meta: MetaFunction = () => metaObject(t`Held Invoices`);
 
 export const handle = {
   breadcrumb: () => <Trans>Held invoices</Trans>,
+  fullWidth: true,
 };
 
 /** Invoices billing held because they look wrong (a view tab beside Accounts). */
