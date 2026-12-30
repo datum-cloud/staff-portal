@@ -34,7 +34,7 @@ export const DEFAULT_MANIFEST_PATH = '/plugin-manifest.json';
  * not match this version is loaded as `Compatible=False` (never served).
  */
 export const HOST_SDK_NAME = '@datum-cloud/portal-plugin-sdk';
-export const HOST_SDK_VERSION = '1.0.0';
+export const HOST_SDK_VERSION = '1.1.0';
 
 // ═══════════════════════════════════════════════════════════
 // Registry sources
@@ -139,7 +139,32 @@ export interface CodeRef {
   $codeRef: string;
 }
 
-/** `portal.nav/platform` — top-level nav entry. */
+/**
+ * One page link in a nav entry's `items`. In the Operations rail the entry
+ * becomes a collapsible row and these are its children.
+ */
+export interface NavPlatformItem {
+  /** Unique within the nav entry. */
+  id: string;
+  title: string;
+  /** A lucide icon name, resolved by the host (client/icon-map.ts). Never plugin code. */
+  icon?: string;
+  /** Sort key within `items`; items without one follow in declared order. */
+  order?: number;
+  /** Path relative to the plugin's mount point; `""` is the mount root. */
+  path: string;
+}
+
+/**
+ * `portal.nav/platform` — top-level nav entry. Every entry is one item in the
+ * Operations menu (top-bar dropdown and Operations rail), linking to `path`.
+ *
+ * With `items`, the entry's row in the Operations rail becomes a collapsible
+ * parent (not a link) whose children are the items; it is active and
+ * expanded on every page under the plugin's mount. The most specific item
+ * path wins; the mount-root item (`path: ""`) is active only when no other
+ * item matches. Hosts that predate `items` strip it and show the plain entry.
+ */
 export interface NavPlatformProperties {
   id: string;
   title: string;
@@ -148,6 +173,8 @@ export interface NavPlatformProperties {
   /** Path relative to the plugin's mount point. */
   path: string;
   order?: number;
+  /** Pages listed under the entry in the Operations rail; see above. */
+  items?: NavPlatformItem[];
 }
 
 export interface NavPlatformExtension {
@@ -207,11 +234,25 @@ export interface ResourcePlatformExtension {
  * (`/customers/projects/:projectName/plugins/:slug/*`). Same shape as
  * `portal.page/platform`; the only difference is which mount route renders
  * it, which is what gives plugin code access to the ambient `projectName`.
+ *
+ * A plugin whose project pages include an index (`path: ""`) gets an entry in
+ * the project's left nav, headed by the plugin's display name and linking to
+ * that index. `label` and `icon` shape the entry and are read from the index
+ * page only; on any other page they are ignored.
  */
 export interface PageProjectProperties {
   /** Path relative to the mount point; supports params and nesting. */
   path: string;
   component: CodeRef;
+  /**
+   * Index page only: nav label for the page. Present ⇒ the nav entry is a
+   * group headed by the plugin's display name with this label as its one
+   * child (like Compute > Workloads). Absent ⇒ a single item labelled with
+   * the display name.
+   */
+  label?: string;
+  /** Index page only: a lucide icon name for the nav entry, resolved by the host (client/icon-map.ts). */
+  icon?: string;
 }
 
 export interface PageProjectExtension {
@@ -247,6 +288,59 @@ export interface PageServiceExtension {
   type: typeof EXTENSION_PAGE_SERVICE;
   properties: PageServiceProperties;
   requirements?: PluginExtensionRequirements;
+}
+
+// ═══════════════════════════════════════════════════════════
+// Plugin component contract (what the host renders a `$codeRef` with)
+// ═══════════════════════════════════════════════════════════
+
+/**
+ * The signed-in staff member, as the host's own Activity UI identifies them:
+ * `uid` is the iam.miloapis.com User's `metadata.name` (what an activity's
+ * `spec.actor.uid` holds), `email` its `spec.email`. Structurally the same as
+ * datum-ui's `ActivityCurrentUser`, so a plugin can pass it straight to
+ * `<Activity.Root currentUser>` and the viewer's own changes read "You".
+ */
+export interface PluginCurrentUser {
+  uid?: string;
+  email?: string;
+}
+
+/**
+ * Props the host renders every plugin component with: pages in every outlet
+ * (`portal.page/platform`, `portal.page/project`, `portal.page/service`, and
+ * the `portal.page/service` `path: ""` Overview override).
+ *
+ * The contract is additive. A component that ignores its props keeps
+ * working, and a host that predates a prop simply doesn't pass it, so
+ * plugins must treat every prop as optional.
+ *
+ * **Filling the page height.** A plugin page that should take the rest of
+ * the page's height (a full-height table or explorer that scrolls inside
+ * itself) marks its root element `data-page-fill` and makes it a growing flex
+ * column, as the host's own Events/Audit Logs explorers do:
+ * `<div data-page-fill="" className="flex min-h-[28rem] flex-1 flex-col contain-size">`.
+ * `contain-size` stops the page's own rows from stretching the column, so it
+ * takes exactly the space left; scroll inside it (`min-h-0 overflow-auto` on
+ * the part that scrolls). The floor keeps it usable on a short window, where
+ * the page scrolls instead. The host's outlet wrappers then grow (flex column,
+ * `flex-1`, `min-h-0`) and pass the marker up so a detail shell around them
+ * grows too, filling `<main>` to the bottom of the viewport with no
+ * measuring. The marker may also sit deeper inside the page, as long as
+ * everything between it and the page root is a growing flex column too.
+ * Pages without it render at their natural height, as before.
+ *
+ * **Context bar status.** `contextBarSlot` is an empty element at the right
+ * end of the breadcrumb row. A page may `createPortal` one short line into it
+ * (a count, a sync time); the host styles it as one muted `text-xs` line that
+ * truncates. It is `null` before the bar mounts, outside the Milo shell, and
+ * on an older host, so render nothing then.
+ */
+export interface PluginComponentProps {
+  /** The signed-in staff member; `undefined` when unknown (or on an older host). */
+  currentUser?: PluginCurrentUser;
+  /** The context bar's right-hand slot, a portal target; see above. */
+  contextBarSlot?: HTMLElement | null;
 }
 
 /**
@@ -321,7 +415,7 @@ export interface PluginEntryStatus {
  */
 export interface PluginRegistryEntry {
   spec: PortalPluginSpec;
-  /** True for dev-sourced plugins (relaxed gating + "dev plugin" badge). */
+  /** True for dev-sourced plugins (relaxed gating). */
   devMode: boolean;
   source: PluginRegistrySource;
   /** Resolved + validated manifest. Undefined when discovery failed. */

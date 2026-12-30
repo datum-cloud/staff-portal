@@ -1,22 +1,26 @@
 import {
   CONTRACT_CURRENCY,
-  contractStartFromDate,
+  feeLabel,
   feeTotal,
-  firstInvoiceTotal,
   hasFeesInArrears,
   MAX_CONTRACT_FEES,
   parseDiscount,
   parsePeriods,
   feeEndsAt,
   parseAmount,
-  proratedFirstInvoiceTotal,
   recurringTotals,
-  startOfUtcDay,
   type FeeBillingTiming,
   type FeeInterval,
 } from '../../lib/contract';
-import { listFeeRowAmount, type ListFeeOption } from '../../lib/contract-list-fees';
+import {
+  feeOptionLabel,
+  feeRowKey,
+  listFeeRowAmount,
+  rowServicePeriod,
+  type ListFeeOption,
+} from '../../lib/contract-list-fees';
 import { contractInvoiceSchedule, upcomingInvoices } from '../../lib/contract-schedule';
+import type { ServicePeriod } from '../../lib/invoice-line-values';
 import { formatMoney } from '../../utils';
 import { InlineDate } from '../billing-account-dashboard/card-parts';
 import {
@@ -24,8 +28,10 @@ import {
   feeChargeText,
   periodsText,
   recurringTotalsText,
+  supplyDateText,
 } from '../contract-fee-text';
 import { ContractScheduleList } from '../contract-schedule-list';
+import { serviceDatesText } from './fee-service-dates';
 import {
   fromListFeeRowValues,
   type ContractFeeRow,
@@ -33,6 +39,7 @@ import {
   type ListFeeRowValues,
   type UsageRowValues,
 } from './schema';
+import { Alert, AlertDescription } from '@datum-cloud/datum-ui/alert';
 import { Form } from '@datum-cloud/datum-ui/form';
 import { Text } from '@datum-cloud/datum-ui/typography';
 import { t } from '@lingui/core/macro';
@@ -40,7 +47,7 @@ import { Plural, Trans } from '@lingui/react/macro';
 import type { ReactNode } from 'react';
 import { useFormState, type UseFormReturn } from 'react-hook-form';
 
-type SummaryFee = {
+export type SummaryFee = {
   key: string;
   label: string;
   chargeType: 'OneTime' | 'Recurring';
@@ -50,7 +57,68 @@ type SummaryFee = {
   billingTiming?: FeeBillingTiming;
   discount?: number;
   periods?: number;
+  /** A one-time fee's supply date, when it isn't the day it's charged. */
+  servicePeriod?: ServicePeriod;
+  /** A recurring fee's own dates in words, when it has any. */
+  datesText?: string;
 };
+
+/**
+ * The fees the form charges, as the summary lists them: the contract's own,
+ * then those ticked on the price list.
+ */
+/**
+ * Whether a contract with fees bills no usage at all. A new contract starts
+ * with nothing ticked, so fees alone save fine and the account's usage goes
+ * unbilled: the summary warns before it's saved. A contract with neither is
+ * refused anyway.
+ */
+export const billsNoUsage = (feeCount: number, metersTicked: number): boolean =>
+  feeCount > 0 && metersTicked === 0;
+
+export const summaryFees = (
+  rows: ContractFeeRow[],
+  listRows: ListFeeRowValues[],
+  feeOptions: ListFeeOption[]
+): SummaryFee[] => [
+  ...rows.map((row, index): SummaryFee => ({
+    key: `own-${index}`,
+    label: feeLabel(row.label.trim(), row.location),
+    chargeType: row.chargeType,
+    amount: parseAmount(row.amount),
+    quantity: Number.parseInt(row.quantity, 10) || 1,
+    ...(row.chargeType === 'Recurring'
+      ? {
+          interval: row.interval,
+          billingTiming: row.billingTiming,
+          periods: parsePeriods(row.periods),
+          datesText: serviceDatesText(row),
+        }
+      : { servicePeriod: rowServicePeriod(row) }),
+  })),
+  ...listRows.flatMap((row, index): SummaryFee[] => {
+    const option = feeOptions[index];
+    if (!row.selected || !option) return [];
+    return [
+      {
+        key: `list-${feeRowKey(option)}`,
+        label: feeOptionLabel(option),
+        chargeType: option.chargeType,
+        amount: listFeeRowAmount(fromListFeeRowValues(row), option),
+        quantity: Number.parseInt(row.quantity, 10) || 1,
+        discount: parseDiscount(row.discount),
+        ...(option.chargeType === 'Recurring'
+          ? {
+              interval: option.interval,
+              billingTiming: row.billingTiming,
+              periods: parsePeriods(row.periods),
+              datesText: serviceDatesText(row),
+            }
+          : { servicePeriod: rowServicePeriod(row) }),
+      },
+    ];
+  }),
+];
 
 /**
  * What the contract bills, worked out from the form as it's filled: each
@@ -58,15 +126,21 @@ type SummaryFee = {
  */
 export function ContractSummary({
   isSetup,
+  changesAtRenewal,
   feeOptions,
   contractStartsAt,
+  invoiceDay,
   netDays,
   children,
 }: {
   isSetup: boolean;
+  /** Each changed fee waits for its own renewal, rather than the account's next billing date. */
+  changesAtRenewal: boolean;
   feeOptions: ListFeeOption[];
-  /** The contract's start, for a change to one; a new contract's is picked. */
+  /** When the account's own offer started, for a change to it. */
   contractStartsAt?: Date;
+  /** The set day the account's own offer bills on, if it bills on one. */
+  invoiceDay?: number;
   /** The account's payment terms, for when invoices are due. */
   netDays?: number;
   children: ReactNode;
@@ -74,7 +148,6 @@ export function ContractSummary({
   const rows = (Form.useWatch('fees') as ContractFeeRow[] | undefined) ?? [];
   const listRows = (Form.useWatch('listFees') as ListFeeRowValues[] | undefined) ?? [];
   const usageRows = (Form.useWatch('usage') as UsageRowValues[] | undefined) ?? [];
-  const picked = Form.useWatch('startsAt') as Date | undefined;
   // The contract's fees as a whole: none at all, or too many. Worked out
   // from the form as it is, since the form only re-checks the rule when the
   // contract's own fees change, not when the price list's are ticked, and
@@ -87,51 +160,14 @@ export function ContractSummary({
     : feeCount === 0 && !usageRows.some((row) => row.selected)
       ? t`Add a fee, or tick something on the price list.`
       : feeCount > MAX_CONTRACT_FEES
-        ? t`A contract can have at most ${MAX_CONTRACT_FEES} fees, counting those from the price list.`
+        ? t`An offer can have at most ${MAX_CONTRACT_FEES} fees, counting those from the price list.`
         : null;
 
-  const fees: SummaryFee[] = [
-    ...rows.map((row, index) => ({
-      key: `own-${index}`,
-      label: row.label.trim(),
-      chargeType: row.chargeType,
-      amount: parseAmount(row.amount),
-      quantity: Number.parseInt(row.quantity, 10) || 1,
-      ...(row.chargeType === 'Recurring'
-        ? {
-            interval: row.interval,
-            billingTiming: row.billingTiming,
-            periods: parsePeriods(row.periods),
-          }
-        : {}),
-    })),
-    ...listRows.flatMap((row, index): SummaryFee[] => {
-      const option = feeOptions[index];
-      if (!row.selected || !option) return [];
-      return [
-        {
-          key: `list-${option.name}`,
-          label: option.label,
-          chargeType: option.chargeType,
-          amount: listFeeRowAmount(fromListFeeRowValues(row), option),
-          quantity: Number.parseInt(row.quantity, 10) || 1,
-          discount: parseDiscount(row.discount),
-          ...(option.chargeType === 'Recurring'
-            ? {
-                interval: option.interval,
-                billingTiming: row.billingTiming,
-                periods: parsePeriods(row.periods),
-              }
-            : {}),
-        },
-      ];
-    }),
-  ];
+  const fees = summaryFees(rows, listRows, feeOptions);
   const meters = usageRows.filter((row) => row.selected);
   const customMeters = meters.filter((row) => row.amounts.some((a) => a.trim() !== '')).length;
 
   const priced = fees.filter((fee) => fee.amount > 0);
-  const hasOneTime = priced.some((fee) => fee.chargeType === 'OneTime');
   const totals = recurringTotals(priced);
   const recurring = recurringTotalsText({
     monthly: totals.monthly > 0 ? formatMoney(totals.monthly, CONTRACT_CURRENCY) : undefined,
@@ -139,32 +175,26 @@ export function ContractSummary({
     annual: totals.annual > 0 ? formatMoney(totals.annual, CONTRACT_CURRENCY) : undefined,
   });
   const inArrears = hasFeesInArrears(priced);
-  const startsAt = picked ? contractStartFromDate(picked) : null;
-  // Set up on its start day, the account moves onto the contract when it's
-  // saved, so fees billed in advance are prorated from then.
   const now = new Date();
-  const startsToday = isSetup && startsAt?.getTime() === startOfUtcDay(now).getTime();
-  const fullFirst = firstInvoiceTotal(priced);
-  const firstInvoice =
-    startsAt && startsToday ? proratedFirstInvoiceTotal(priced, startsAt, now) : fullFirst;
-  const prorated = firstInvoice < fullFirst;
-  const total = formatMoney(firstInvoice, CONTRACT_CURRENCY);
-  const fullTotal = formatMoney(fullFirst, CONTRACT_CURRENCY);
-  // A first invoice on the start date only when something's billed in advance.
-  const showFirstInvoice = (isSetup || hasOneTime) && fullFirst > 0;
-
-  // When the contract's charges will be invoiced: a new contract's from its
-  // first invoice, a change's from today, as if it applied now.
-  const scheduleStart = isSetup ? startsAt : contractStartsAt;
-  const schedule = scheduleStart
-    ? contractInvoiceSchedule({
-        startsAt: scheduleStart,
-        fees: priced.map((fee) => ({ ...fee, name: fee.key, label: fee.label || t`Unnamed fee` })),
-        billsUsage: meters.length > 0,
-        netDays,
-      })
-    : [];
-  const upcoming = isSetup ? schedule : upcomingInvoices(schedule, now);
+  // When a change made by OpenMeter will be invoiced, as if it applied now.
+  // It counts every fee from the offer's start. Billing's own invoices don't:
+  // each fee has its own dates there, and the upcoming invoice shows them.
+  const estimates = !isSetup && !changesAtRenewal;
+  const schedule =
+    estimates && contractStartsAt
+      ? contractInvoiceSchedule({
+          startsAt: contractStartsAt,
+          fees: priced.map((fee) => ({
+            ...fee,
+            name: fee.key,
+            label: fee.label || t`Unnamed fee`,
+          })),
+          billsUsage: meters.length > 0,
+          netDays,
+          invoiceDay,
+        })
+      : [];
+  const upcoming = upcomingInvoices(schedule, now);
 
   return (
     <div className="flex flex-col gap-4">
@@ -200,14 +230,30 @@ export function ContractSummary({
                           .join(' · ')}
                       </Text>
                     ) : null}
-                    {fee.periods && scheduleStart ? (
+                    {fee.servicePeriod?.start ? (
+                      <Text size="xs" textColor="muted">
+                        {supplyDateText(fee.servicePeriod)}
+                      </Text>
+                    ) : null}
+                    {fee.datesText ? (
+                      <Text size="xs" textColor="muted" className="text-right">
+                        {fee.datesText}
+                      </Text>
+                    ) : null}
+                    {fee.periods && estimates && contractStartsAt ? (
                       <Text size="xs" textColor="muted">
                         <Trans>
                           until{' '}
                           <InlineDate
-                            date={feeEndsAt(scheduleStart, fee.interval, fee.periods).toISOString()}
+                            date={feeEndsAt(
+                              contractStartsAt,
+                              fee.interval,
+                              fee.periods,
+                              invoiceDay
+                            ).toISOString()}
                             variant="absolute"
                             format="MMM d, yyyy"
+                            timezone="UTC"
                           />
                         </Trans>
                       </Text>
@@ -224,6 +270,16 @@ export function ContractSummary({
         <Text size="sm" weight="medium">
           <Trans>Usage</Trans>
         </Text>
+        {billsNoUsage(feeCount, meters.length) ? (
+          <Alert variant="warning">
+            <AlertDescription>
+              <Trans>
+                No usage is billed: the account&apos;s usage will be free under this offer. Tick
+                usage on the price list to bill it.
+              </Trans>
+            </AlertDescription>
+          </Alert>
+        ) : null}
         <Text size="sm" textColor="muted">
           {meters.length === 0 ? (
             <Trans>Not billed.</Trans>
@@ -248,31 +304,12 @@ export function ContractSummary({
 
       {priced.length > 0 ? (
         <div className="bg-muted/40 flex flex-col gap-1 rounded-md border px-3 py-2">
-          {showFirstInvoice ? (
-            <Text as="p" size="sm" weight="medium">
-              {startsToday ? (
-                <Trans>First invoice today: about {total}.</Trans>
-              ) : isSetup && startsAt ? (
-                <Trans>
-                  First invoice on{' '}
-                  <InlineDate
-                    date={startsAt.toISOString()}
-                    variant="absolute"
-                    format="MMM d, yyyy"
-                  />
-                  : {total}.
-                </Trans>
-              ) : (
-                <Trans>First invoice: {total}.</Trans>
-              )}
-            </Text>
-          ) : null}
           {recurring ? (
             <Text as="p" size="sm" weight="medium">
-              {showFirstInvoice ? (
-                <Trans>Then {recurring}.</Trans>
-              ) : isSetup ? (
+              {isSetup ? (
                 <Trans>{recurring}.</Trans>
+              ) : changesAtRenewal ? (
+                <Trans>{recurring} once each fee renews.</Trans>
               ) : (
                 <Trans>{recurring} from the next billing date.</Trans>
               )}
@@ -286,19 +323,17 @@ export function ContractSummary({
               </Trans>
             </Text>
           ) : null}
-          {prorated ? (
-            <Text as="p" size="xs" textColor="warning">
-              <Trans>
-                Starting today, fees billed in advance are charged from when you save, so their
-                first period is prorated: about {total} rather than {fullTotal}. Start tomorrow for
-                a full first period.
-              </Trans>
-            </Text>
-          ) : null}
           <Text as="p" size="xs" textColor="muted">
-            <Trans>
-              Before discounts and tax, plus any usage. Check it with a preview once saved.
-            </Trans>
+            {estimates ? (
+              <Trans>
+                Before discounts and tax, plus any usage. Check it with a preview once saved.
+              </Trans>
+            ) : (
+              <Trans>
+                Before discounts and tax, plus any usage. Once it&apos;s published, the upcoming
+                invoice shows what this comes to.
+              </Trans>
+            )}
           </Text>
         </div>
       ) : null}

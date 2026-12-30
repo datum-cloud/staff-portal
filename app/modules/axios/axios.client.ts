@@ -1,8 +1,9 @@
 import { getAuthErrorRedirectUrl } from './auth-error-redirect';
+import { toastApiError } from '@/components/error/toast-api-error';
 import { parseK8sMessage } from '@/utils/errors';
+import { toApiErrorLike } from '@/utils/errors/api-error-like';
 import { logger } from '@/utils/logger';
 import { captureApiError } from '@/utils/logger';
-import { toast } from '@datum-cloud/datum-ui/toast';
 import Axios, {
   AxiosError,
   AxiosRequestConfig,
@@ -10,6 +11,16 @@ import Axios, {
   InternalAxiosRequestConfig,
 } from 'axios';
 import { z } from 'zod';
+
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    /**
+     * Skip the generic error toast, for a request whose caller shows its own
+     * errors (e.g. on a form's fields). The error is still reported to Sentry.
+     */
+    skipErrorToast?: boolean;
+  }
+}
 
 export const PROXY_URL = '/api/internal';
 
@@ -86,7 +97,7 @@ const getErrorMessage = (error: AxiosError): { message: string; requestId?: stri
   return { ...raw, message: parseK8sMessage(raw.message) };
 };
 
-const onResponseError = (error: AxiosError): Promise<AxiosError> => {
+export const onResponseError = (error: AxiosError): Promise<AxiosError> => {
   // console.error(`[response error] [${JSON.stringify(error)}]`);
 
   // Aborted requests (e.g. React Query cancelling on unmount) aren't failures.
@@ -113,9 +124,11 @@ const onResponseError = (error: AxiosError): Promise<AxiosError> => {
     responseData: error.response?.data,
   });
 
-  // For all other errors, show toast with meaningful info
-  const title = errorInfo.requestId ? `Request ID: ${errorInfo.requestId}` : 'Error';
-  toast.error(title, { description: errorInfo.message });
+  // For all other errors, show toast with meaningful info, unless the
+  // caller shows its own.
+  if (!error.config?.skipErrorToast) {
+    toastApiError(toApiErrorLike(error));
+  }
 
   return Promise.reject(error);
 };

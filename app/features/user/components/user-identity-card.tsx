@@ -87,17 +87,11 @@ export const UserIdentityCard = ({
   const [sessionToRevoke, setSessionToRevoke] = useState<GqlSession | null>(null);
   const sessionName = (session: GqlSession) => session.ipAddress ?? t`Unknown IP`;
 
+  // A failure throws: DialogConfirm stays open and shows its one error toast.
   const revokeSession = async (session: GqlSession) => {
-    try {
-      // The mutation invalidates every ['sessions', ...] query, which refetches this list.
-      await deleteSession.mutateAsync({ userId, sessionName: session.id });
-      toast.success(t`Session revoked`);
-    } catch (error) {
-      toast.error(t`Could not revoke the session`, {
-        description: error instanceof Error ? error.message : undefined,
-      });
-      throw error;
-    }
+    // The mutation invalidates every ['sessions', ...] query, which refetches this list.
+    await deleteSession.mutateAsync({ userId, sessionName: session.id });
+    toast.success(t`Session revoked`);
   };
 
   return (
@@ -241,10 +235,10 @@ export const UserIdentityCard = ({
             ) : (
               <div
                 // Cap visible rows at ~4 and scroll for the rest. Each
-                // IdentityItem is ~50px (size-[34px] icon + py-2), so
-                // max-h-[13rem] keeps the 5th+ row just out of view to
+                // IdentityItem is ~50px (size-8.5 icon + py-2), so
+                // max-h-52 keeps the 5th+ row just out of view to
                 // hint there's more.
-                className="divide-stepper-line flex max-h-[13rem] flex-col divide-y overflow-y-auto pr-1">
+                className="divide-stepper-line flex max-h-52 flex-col divide-y overflow-y-auto pr-1">
                 {sortedSessions.map((session) => {
                   const locationLabel = session.location?.formatted;
                   const uaLabel = session.userAgent?.formatted;

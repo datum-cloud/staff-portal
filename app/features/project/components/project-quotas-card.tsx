@@ -1,7 +1,7 @@
 import { SectionCard } from '@/features/milo';
 import { QuotaIndicator } from '@/features/organization/components/quota-ring';
 import type { GqlQuotaBucket } from '@/resources/gql/quota.gql';
-import { listProjectQuotaBuckets } from '@/resources/request/client/apis/quota.api';
+import { useProjectQuotaBucketsEnrichedQuery } from '@/resources/request/client';
 import { TAB_ICONS } from '@/utils/config/icons.config';
 import { projectRoutes } from '@/utils/config/routes.config';
 import { Icon } from '@datum-cloud/datum-ui/icons';
@@ -10,11 +10,10 @@ import { Tooltip } from '@datum-cloud/datum-ui/tooltip';
 import { Text } from '@datum-cloud/datum-ui/typography';
 import { cn } from '@datum-cloud/datum-ui/utils';
 import { Trans } from '@lingui/react/macro';
-import { useQuery } from '@tanstack/react-query';
 import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
-const LIST_MAX_HEIGHT = 'max-h-[9.5rem]';
+const LIST_MAX_HEIGHT = 'max-h-38';
 const TOP_N = 4;
 
 type Props = {
@@ -32,7 +31,7 @@ function LoadingRows() {
     <ul className={cn(LIST_MAX_HEIGHT, 'space-y-2 overflow-hidden')}>
       {Array.from({ length: TOP_N }).map((_, i) => (
         <li key={i} className="flex items-center gap-2 py-1.5">
-          <Skeleton className="size-[18px] shrink-0 rounded-full" />
+          <Skeleton className="size-4.5 shrink-0 rounded-full" />
           <Skeleton className="h-3.5 flex-1" />
           <Skeleton className="h-3.5 w-16" />
         </li>
@@ -42,12 +41,8 @@ function LoadingRows() {
 }
 
 export function ProjectQuotasCard({ projectName, className }: Props) {
-  const query = useQuery({
-    queryKey: ['projects', projectName, 'overview', 'quota-buckets'],
-    queryFn: () => listProjectQuotaBuckets(projectName),
-    enabled: Boolean(projectName),
-    staleTime: 60 * 1000,
-  });
+  // Shares the Usage tab's cache, and refreshes after grant changes.
+  const query = useProjectQuotaBucketsEnrichedQuery(projectName);
 
   const topBuckets = useMemo(() => {
     const items = [...(query.data?.items ?? [])];

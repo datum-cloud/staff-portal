@@ -127,6 +127,7 @@ export const organizationMembersOp = (orgName: string) =>
         type: true,
         invitationState: true,
         expiresAt: true,
+        emailDomain: true,
         createdAt: true,
         userName: true,
         avatarUrl: true,

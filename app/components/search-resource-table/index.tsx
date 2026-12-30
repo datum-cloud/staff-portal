@@ -1,3 +1,4 @@
+import { ProjectsLoadWarning } from './projects-load-warning';
 import { ListTable } from '@/features/milo';
 import type { ColumnDef, RowData } from '@/utils/table';
 import type { SortingState } from '@tanstack/react-table';
@@ -11,6 +12,10 @@ export interface ControlledSearch {
 export interface SearchResourceTableProps<TData extends RowData> {
   data: TData[];
   loading?: boolean;
+  /** The list query's error; the table then says the list failed to load. */
+  error?: unknown;
+  /** Org-wide lists: projects whose query failed; a warning above the table names them. */
+  failedProjects?: readonly string[];
   columns: ColumnDef<TData, any>[];
   getRowId?: (row: TData) => string;
   defaultSort?: SortingState;
@@ -56,6 +61,8 @@ export interface SearchResourceTableProps<TData extends RowData> {
 export function SearchResourceTable<TData extends RowData>({
   data,
   loading = false,
+  error,
+  failedProjects = [],
   columns,
   getRowId,
   defaultSort,
@@ -73,6 +80,7 @@ export function SearchResourceTable<TData extends RowData>({
     <ListTable
       inset="tab"
       loading={loading}
+      error={error}
       data={data}
       columns={columns}
       pageSize={pageSize}
@@ -85,10 +93,15 @@ export function SearchResourceTable<TData extends RowData>({
       searchPlaceholder={searchPlaceholder}
       emptyMessage={emptyMessage}
       toolbar={
-        filters || toolbarExtras ? (
-          <div className="flex items-center gap-2 px-3 py-2">
-            {filters}
-            {toolbarExtras}
+        filters || toolbarExtras || failedProjects.length > 0 ? (
+          <div className="flex flex-col gap-2 px-3 py-2">
+            {failedProjects.length > 0 && <ProjectsLoadWarning projects={failedProjects} />}
+            {(filters || toolbarExtras) && (
+              <div className="flex items-center gap-2">
+                {filters}
+                {toolbarExtras}
+              </div>
+            )}
           </div>
         ) : undefined
       }

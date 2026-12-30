@@ -1,16 +1,78 @@
 import {
   contractStartFromDate,
-  contractStartProblem,
   MAX_CONTRACT_FEES,
-  MAX_CONTRACT_LEAD_DAYS,
   MAX_FEE_PERIODS,
+  MAX_OFFER_LEAD_DAYS,
   parseAmount,
+  parsePeriods,
   type ContractFee,
 } from '../../lib/contract';
 import type { ListFeeRow } from '../../lib/contract-list-fees';
 import { RATE_AMOUNT_PATTERN, type UsageRow } from '../../lib/contract-usage';
-import { t } from '@lingui/core/macro';
+import {
+  CHARGE_PERIOD_MAX_YEARS_AHEAD,
+  CHARGE_PERIOD_MAX_YEARS_BACK,
+  CHARGE_PERIOD_MAX_YEARS_LONG,
+  formatUtcDay,
+  servicePeriodShapeProblems,
+  type ServicePeriodProblem,
+} from '../../lib/invoice-line-values';
+import {
+  MAX_RENEWAL_DAY,
+  MAX_SERVICE_BACKDATE_YEARS,
+  MAX_SERVICE_LEAD_YEARS,
+  serviceDatesProblems,
+  type ServiceDatesProblem,
+  type ServiceDatesRow,
+} from '../../lib/service-dates';
+import { plural, t } from '@lingui/core/macro';
 import { z } from 'zod';
+
+/** What staff are told about a one-time fee's supply date billing would refuse. */
+const servicePeriodProblemText = (problem: ServicePeriodProblem): string => {
+  switch (problem.problem) {
+    case 'missing':
+      return problem.field === 'start' ? t`Pick a start date.` : t`Pick an end date.`;
+    case 'before-start':
+      return t`The end can't be before the start.`;
+    case 'too-long':
+      return t`A supply date can be up to ${CHARGE_PERIOD_MAX_YEARS_LONG} years long.`;
+    case 'too-far-back':
+      return t`A supply date can start up to ${CHARGE_PERIOD_MAX_YEARS_BACK} years ago.`;
+    case 'too-far-ahead':
+      return t`A supply date can end up to ${CHARGE_PERIOD_MAX_YEARS_AHEAD} years from now.`;
+  }
+};
+
+/** What staff are told about a recurring fee's dates that billing would refuse, or charge wrongly. */
+const serviceDatesProblemText = ({ problem }: ServiceDatesProblem): string => {
+  switch (problem) {
+    case 'start-too-far-back':
+      return plural(MAX_SERVICE_BACKDATE_YEARS, {
+        one: 'It can start up to a year ago.',
+        other: 'It can start up to # years ago.',
+      });
+    case 'start-too-far-ahead':
+      return plural(MAX_SERVICE_LEAD_YEARS, {
+        one: 'It can start up to a year ahead.',
+        other: 'It can start up to # years ahead.',
+      });
+    case 'start-missing':
+      return t`Pick when the customer gets it.`;
+    case 'first-missing':
+      return t`Pick a date.`;
+    case 'first-before-start':
+      return t`It can't be before it starts.`;
+    case 'first-after-28th':
+      return t`Pick the 1st to the ${MAX_RENEWAL_DAY}th, so every month has it.`;
+    case 'last-before-start':
+      return t`It can't be before its first full period.`;
+    case 'last-before-today':
+      return t`Pick today or later. To give money back, give a credit.`;
+    case 'last-with-renewals':
+      return t`Set a last day or renewals, not both.`;
+  }
+};
 
 /** The service picker's value for a fee that isn't for any one service. */
 export const NO_SERVICE = 'none';
@@ -24,6 +86,34 @@ const isFeeQuantity = (value: string) => {
 };
 
 const DISCOUNT_PATTERN = /^(100|[1-9]?\d)$/;
+
+/** Most characters a tax code can have, as billing allows. */
+export const MAX_TAX_CODE = 64;
+
+/** A tax code as billing takes it (ServicePricing spec.tax.code), or empty. */
+const TAX_CODE_PATTERN = /^([A-Za-z0-9][A-Za-z0-9_.-]*)?$/;
+
+type FeeTax = NonNullable<ContractFee['tax']>;
+
+/**
+ * A fee row's tax, as its pricing takes it: never taxed, a tax code, or
+ * unset for the account's default. A code is ignored when it isn't taxable.
+ */
+export const rowTax = (row: { taxCode: string; notTaxable: boolean }): FeeTax | undefined => {
+  const code = row.taxCode.trim();
+  return row.notTaxable ? { taxable: false } : code ? { code } : undefined;
+};
+
+/** A fee row's tax fields, for a fee's tax, as the add charge form reads a charge's. */
+export const taxFields = (tax: ContractFee['tax']) => ({
+  taxCode: tax?.taxable === false ? '' : (tax?.code ?? ''),
+  notTaxable: tax?.taxable === false,
+});
+
+/** Whether two fees are taxed the same: taxable or not, with the same code. */
+const sameTax = (a: ContractFee['tax'], b: ContractFee['tax']) =>
+  (a?.taxable === false) === (b?.taxable === false) &&
+  (a?.taxable === false || (a?.code ?? '') === (b?.code ?? ''));
 
 /**
  * A meter's row in the form. Unlike the lib's UsageRow, an empty amount
@@ -41,9 +131,34 @@ const usageRowSchema = z.object({
 /** When a recurring fee is invoiced: a term of the contract, on the Offer's reference. */
 const billingTimingSchema = z.enum(['InAdvance', 'InArrears']);
 
+/**
+ * A one-time fee's supply date, as the add charge form has it: unticked, its
+ * period is the day it's charged. Kept on any other row, and ignored.
+ */
+const supplyDateFields = {
+  setPeriod: z.boolean(),
+  periodStart: z.string(),
+  periodEnd: z.string(),
+};
+
+/**
+ * A recurring fee's own dates (see service-dates.ts). Kept on any other
+ * row, and ignored.
+ */
+const serviceDatesFields = {
+  startDate: z.string(),
+  renewsOn: z.enum(['start', 'invoice', 'date']),
+  firstPeriodDate: z.string(),
+  lastDay: z.string(),
+  // Set on a fee the contract already has, with the last day it has now.
+  published: z.object({ lastDay: z.string() }).optional(),
+};
+
 /** A list fee's row in the form; an empty amount means the list amount. */
 const listFeeRowSchema = z.object({
   name: z.string(),
+  location: z.string().optional(),
+  copy: z.number().optional(),
   selected: z.boolean(),
   quantity: z.string(),
   discount: z.string(),
@@ -51,7 +166,10 @@ const listFeeRowSchema = z.object({
   billingTiming: billingTimingSchema,
   /** Renewals: how many periods a recurring fee runs for; empty for no end. */
   periods: z.string(),
+  ...supplyDateFields,
+  ...serviceDatesFields,
   currentPricing: z.string().optional(),
+  currentKey: z.string().optional(),
 });
 
 /** Renewals as typed: empty for no end, or a whole number billing accepts. */
@@ -63,15 +181,18 @@ const isPeriods = (value: string) => {
 };
 
 /**
- * The contract form's schema. A new contract needs a start date to publish;
- * `isDraft` says when the form is being saved as a draft instead, which can
- * leave it for later (it's read at validation, as the button decides).
+ * The offer form's schema. `appliesFrom` is the days it can apply from, as
+ * billing accepts them.
  */
 export const buildContractSchema = (
-  needsStart: boolean,
-  allowOneTime: boolean,
   now: Date,
-  isDraft: () => boolean = () => false
+  appliesFrom: {
+    /** The earliest, midnight UTC. */
+    earliest: Date;
+    problem: (from: Date) => 'past' | 'too-far' | null;
+  },
+  /** List fees priced per contract, which need the customer's own amount. */
+  pricedPerContract: ReadonlySet<string> = new Set()
 ) =>
   z
     .object({
@@ -88,6 +209,8 @@ export const buildContractSchema = (
           billingTiming: billingTimingSchema,
           // Renewals: how many periods it runs for; empty for no end.
           periods: z.string(),
+          ...supplyDateFields,
+          ...serviceDatesFields,
           amount: z.string().refine((value) => parseAmount(value) > 0, {
             message: t`Enter an amount, such as 1000 or 1000.00.`,
           }),
@@ -98,28 +221,41 @@ export const buildContractSchema = (
             .string()
             .trim()
             .max(64, t`Keep the unit short, such as port or kW.`),
+          sku: z
+            .string()
+            .trim()
+            .max(64, t`Keep the SKU to 64 characters.`)
+            .regex(
+              /^([A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?)?$/,
+              t`Letters, numbers, dots, dashes and underscores, such as DC-CAB-01.`
+            ),
+          // Stripe's tax code for what the fee sells; empty for the
+          // account's default. Not taxable leaves it out.
+          taxCode: z
+            .string()
+            .trim()
+            .max(MAX_TAX_CODE, t`Keep the tax code to ${MAX_TAX_CODE} characters.`)
+            .regex(
+              TAX_CODE_PATTERN,
+              t`Letters, numbers, dots, dashes and underscores, such as txcd_20030000.`
+            ),
+          notTaxable: z.boolean(),
           serviceRef: z.string(),
-          existingPricing: z.string().optional(),
+          // The contract's fee this row started as (ContractFee.name), and
+          // where that's supplied, which a change to it keeps.
+          existingFee: z.string().optional(),
+          location: z.string().optional(),
         })
       ),
       usage: z.array(usageRowSchema),
       listFees: z.array(listFeeRowSchema),
+      // The day the offer applies from; empty for when it's published.
       startsAt: z.date().optional(),
     })
     .superRefine((values, ctx) => {
       const issue = (path: (string | number)[], message: string) =>
         ctx.addIssue({ code: 'custom', path, message });
 
-      if (!allowOneTime) {
-        values.fees.forEach((fee, index) => {
-          if (fee.chargeType === 'OneTime') {
-            issue(
-              ['fees', index, 'chargeType'],
-              t`The contract has started, so a one-time fee would be charged again.`
-            );
-          }
-        });
-      }
       values.fees.forEach((fee, index) => {
         if (fee.chargeType === 'Recurring' && !isPeriods(fee.periods)) {
           issue(['fees', index, 'periods'], t`1 to ${MAX_FEE_PERIODS}, or blank for no end.`);
@@ -129,6 +265,40 @@ export const buildContractSchema = (
         if (row.selected && !isPeriods(row.periods)) {
           issue(['listFees', index, 'periods'], t`1 to ${MAX_FEE_PERIODS}, or blank.`);
         }
+      });
+      // A supply date's own dates, as billing checks them. Only one-time
+      // rows offer one; a list fee's row is only ticked with it there.
+      const checkSupplyDate = (
+        path: ['fees' | 'listFees', number],
+        row: { setPeriod: boolean; periodStart: string; periodEnd: string }
+      ) => {
+        if (!row.setPeriod) return;
+        for (const problem of servicePeriodShapeProblems({
+          start: row.periodStart,
+          end: row.periodEnd,
+        })) {
+          issue(
+            [...path, problem.field === 'start' ? 'periodStart' : 'periodEnd'],
+            servicePeriodProblemText(problem)
+          );
+        }
+      };
+      const checkServiceDates = (
+        path: ['fees' | 'listFees', number],
+        row: ServiceDatesRow & { periods: string; published?: { lastDay: string } }
+      ) => {
+        for (const problem of serviceDatesProblems(row, now)) {
+          issue([...path, problem.field], serviceDatesProblemText(problem));
+        }
+      };
+      values.fees.forEach((fee, index) => {
+        if (fee.chargeType === 'OneTime') checkSupplyDate(['fees', index], fee);
+        else checkServiceDates(['fees', index], fee);
+      });
+      values.listFees.forEach((row, index) => {
+        if (!row.selected) return;
+        checkSupplyDate(['listFees', index], row);
+        checkServiceDates(['listFees', index], row);
       });
       const listFees = values.listFees.filter((row) => row.selected);
       const feeCount = values.fees.length + listFees.length;
@@ -140,7 +310,7 @@ export const buildContractSchema = (
       } else if (feeCount > MAX_CONTRACT_FEES) {
         issue(
           ['fees'],
-          t`A contract can have at most ${MAX_CONTRACT_FEES} fees, counting those from the price list.`
+          t`An offer can have at most ${MAX_CONTRACT_FEES} fees, counting those from the price list.`
         );
       }
       values.listFees.forEach((row, index) => {
@@ -154,6 +324,11 @@ export const buildContractSchema = (
         }
         if (row.amount.trim() && !(parseAmount(row.amount) > 0)) {
           issue(['listFees', index, 'amount'], t`An amount, such as 250.00.`);
+        } else if (!row.amount.trim() && pricedPerContract.has(row.name)) {
+          issue(
+            ['listFees', index, 'amount'],
+            t`Priced per offer: enter the customer's amount from the order form.`
+          );
         }
       });
       values.usage.forEach((row, index) => {
@@ -169,18 +344,15 @@ export const buildContractSchema = (
         });
       });
 
-      if (!needsStart) return;
-      if (!values.startsAt) {
-        if (!isDraft()) issue(['startsAt'], t`Pick a start date.`);
-        return;
-      }
-      const problem = contractStartProblem(contractStartFromDate(values.startsAt), now);
+      if (!values.startsAt) return;
+      const problem = appliesFrom.problem(contractStartFromDate(values.startsAt));
       if (problem) {
+        const earliest = formatUtcDay(appliesFrom.earliest.toISOString());
         issue(
           ['startsAt'],
           problem === 'past'
-            ? t`A contract can't start in the past: charges can't be backdated.`
-            : t`A contract can start at most ${MAX_CONTRACT_LEAD_DAYS} days ahead.`
+            ? t`Pick ${earliest} or later: the account has been invoiced for before then, or was on another offer.`
+            : t`An offer can apply from at most ${MAX_OFFER_LEAD_DAYS} days ahead.`
         );
       }
     });
@@ -210,13 +382,23 @@ export const fromUsageRowValues = (row: UsageRowValues, listAmounts: string[]): 
 /** The form's list fee row for one of the lib's: the list amount left empty. */
 export const toListFeeRowValues = (row: ListFeeRow): ListFeeRowValues => ({
   name: row.name,
+  location: row.location,
+  copy: row.copy,
   selected: row.selected,
   quantity: row.quantity,
   discount: row.discount,
   amount: row.custom ? row.amount : '',
   billingTiming: row.billingTiming,
   periods: row.periods,
+  setPeriod: row.setPeriod,
+  periodStart: row.periodStart,
+  periodEnd: row.periodEnd,
+  startDate: row.startDate,
+  renewsOn: row.renewsOn,
+  firstPeriodDate: row.firstPeriodDate,
+  lastDay: row.lastDay,
   currentPricing: row.currentPricing,
+  currentKey: row.currentKey,
 });
 
 /** The lib's list fee row for one of the form's. */
@@ -231,11 +413,13 @@ export const fromListFeeRowValues = (row: ListFeeRowValues): ListFeeRow => ({
  * Offer's reference.
  */
 export const sameFeePricing = (row: ContractFeeRow, fee: ContractFee) =>
-  row.label.trim() === fee.label &&
+  row.label.trim() === (fee.displayName ?? fee.label) &&
   row.chargeType === fee.chargeType &&
   (row.chargeType === 'OneTime' || row.interval === (fee.interval ?? 'monthly')) &&
   parseAmount(row.amount) === fee.amount &&
   row.pricingUnit.trim() === (fee.pricingUnit ?? '') &&
+  row.sku.trim() === (fee.sku ?? '') &&
+  sameTax(rowTax(row), fee.tax) &&
   (row.serviceRef === NO_SERVICE ? '' : row.serviceRef) === (fee.serviceRef ?? '');
 
 /** RFC 3339 at second precision, as Kubernetes writes times. */

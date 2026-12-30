@@ -1,12 +1,13 @@
 import type { Route } from './+types/layout';
-import { CustomerStatus } from '@/components/badge';
 import { DetailShell, type EntityNav } from '@/features/milo';
+import { OrganizationStatus } from '@/features/organization';
 import { useEnv } from '@/hooks';
 import { authenticator } from '@/modules/auth';
-import { useOrganizationQuery } from '@/resources/request/client';
+import { useIsOrganizationDeleting, useOrganizationQuery } from '@/resources/request/client';
 import { orgDetailQuery } from '@/resources/request/server';
 import { ACTION_ICONS, ENTITY_ICONS, TAB_ICONS } from '@/utils/config/icons.config';
 import { orgRoutes, cloudPortalUrls } from '@/utils/config/routes.config';
+import { revalidateOnParamChange } from '@/utils/helpers';
 import { LinkButton } from '@datum-cloud/datum-ui/button';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { ComMiloapisResourcemanagerV1Alpha1Organization } from '@openapi/resourcemanager.miloapis.com/v1alpha1';
@@ -52,6 +53,17 @@ export const handle = {
             { label: 'Members', href: orgRoutes.member(orgName), icon: ENTITY_ICONS.user },
             { label: 'Usage', href: orgRoutes.usage(orgName), icon: TAB_ICONS.usage },
             {
+              label: 'Billing',
+              href: orgRoutes.billing(orgName),
+              icon: ENTITY_ICONS.billingAccount,
+            },
+            {
+              label: 'Feedback',
+              href: orgRoutes.feedback(orgName),
+              icon: ENTITY_ICONS.feedback,
+              feature: 'feedback',
+            },
+            {
               label: 'Activity',
               icon: ENTITY_ICONS.activity,
               match: orgRoutes.activity.root(orgName),
@@ -89,6 +101,9 @@ export const loader = async ({ params, request }: Route.LoaderArgs) => {
   return data;
 };
 
+// Tab switches and search-param changes keep the same entity: don't reload it.
+export const shouldRevalidate = revalidateOnParamChange(['orgName']);
+
 export default function Layout() {
   const { t } = useLingui();
   const data = useLoaderData<typeof loader>();
@@ -99,6 +114,7 @@ export default function Layout() {
   const k8sDisplayName = data?.metadata?.annotations?.['kubernetes.io/display-name'] || orgName;
 
   const { data: gqlOrg } = useOrganizationQuery(orgName);
+  const deleting = useIsOrganizationDeleting(data);
   const companyName = gqlOrg?.contactInfo?.businessName?.trim() || null;
   const gqlDisplayName = gqlOrg?.displayName?.trim() || null;
   const headerTitle = companyName || gqlDisplayName || k8sDisplayName;
@@ -133,7 +149,8 @@ export default function Layout() {
         <span className="flex flex-wrap items-center gap-2">
           <span>{headerTitle}</span>
           {gqlOrg && (
-            <CustomerStatus
+            <OrganizationStatus
+              deleting={deleting}
               status={gqlOrg.onboardingStatus}
               tooltip={
                 gqlOrg.onboardingComplete

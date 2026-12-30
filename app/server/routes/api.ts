@@ -4,6 +4,7 @@ import { EnvVariables } from '@/server/iface';
 import { assistantRoutes } from '@/server/routes/assistant';
 import { chainsawTestsRoutes } from '@/server/routes/chainsaw-tests';
 import { clusterRoutes } from '@/server/routes/cluster';
+import { feedbackRoutes } from '@/server/routes/feedback';
 import { graphqlRoutes } from '@/server/routes/graphql';
 import { internalRoutes } from '@/server/routes/internal';
 import { metricsRoutes } from '@/server/routes/metrics';
@@ -30,6 +31,7 @@ api.route('/cluster', clusterRoutes);
 api.route('/graphql', graphqlRoutes);
 api.route('/usage', usageRoutes);
 api.route('/platform', platformRoutes);
+api.route('/feedback', feedbackRoutes);
 api.route('/plugins', pluginsRoutes);
 
 // Start the plugin registry (idempotent) at module load.

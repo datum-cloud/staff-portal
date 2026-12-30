@@ -1,10 +1,16 @@
 import {
   featureFlagRegistrationListQuery,
+  listOrgQuotaBuckets,
+  listOrgQuotaGrants,
+  listProjectQuotaBuckets,
+  listProjectQuotaGrants,
   orgQuotaBucketListQuery,
   orgQuotaGrantCreateMutation,
   orgQuotaGrantDeleteMutation,
   orgQuotaGrantListQuery,
   projectQuotaBucketListQuery,
+  projectQuotaGrantCreateMutation,
+  projectQuotaGrantDeleteMutation,
   projectQuotaGrantListQuery,
   resourceRegistrationListQuery,
 } from '../apis/quota.api';
@@ -18,11 +24,17 @@ export const quotaQueryKeys = {
       all: (orgName: string) => ['organizations', orgName, 'quota', 'buckets'] as const,
       list: (orgName: string, params?: ListQueryParams) =>
         ['organizations', orgName, 'quota', 'buckets', 'list', params] as const,
+      /** Gateway list, with display names and service groups. */
+      enriched: (orgName: string) =>
+        ['organizations', orgName, 'quota', 'buckets', 'enriched'] as const,
     },
     grants: {
       all: (orgName: string) => ['organizations', orgName, 'quota', 'grants'] as const,
       list: (orgName: string, params?: ListQueryParams) =>
         ['organizations', orgName, 'quota', 'grants', 'list', params] as const,
+      /** Gateway list, with display names and service groups. */
+      enriched: (orgName: string) =>
+        ['organizations', orgName, 'quota', 'grants', 'enriched'] as const,
     },
   },
   projects: {
@@ -30,11 +42,17 @@ export const quotaQueryKeys = {
       all: (projectName: string) => ['projects', projectName, 'quota', 'buckets'] as const,
       list: (projectName: string, params?: ListQueryParams) =>
         ['projects', projectName, 'quota', 'buckets', 'list', params] as const,
+      /** Gateway list, with display names and service groups. */
+      enriched: (projectName: string) =>
+        ['projects', projectName, 'quota', 'buckets', 'enriched'] as const,
     },
     grants: {
       all: (projectName: string) => ['projects', projectName, 'quota', 'grants'] as const,
       list: (projectName: string, params?: ListQueryParams) =>
         ['projects', projectName, 'quota', 'grants', 'list', params] as const,
+      /** Gateway list, with display names and service groups. */
+      enriched: (projectName: string) =>
+        ['projects', projectName, 'quota', 'grants', 'enriched'] as const,
     },
   },
   featureFlags: {
@@ -86,6 +104,46 @@ export const useProjectQuotaGrantListQuery = (projectName: string, params?: List
   });
 };
 
+// Gateway-enriched quota lists (display names, descriptions and service
+// groups resolved server-side). Used by the Usage and Grants tables and the
+// project overview's quota card. Keyed under `buckets.all` / `grants.all`, so
+// the grant mutations below refresh them too.
+export const useOrgQuotaBucketsEnrichedQuery = (orgName: string) => {
+  return useQuery({
+    queryKey: quotaQueryKeys.organizations.buckets.enriched(orgName),
+    queryFn: () => listOrgQuotaBuckets(orgName),
+    enabled: Boolean(orgName),
+    staleTime: 60 * 1000,
+  });
+};
+
+export const useProjectQuotaBucketsEnrichedQuery = (projectName: string) => {
+  return useQuery({
+    queryKey: quotaQueryKeys.projects.buckets.enriched(projectName),
+    queryFn: () => listProjectQuotaBuckets(projectName),
+    enabled: Boolean(projectName),
+    staleTime: 60 * 1000,
+  });
+};
+
+export const useOrgQuotaGrantsEnrichedQuery = (orgName: string) => {
+  return useQuery({
+    queryKey: quotaQueryKeys.organizations.grants.enriched(orgName),
+    queryFn: () => listOrgQuotaGrants(orgName),
+    enabled: Boolean(orgName),
+    staleTime: 60 * 1000,
+  });
+};
+
+export const useProjectQuotaGrantsEnrichedQuery = (projectName: string) => {
+  return useQuery({
+    queryKey: quotaQueryKeys.projects.grants.enriched(projectName),
+    queryFn: () => listProjectQuotaGrants(projectName),
+    enabled: Boolean(projectName),
+    staleTime: 60 * 1000,
+  });
+};
+
 // Feature flags are surfaced as ResourceRegistrations labeled
 // `app.kubernetes.io/component=feature-flags`. The list is cluster-scoped
 // (registrations are shared across all orgs) — per-org enablement state is
@@ -110,8 +168,7 @@ export const useResourceRegistrationListQuery = (params?: ListQueryParams) => {
 
 // Brief wait before invalidating after a grant create/delete: the
 // AllowanceBucket controller reconciles asynchronously, so an immediate
-// refetch usually comes back with stale state. 1s matches the legacy
-// timing used by QuotaBucketList / QuotaGrantList.
+// refetch usually comes back with stale state.
 const GRANT_RECONCILE_WAIT_MS = 1000;
 
 async function invalidateOrgQuotaState(queryClient: QueryClient, orgName: string) {
@@ -119,6 +176,14 @@ async function invalidateOrgQuotaState(queryClient: QueryClient, orgName: string
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: quotaQueryKeys.organizations.buckets.all(orgName) }),
     queryClient.invalidateQueries({ queryKey: quotaQueryKeys.organizations.grants.all(orgName) }),
+  ]);
+}
+
+async function invalidateProjectQuotaState(queryClient: QueryClient, projectName: string) {
+  await new Promise((resolve) => setTimeout(resolve, GRANT_RECONCILE_WAIT_MS));
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: quotaQueryKeys.projects.buckets.all(projectName) }),
+    queryClient.invalidateQueries({ queryKey: quotaQueryKeys.projects.grants.all(projectName) }),
   ]);
 }
 
@@ -132,7 +197,8 @@ export const useOrgQuotaGrantCreateMutation = () => {
       annotations,
     }: {
       orgName: string;
-      namespace: string;
+      /** Defaults to the org's namespace. */
+      namespace?: string;
       payload: ComMiloapisQuotaV1Alpha1ResourceGrant['spec'];
       annotations?: Record<string, string>;
     }) => orgQuotaGrantCreateMutation(orgName, namespace, payload, annotations),
@@ -156,6 +222,43 @@ export const useOrgQuotaGrantDeleteMutation = () => {
     }) => orgQuotaGrantDeleteMutation(orgName, name, namespace),
     onSuccess: async (_, variables) => {
       await invalidateOrgQuotaState(queryClient, variables.orgName);
+    },
+  });
+};
+
+export const useProjectQuotaGrantCreateMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      projectName,
+      namespace,
+      payload,
+    }: {
+      projectName: string;
+      /** Defaults to milo-system. */
+      namespace?: string;
+      payload: ComMiloapisQuotaV1Alpha1ResourceGrant['spec'];
+    }) => projectQuotaGrantCreateMutation(projectName, namespace, payload),
+    onSuccess: async (_, variables) => {
+      await invalidateProjectQuotaState(queryClient, variables.projectName);
+    },
+  });
+};
+
+export const useProjectQuotaGrantDeleteMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      projectName,
+      name,
+      namespace,
+    }: {
+      projectName: string;
+      name: string;
+      namespace: string;
+    }) => projectQuotaGrantDeleteMutation(projectName, name, namespace),
+    onSuccess: async (_, variables) => {
+      await invalidateProjectQuotaState(queryClient, variables.projectName);
     },
   });
 };

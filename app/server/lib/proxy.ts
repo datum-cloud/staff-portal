@@ -1,3 +1,4 @@
+import { upstreamUserAgent } from '@/modules/axios/user-agent.server';
 import { isWatchRequest } from '@/server/lib/watch';
 import { getToken } from '@/server/middleware';
 import type { Context } from 'hono';
@@ -49,8 +50,7 @@ export async function buildProxyRequest(c: Context, apiBaseUrl: string): Promise
   if (contentType) headers['Content-Type'] = contentType;
   const accept = c.req.header('Accept');
   if (accept) headers['Accept'] = accept;
-  const userAgent = c.req.header('User-Agent');
-  if (userAgent) headers['User-Agent'] = userAgent;
+  headers['User-Agent'] = upstreamUserAgent(c.req.header('User-Agent'));
   // Forward the client IP so the API server audit log captures it in sourceIPs.
   const clientIP = c.req.header('X-Forwarded-For')?.split(',')[0]?.trim();
   if (clientIP) headers['X-Forwarded-For'] = clientIP;

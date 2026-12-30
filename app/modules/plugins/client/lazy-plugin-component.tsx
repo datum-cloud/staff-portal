@@ -12,8 +12,19 @@
  * a render-created `React.lazy`, so component identity is stable and no
  * component is constructed during render.
  */
+import { toPluginComponentProps } from './component-props';
 import { loadPluginComponent, type PluginRemoteRef } from './federation-host';
-import { Suspense, use, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
+import { useContextBarSlot } from '@/features/milo/lib/context-bar-slot';
+import type { PluginComponentProps } from '@/modules/plugins/types';
+import { useApp } from '@/providers/app.provider';
+import {
+  Suspense,
+  use,
+  useMemo,
+  useSyncExternalStore,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
 
 const noopSubscribe = () => () => {};
 
@@ -37,12 +48,12 @@ function useHasMounted(): boolean {
  * name + code ref. Module-level so the promise identity is stable across
  * renders (a requirement of `use()`) and survives remounts.
  */
-const componentPromiseCache = new Map<string, Promise<ComponentType<unknown>>>();
+const componentPromiseCache = new Map<string, Promise<ComponentType<PluginComponentProps>>>();
 
 function getComponentPromise(
   ref: PluginRemoteRef,
   codeRef: string
-): Promise<ComponentType<unknown>> {
+): Promise<ComponentType<PluginComponentProps>> {
   const key = `${ref.remoteName}::${codeRef}`;
   const cached = componentPromiseCache.get(key);
   if (cached) return cached;
@@ -60,22 +71,29 @@ function getComponentPromise(
 function ResolvedPluginComponent({
   pluginRef,
   codeRef,
+  props,
 }: {
   pluginRef: PluginRemoteRef;
   codeRef: string;
+  props: PluginComponentProps;
 }) {
   const Component = use(getComponentPromise(pluginRef, codeRef));
   // Rendering a runtime-resolved component is the whole point of the plugin
   // system; the module-level promise cache keeps this identity stable, which
   // `react-hooks/static-components` cannot infer — hence the scoped disable.
   // eslint-disable-next-line react-hooks/static-components
-  return <Component />;
+  return <Component {...props} />;
 }
 
 /**
  * Lazily load and render a plugin component by `$codeRef`, showing `fallback`
  * during SSR, before mount, and while the bundle loads. Must be rendered inside
  * a plugin ErrorBoundary — a load or render failure throws to it.
+ *
+ * Every plugin component is rendered with {@link PluginComponentProps}: the
+ * signed-in staff member as `currentUser`, in the same shape and with the same
+ * values the host's own Activity UI uses, and the context bar's right-hand
+ * slot as `contextBarSlot`.
  */
 export function LazyPluginComponent({
   pluginRef,
@@ -87,12 +105,18 @@ export function LazyPluginComponent({
   fallback: ReactNode;
 }) {
   const mounted = useHasMounted();
+  const { user } = useApp();
+  const contextBarSlot = useContextBarSlot();
+  const props = useMemo<PluginComponentProps>(
+    () => toPluginComponentProps(user, contextBarSlot),
+    [user, contextBarSlot]
+  );
 
   if (!mounted) return <>{fallback}</>;
 
   return (
     <Suspense fallback={fallback}>
-      <ResolvedPluginComponent pluginRef={pluginRef} codeRef={codeRef} />
+      <ResolvedPluginComponent pluginRef={pluginRef} codeRef={codeRef} props={props} />
     </Suspense>
   );
 }

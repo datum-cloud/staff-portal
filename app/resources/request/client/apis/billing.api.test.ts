@@ -2,14 +2,17 @@ import {
   discardContractDraft,
   publishContractDraft,
   saveContractDraft,
-  setUpContract,
+  publishCustomOffer,
+  switchBillingEntitlementOffer,
   type CreateContractOfferInput,
 } from './billing.api';
+import { getBillingDefaultOffer } from './service-catalog.api';
 import {
   CONTRACT_BILLING_ACCOUNT_LABEL,
   CONTRACT_ORGANIZATION_LABEL,
   CONTRACT_STARTS_AT_ANNOTATION,
 } from '@/features/billing/lib/contract';
+import { ReportableError } from '@/utils/errors/reportable-error';
 import {
   createBillingMiloapisComV1Alpha1NamespacedBillingEntitlement,
   createBillingMiloapisComV1Alpha1NamespacedServicePricing,
@@ -27,6 +30,7 @@ import { AxiosError, AxiosHeaders } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/modules/axios/axios.client', () => ({ PROXY_URL: 'http://proxy' }));
+vi.mock('./service-catalog.api', () => ({ getBillingDefaultOffer: vi.fn() }));
 vi.mock('@openapi/billing.miloapis.com/v1alpha1', () => ({
   createBillingMiloapisComV1Alpha1NamespacedBillingEntitlement: vi.fn(),
   createBillingMiloapisComV1Alpha1NamespacedServicePricing: vi.fn(),
@@ -63,13 +67,9 @@ const httpError = (status: number) =>
     data: {},
   });
 
-const entitlement = (name: string, contract?: { startsAt: string }) => ({
-  metadata: { name },
-  spec: {
-    billingAccountRef: { name: ACCOUNT },
-    offerRef: { name: 'payg' },
-    ...(contract ? { contract } : {}),
-  },
+const entitlement = (name: string, offerName = 'payg') => ({
+  metadata: { name, creationTimestamp: '2026-10-01T00:00:00Z' },
+  spec: { billingAccountRef: { name: ACCOUNT }, offerRef: { name: offerName } },
 });
 
 /** The Offer the contract created, from its create call. */
@@ -91,7 +91,7 @@ beforeEach(() => {
     },
   } as never);
   vi.mocked(createBillingMiloapisComV1Alpha1NamespacedBillingEntitlement).mockResolvedValue({
-    data: { data: entitlement(`${ACCOUNT}-contract`, { startsAt: STARTS_AT }) },
+    data: { data: entitlement(`${ACCOUNT}-contract`) },
   } as never);
   vi.mocked(patchBillingMiloapisComV1Alpha1NamespacedBillingEntitlement).mockResolvedValue(ok);
   vi.mocked(listBillingMiloapisComV1Alpha1NamespacedBillingEntitlement).mockResolvedValue({
@@ -99,6 +99,7 @@ beforeEach(() => {
   } as never);
   withOffers([]);
   withContractPricings([]);
+  vi.mocked(getBillingDefaultOffer).mockResolvedValue('payg');
 });
 
 /** The account's contract Offers, as listed by their labels. */
@@ -154,29 +155,36 @@ const publishedOffer = {
 
 const NOW = new Date('2026-11-12T10:00:00Z');
 
-describe('setUpContract', () => {
-  it('sets the contract on the entitlement the account has', async () => {
-    await setUpContract({
-      orgName: ORG,
-      accountName: ACCOUNT,
-      entitlementName: 'acme-ops-default',
-      startsAt: STARTS_AT,
-      offer,
-    });
-
-    expect(createBillingMiloapisComV1Alpha1NamespacedBillingEntitlement).not.toHaveBeenCalled();
+describe('publishCustomOffer', () => {
+  const onDefault = { orgName: ORG, accountName: ACCOUNT, entitlementName: 'acme-ops-default' };
+  const moved = (spec: Record<string, unknown>) =>
     expect(patchBillingMiloapisComV1Alpha1NamespacedBillingEntitlement).toHaveBeenCalledWith(
       expect.objectContaining({
         path: { namespace: NAMESPACE, name: 'acme-ops-default' },
-        body: {
-          spec: { offerRef: { name: createdOfferName() }, contract: { startsAt: STARTS_AT } },
-        },
+        body: { spec },
       })
     );
+
+  it('moves the account onto the offer straight away, dropping any change to come', async () => {
+    await publishCustomOffer({ ...onDefault, offer });
+
+    expect(createBillingMiloapisComV1Alpha1NamespacedBillingEntitlement).not.toHaveBeenCalled();
+    moved({ offerRef: { name: createdOfferName() }, nextOffer: null });
   });
 
-  it('creates an entitlement carrying the contract when the account has none', async () => {
-    await setUpContract({ orgName: ORG, accountName: ACCOUNT, startsAt: STARTS_AT, offer });
+  it('moves it from a day, leaving it on the offer it has until then', async () => {
+    await publishCustomOffer({ ...onDefault, from: STARTS_AT, offer });
+
+    moved({ nextOffer: { name: createdOfferName(), from: STARTS_AT } });
+  });
+
+  it('drops a change to come when staff switch the offer', async () => {
+    await switchBillingEntitlementOffer(ORG, 'acme-ops-default', 'payg-v2');
+    moved({ offerRef: { name: 'payg-v2' }, nextOffer: null });
+  });
+
+  it('creates an entitlement on the offer when the account has none', async () => {
+    await publishCustomOffer({ orgName: ORG, accountName: ACCOUNT, offer });
 
     expect(patchBillingMiloapisComV1Alpha1NamespacedBillingEntitlement).not.toHaveBeenCalled();
     expect(createBillingMiloapisComV1Alpha1NamespacedBillingEntitlement).toHaveBeenCalledTimes(1);
@@ -191,7 +199,6 @@ describe('setUpContract', () => {
       spec: {
         billingAccountRef: { name: ACCOUNT },
         offerRef: { name: createdOfferName() },
-        contract: { startsAt: STARTS_AT },
       },
     });
     // The Offer was published before the entitlement pointed at it.
@@ -203,8 +210,24 @@ describe('setUpContract', () => {
     );
   });
 
+  it('creates one on the default offer until a day to come', async () => {
+    await publishCustomOffer({ orgName: ORG, accountName: ACCOUNT, from: STARTS_AT, offer });
+    const [call] = vi.mocked(createBillingMiloapisComV1Alpha1NamespacedBillingEntitlement).mock
+      .calls[0];
+    expect(call.body.spec).toEqual({
+      billingAccountRef: { name: ACCOUNT },
+      offerRef: { name: 'payg' },
+      nextOffer: { name: createdOfferName(), from: STARTS_AT },
+    });
+
+    vi.mocked(getBillingDefaultOffer).mockResolvedValue('');
+    await expect(
+      publishCustomOffer({ orgName: ORG, accountName: ACCOUNT, from: STARTS_AT, offer })
+    ).rejects.toThrow(/offer wasn't saved/);
+  });
+
   it.each([409, 422])(
-    'puts the contract on an entitlement that appeared meanwhile (%i)',
+    'moves an entitlement that appeared meanwhile onto the offer (%i)',
     async (status) => {
       vi.mocked(createBillingMiloapisComV1Alpha1NamespacedBillingEntitlement).mockRejectedValue(
         httpError(status)
@@ -213,33 +236,36 @@ describe('setUpContract', () => {
         data: { data: { items: [entitlement('acme-ops-default')] } },
       } as never);
 
-      await setUpContract({ orgName: ORG, accountName: ACCOUNT, startsAt: STARTS_AT, offer });
+      await publishCustomOffer({ orgName: ORG, accountName: ACCOUNT, offer });
 
       expect(patchBillingMiloapisComV1Alpha1NamespacedBillingEntitlement).toHaveBeenCalledWith(
         expect.objectContaining({
           path: { namespace: NAMESPACE, name: 'acme-ops-default' },
-          body: {
-            spec: { offerRef: { name: createdOfferName() }, contract: { startsAt: STARTS_AT } },
-          },
+          body: { spec: { offerRef: { name: createdOfferName() }, nextOffer: null } },
         })
       );
       expect(deleteBillingMiloapisComV1Alpha1Offer).not.toHaveBeenCalled();
     }
   );
 
-  it('leaves a contract set up meanwhile alone, and removes its own Offer', async () => {
+  it('leaves an offer of its own given meanwhile alone, and removes its own Offer', async () => {
     vi.mocked(createBillingMiloapisComV1Alpha1NamespacedBillingEntitlement).mockRejectedValue(
       httpError(422)
     );
     vi.mocked(listBillingMiloapisComV1Alpha1NamespacedBillingEntitlement).mockResolvedValue({
       data: {
-        data: { items: [entitlement('acme-ops-default', { startsAt: '2026-11-20T00:00:00Z' })] },
+        data: { items: [entitlement('acme-ops-default', 'contract-acme-ops-1')] },
       },
     } as never);
 
-    await expect(
-      setUpContract({ orgName: ORG, accountName: ACCOUNT, startsAt: STARTS_AT, offer })
-    ).rejects.toThrow(/put on a contract meanwhile/);
+    const error = await publishCustomOffer({ orgName: ORG, accountName: ACCOUNT, offer }).catch(
+      (e: unknown) => e
+    );
+
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toMatch(/given a custom offer meanwhile/);
+    // Not just a failed request: the toast must still say what happened.
+    expect((error as Error).cause).toBeInstanceOf(ReportableError);
 
     expect(patchBillingMiloapisComV1Alpha1NamespacedBillingEntitlement).not.toHaveBeenCalled();
     expect(deleteBillingMiloapisComV1Alpha1Offer).toHaveBeenCalledWith({
@@ -253,12 +279,41 @@ describe('setUpContract', () => {
       httpError(422)
     );
 
-    await expect(
-      setUpContract({ orgName: ORG, accountName: ACCOUNT, startsAt: STARTS_AT, offer })
-    ).rejects.toThrow(/contract wasn't saved/);
+    await expect(publishCustomOffer({ orgName: ORG, accountName: ACCOUNT, offer })).rejects.toThrow(
+      /offer wasn't saved/
+    );
 
     expect(patchBillingMiloapisComV1Alpha1NamespacedBillingEntitlement).not.toHaveBeenCalled();
     expect(deleteBillingMiloapisComV1Alpha1Offer).toHaveBeenCalled();
+  });
+
+  it('reports what a failed save left behind, without the request text', async () => {
+    vi.mocked(createBillingMiloapisComV1Alpha1NamespacedBillingEntitlement).mockRejectedValue(
+      httpError(403)
+    );
+    vi.mocked(deleteBillingMiloapisComV1Alpha1Offer).mockRejectedValueOnce(httpError(500));
+
+    const failure = publishCustomOffer({ orgName: ORG, accountName: ACCOUNT, offer });
+
+    await expect(failure).rejects.toBeInstanceOf(ReportableError);
+    await expect(failure).rejects.toThrow(
+      new RegExp(`offer wasn't saved, and these couldn't be deleted again: ${createdOfferName()}`)
+    );
+    await expect(failure).rejects.not.toThrow(/request failed/i);
+  });
+
+  it('leaves a failed save with nothing left behind to the API client', async () => {
+    const request = httpError(403);
+    vi.mocked(createBillingMiloapisComV1Alpha1NamespacedBillingEntitlement).mockRejectedValue(
+      request
+    );
+
+    const error = await publishCustomOffer({ orgName: ORG, accountName: ACCOUNT, offer }).catch(
+      (e: unknown) => e
+    );
+
+    expect(error).not.toBeInstanceOf(ReportableError);
+    expect((error as Error).cause).toBe(request);
   });
 
   it("doesn't look for another entitlement on other errors", async () => {
@@ -267,7 +322,7 @@ describe('setUpContract', () => {
     );
 
     await expect(
-      setUpContract({ orgName: ORG, accountName: ACCOUNT, startsAt: STARTS_AT, offer })
+      publishCustomOffer({ orgName: ORG, accountName: ACCOUNT, offer })
     ).rejects.toThrow();
 
     expect(listBillingMiloapisComV1Alpha1NamespacedBillingEntitlement).not.toHaveBeenCalled();
@@ -360,6 +415,37 @@ describe('saveContractDraft', () => {
     expect(deleteBillingMiloapisComV1Alpha1NamespacedServicePricing).not.toHaveBeenCalled();
   });
 
+  it("puts each fee's tax on the pricing made for it", async () => {
+    await saveContractDraft(
+      {
+        offer: {
+          ...offer,
+          fees: [
+            { ...offer.fees[0], tax: { code: 'txcd_10103001' } },
+            {
+              label: 'Relay',
+              chargeType: 'Recurring',
+              amount: '50',
+              quantity: 1,
+              tax: { taxable: false },
+            },
+            { label: 'Ports', chargeType: 'Recurring', amount: '300', quantity: 1 },
+          ],
+        },
+        startsAt: STARTS_AT,
+      },
+      NOW
+    );
+    const specs = vi
+      .mocked(createBillingMiloapisComV1Alpha1NamespacedServicePricing)
+      .mock.calls.map(([call]) => call.body.spec);
+    expect(specs.map((spec) => spec?.tax)).toEqual([
+      { code: 'txcd_10103001' },
+      { taxable: false },
+      undefined,
+    ]);
+  });
+
   it("removes the pricings it made when the draft can't be saved", async () => {
     vi.mocked(createBillingMiloapisComV1Alpha1Offer).mockRejectedValue(httpError(422));
 
@@ -374,7 +460,7 @@ describe('saveContractDraft', () => {
 describe('publishContractDraft', () => {
   const COPY = 'contract-acme-ops-20261112100000';
 
-  it('sets up a contract on a new entitlement for an account without one', async () => {
+  it('gives an account without an entitlement one, moving onto it on its day', async () => {
     withOffers([draftOffer()]);
 
     await publishContractDraft(ORG, ACCOUNT, DRAFT, NOW);
@@ -396,8 +482,8 @@ describe('publishContractDraft', () => {
         body: expect.objectContaining({
           spec: {
             billingAccountRef: { name: ACCOUNT },
-            offerRef: { name: COPY },
-            contract: { startsAt: STARTS_AT },
+            offerRef: { name: 'payg' },
+            nextOffer: { name: COPY, from: STARTS_AT },
           },
         }),
       })
@@ -407,7 +493,7 @@ describe('publishContractDraft', () => {
     expect(deleteBillingMiloapisComV1Alpha1NamespacedServicePricing).not.toHaveBeenCalled();
   });
 
-  it("sets up a contract on the account's entitlement", async () => {
+  it("moves the account's entitlement onto it on its day", async () => {
     withOffers([draftOffer()]);
     withEntitlements([entitlement('acme-ops-default')]);
 
@@ -417,19 +503,21 @@ describe('publishContractDraft', () => {
     expect(patchBillingMiloapisComV1Alpha1NamespacedBillingEntitlement).toHaveBeenCalledWith(
       expect.objectContaining({
         path: { namespace: NAMESPACE, name: 'acme-ops-default' },
-        body: { spec: { offerRef: { name: COPY }, contract: { startsAt: STARTS_AT } } },
+        body: { spec: { nextOffer: { name: COPY, from: STARTS_AT } } },
       })
     );
   });
 
-  it('changes the fees of the contract the account is on', async () => {
+  it('changes the offer the account has straight away without a day', async () => {
     withOffers([draftOffer(null)]);
-    withEntitlements([entitlement('acme-ops-default', { startsAt: '2026-10-01T00:00:00Z' })]);
+    withEntitlements([entitlement('acme-ops-default', 'contract-acme-ops-1')]);
 
     await publishContractDraft(ORG, ACCOUNT, DRAFT, NOW);
 
     expect(patchBillingMiloapisComV1Alpha1NamespacedBillingEntitlement).toHaveBeenCalledWith(
-      expect.objectContaining({ body: { spec: { offerRef: { name: COPY } } } })
+      expect.objectContaining({
+        body: { spec: { offerRef: { name: COPY }, nextOffer: null } },
+      })
     );
   });
 
@@ -448,12 +536,10 @@ describe('publishContractDraft', () => {
     expect(deleteBillingMiloapisComV1Alpha1NamespacedServicePricing).not.toHaveBeenCalled();
   });
 
-  it("publishes nothing when the draft's start date has passed", async () => {
-    withOffers([draftOffer('2026-11-01T00:00:00Z')]);
+  it('publishes nothing when the day the draft applies from has passed', async () => {
+    withOffers([draftOffer('2026-10-01T00:00:00Z')]);
 
-    await expect(publishContractDraft(ORG, ACCOUNT, DRAFT, NOW)).rejects.toThrow(
-      /start date has passed/
-    );
+    await expect(publishContractDraft(ORG, ACCOUNT, DRAFT, NOW)).rejects.toThrow(/has passed/);
 
     expect(createBillingMiloapisComV1Alpha1Offer).not.toHaveBeenCalled();
   });
@@ -487,16 +573,10 @@ describe('discardContractDraft', () => {
     expect(deleteBillingMiloapisComV1Alpha1NamespacedServicePricing).not.toHaveBeenCalled();
   });
 
-  it('discards the draft after a contract is set up from it', async () => {
+  it('discards the draft after an offer is published from it', async () => {
     withOffers([draftOffer()]);
 
-    await setUpContract({
-      orgName: ORG,
-      accountName: ACCOUNT,
-      startsAt: STARTS_AT,
-      offer,
-      draftName: DRAFT,
-    });
+    await publishCustomOffer({ orgName: ORG, accountName: ACCOUNT, offer, draftName: DRAFT });
 
     expect(deleteBillingMiloapisComV1Alpha1Offer).toHaveBeenCalledWith({ path: { name: DRAFT } });
   });

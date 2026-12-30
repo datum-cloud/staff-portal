@@ -1,7 +1,16 @@
+import { buildActivityFilter } from '@/modules/assistant/tools/activity-query';
 import { PROXY_URL } from '@/modules/axios/axios.client';
 import { ActivityQueryParams, ListQueryParams } from '@/resources/schemas';
-import { createActivityMiloapisComV1Alpha1AuditLogQuery } from '@openapi/activity.miloapis.com/v1alpha1';
-import type { ComMiloapisGoActivityPkgApisActivityV1Alpha1AuditLogQuery } from '@openapi/activity.miloapis.com/v1alpha1';
+import { walkCursorPages } from '@/utils/helpers/pagination.helper';
+import {
+  createActivityMiloapisComV1Alpha1AuditLogQuery,
+  createActivityMiloapisComV1Alpha1EventQuery,
+} from '@openapi/activity.miloapis.com/v1alpha1';
+import type {
+  ComMiloapisGoActivityPkgApisActivityV1Alpha1AuditLogQuery,
+  IoK8sApiEventsV1Event,
+  IoK8sApiserverPkgApisAuditV1Event,
+} from '@openapi/activity.miloapis.com/v1alpha1';
 import { subDays } from 'date-fns';
 
 function convertTimestampToISO(timestamp: number): string {
@@ -213,4 +222,92 @@ export const activityListQuery = async (
   };
 
   return { ...response.data, data: responseData };
+};
+
+/** A control plane whose events can be queried: an organization's or a project's. */
+export type EventScope = { kind: 'organization' | 'project'; name: string };
+
+const eventScopeBaseURL = ({ kind, name }: EventScope) =>
+  `${PROXY_URL}/apis/resourcemanager.miloapis.com/v1alpha1/${
+    kind === 'organization' ? 'organizations' : 'projects'
+  }/${encodeURIComponent(name)}/control-plane`;
+
+// The API's maximum page; a day of warnings for one control plane rarely needs more.
+const WARNING_EVENTS_PAGE_LIMIT = 1000;
+// Safety net against a runaway walk.
+const WARNING_EVENTS_MAX_PAGES = 5;
+
+/**
+ * Warning events from the last 24 hours on one control plane, through
+ * EventQuery (staff can't list live events). A query only covers its own
+ * control plane: an organization's doesn't include its projects' events.
+ */
+export const warningEventsQuery = (scope: EventScope, signal?: AbortSignal) =>
+  walkCursorPages<IoK8sApiEventsV1Event>(
+    async (cursor) => {
+      const response = await createActivityMiloapisComV1Alpha1EventQuery({
+        baseURL: eventScopeBaseURL(scope),
+        signal,
+        // The generated SDK sends `*/*`, which the API rejects.
+        headers: { 'Content-Type': 'application/json' },
+        body: {
+          apiVersion: 'activity.miloapis.com/v1alpha1',
+          kind: 'EventQuery',
+          metadata: { name: `warning-events-${Date.now()}` },
+          spec: {
+            startTime: 'now-24h',
+            endTime: 'now',
+            fieldSelector: 'type=Warning',
+            limit: WARNING_EVENTS_PAGE_LIMIT,
+            ...(cursor && { continue: cursor }),
+          },
+        },
+      });
+      const status = response.data.data?.status;
+      return {
+        items: (status?.results ?? []).map((record) => record.event),
+        continueToken: status?.continue,
+      };
+    },
+    { maxPages: WARNING_EVENTS_MAX_PAGES }
+  );
+
+/** One page of audit events from an AuditLogQuery, newest first. */
+export interface AuditEventPage {
+  events: IoK8sApiserverPkgApisAuditV1Event[];
+  /** Cursor for the rest of the same window, when the limit cut it short. */
+  continue?: string;
+}
+
+/**
+ * Runs one AuditLogQuery and returns its events. `controlPlanePath` scopes the
+ * query (a user's control plane limits it to what that user did); without it
+ * the query is platform-wide.
+ */
+export const auditEventPageQuery = async (params: {
+  controlPlanePath?: string;
+  startTime: string;
+  endTime: string;
+  filter: string;
+  limit?: number;
+  cursor?: string;
+}): Promise<AuditEventPage> => {
+  const response = await createActivityMiloapisComV1Alpha1AuditLogQuery({
+    baseURL: `${PROXY_URL}${params.controlPlanePath ?? ''}`,
+    body: {
+      apiVersion: 'activity.miloapis.com/v1alpha1',
+      kind: 'AuditLogQuery',
+      metadata: { name: `query-${Date.now()}` },
+      spec: {
+        startTime: params.startTime,
+        endTime: params.endTime,
+        filter: params.filter,
+        limit: params.limit ?? 100,
+        ...(params.cursor && { continue: params.cursor }),
+      },
+    },
+    headers: { 'Content-Type': 'application/json' },
+  });
+  const status = response.data?.data?.status;
+  return { events: status?.results ?? [], continue: status?.continue || undefined };
 };

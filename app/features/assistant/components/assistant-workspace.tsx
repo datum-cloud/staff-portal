@@ -2,7 +2,7 @@
 
 import { useChatLogic } from '../hooks';
 import { useAssistantModels } from '../hooks/use-assistant-models';
-import { deriveTitle } from '../lib';
+import { deriveTitle, withPlanCards } from '../lib';
 import { buildStaffAssistantConfig } from '../staff-config';
 import {
   AssistantWorkspace as SharedAssistantWorkspace,
@@ -73,6 +73,8 @@ export function AssistantWorkspace({
     handleSendClick,
     sendSuggestion,
     handleRetry,
+    approvePlan,
+    changePlan,
     stop,
     historyOpen,
     setHistoryOpen,
@@ -83,6 +85,7 @@ export function AssistantWorkspace({
     setEffortId,
   } = useChatLogic(models);
 
+  const displayMessages = useMemo(() => withPlanCards(messages, !isReady), [messages, isReady]);
   const hasMessages = messages.length > 0;
   const currentChat = chatList.find((c) => c.id === currentChatId);
   const title = currentChat?.title ?? (hasMessages ? deriveTitle(messages) : 'New chat');
@@ -94,7 +97,7 @@ export function AssistantWorkspace({
       config={mergedConfig}
       userName={userName}
       title={title}
-      messages={messages}
+      messages={displayMessages}
       status={status}
       error={error}
       isReady={isReady}
@@ -117,6 +120,8 @@ export function AssistantWorkspace({
       }}
       onDeleteChat={handleDeleteChat}
       onSuggestion={sendSuggestion}
+      onApprovePlan={approvePlan}
+      onChangePlan={changePlan}
       modelId={modelId}
       effortId={effortId}
       onModelChange={setModelId}

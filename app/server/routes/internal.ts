@@ -1,15 +1,14 @@
 import { apiRequest } from '@/modules/axios/axios.server';
+import { withMiloKeepAlive } from '@/modules/axios/milo-keep-alive.server';
+import { respondWithApiError } from '@/server/error-response';
 import { EnvVariables } from '@/server/iface';
 import { buildProxyRequest, isClientAbort } from '@/server/lib/proxy';
-import { proxyWatch } from '@/server/lib/watch';
+import { isWatchRequest, proxyWatch, toBrowserWatchResponse } from '@/server/lib/watch';
 import { logApiError, logApiSuccess } from '@/server/logger';
 import { authMiddleware } from '@/server/middleware';
-import {
-  createErrorResponse,
-  createSuccessResponseWithHeaders,
-  extractRequestContext,
-} from '@/server/response';
+import { createSuccessResponseWithHeaders, extractRequestContext } from '@/server/response';
 import { env } from '@/utils/config/env.server';
+import { AppError, HttpError, SERVER_ERROR_MESSAGE } from '@/utils/errors';
 import { captureApiError, createRequestLogger } from '@/utils/logger';
 import { Hono } from 'hono';
 
@@ -26,6 +25,13 @@ import { Hono } from 'hono';
  *
  * Both share `buildProxyRequest` for prep and the same success/error logging.
  */
+/**
+ * `fetch` on Milo's keep-alive pool. Chosen here rather than in `proxyWatch`,
+ * which stays free of server config so component tests can load it.
+ */
+const fetchOnMiloPool: typeof fetch = (input, init = {}) =>
+  fetch(input, withMiloKeepAlive(String(input), init));
+
 export const internalRoutes = new Hono<{ Variables: EnvVariables }>();
 
 internalRoutes.all('/*', authMiddleware(), async (c) => {
@@ -46,20 +52,23 @@ internalRoutes.all('/*', authMiddleware(), async (c) => {
     };
 
     if (req.isWatch) {
-      const watchResponse = await proxyWatch({
-        url: req.url,
-        method: req.method,
-        headers: req.headers,
-        requestId: reqId,
-        signal: c.req.raw.signal,
-        body: req.body,
-      });
+      const watchResponse = await proxyWatch(
+        {
+          url: req.url,
+          method: req.method,
+          headers: req.headers,
+          requestId: reqId,
+          signal: c.req.raw.signal,
+          body: req.body,
+        },
+        fetchOnMiloPool
+      );
       const duration = Math.round(performance.now() - startTime);
 
       // A watch that opened non-2xx is a failed request, not a live stream, and
       // `fetch` never throws on HTTP status — so log + report it here (parity
-      // with the buffered path's catch). The response still carries the real
-      // upstream status + body, so the client sees the true error.
+      // with the buffered path's catch). The client gets the real status; a 4xx
+      // keeps its upstream body, a 5xx gets the generic message.
       if (!watchResponse.ok) {
         await logApiError(reqLogger, watchResponse.clone(), { ...logContext, duration });
         const watchError = new Error(`Watch request failed: ${req.method} ${req.path}`);
@@ -74,7 +83,9 @@ internalRoutes.all('/*', authMiddleware(), async (c) => {
         logApiSuccess(reqLogger, { ...logContext, duration });
       }
 
-      return watchResponse;
+      // Logged and reported above with the upstream body; a 5xx body itself
+      // doesn't go to the browser.
+      return toBrowserWatchResponse(watchResponse, reqId);
     }
 
     const response = await apiRequest({
@@ -98,29 +109,18 @@ internalRoutes.all('/*', authMiddleware(), async (c) => {
     }
 
     const path = c.req.path.replace(/^\/api\/internal/, '').replace(/^\//, '');
-    const duration = Math.round(performance.now() - startTime);
-
-    await logApiError(reqLogger, error, {
+    // A watch whose fetch rejected (Milo unreachable, connection reset) never
+    // got an answer to pass through `toBrowserWatchResponse`. The exception is
+    // logged and reported as it is; the browser gets the generic message.
+    const isWatchTransportFailure =
+      isWatchRequest(c.req.query('watch')) && !(error instanceof AppError);
+    return respondWithApiError(c, error, {
+      startTime,
       path,
-      method: c.req.method,
-      duration,
-      userAgent: requestContext.userAgent,
-      ip: requestContext.ip,
+      logPath: path,
+      ...(isWatchTransportFailure && {
+        responseError: new HttpError(SERVER_ERROR_MESSAGE, 500, reqId),
+      }),
     });
-
-    if (error instanceof Error) {
-      captureApiError(error, {
-        url: path,
-        method: c.req.method,
-        requestId: reqId,
-      });
-    }
-
-    if (env.isDebug) {
-      reqLogger.debug('Full error details', { error });
-    }
-
-    const { response, status } = await createErrorResponse(reqId, error, path);
-    return c.json(response, status as any);
   }
 });

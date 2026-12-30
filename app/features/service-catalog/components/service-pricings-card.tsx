@@ -1,5 +1,6 @@
 import { CardRowSkeleton } from './card-row-skeleton';
 import { BadgeState } from '@/components/badge';
+import { PricingInfo } from '@/features/billing/components/pricing-info';
 import { isContractResource } from '@/features/billing/lib/contract';
 import {
   describeServicePricingRates,
@@ -87,6 +88,7 @@ function ServicePricingsList({ pricings }: ServicePricingsListProps) {
                 {metric}
               </Text>
             ) : null}
+            <PricingInfo description={pricing.spec?.description} notes={pricing.spec?.notes} />
             <PricingRates pricing={pricing} />
           </div>
         );
@@ -146,10 +148,10 @@ export function ServicePricingsCard({
             <div className="flex items-center justify-between gap-2 border-t pt-2">
               <Text size="xs" textColor="muted">
                 {showContracts ? (
-                  <Trans>Including fees set up for individual accounts&apos; contracts.</Trans>
+                  <Trans>Including fees set up for individual accounts&apos; offers.</Trans>
                 ) : (
                   <Trans>
-                    {contractCount} fees set up for individual accounts&apos; contracts aren&apos;t
+                    {contractCount} fees set up for individual accounts&apos; offers aren&apos;t
                     shown.
                   </Trans>
                 )}

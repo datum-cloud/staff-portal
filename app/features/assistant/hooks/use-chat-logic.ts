@@ -8,7 +8,14 @@
  * setter is intentionally omitted) which the React Compiler can't preserve.
  */
 import { DEFAULT_EFFORT_ID, MODEL_SELECTOR_ENABLED } from '../constants';
-import { deleteChat, deriveTitle, listChats, saveChat } from '../lib';
+import {
+  deleteChat,
+  deriveTitle,
+  hasApprovedChange,
+  listChats,
+  pendingApprovals,
+  saveChat,
+} from '../lib';
 import type { EffortId, ModelOption, StoredChat } from '../types';
 import { useSpeechInput } from './use-speech-input';
 import { useEnv } from '@/hooks';
@@ -18,7 +25,7 @@ import { cn } from '@datum-cloud/datum-ui/utils';
 import Placeholder from '@tiptap/extension-placeholder';
 import { useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import { DefaultChatTransport } from 'ai';
+import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses } from 'ai';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 function detectOs(): 'macos' | 'windows' | 'linux' | 'unknown' {
@@ -146,8 +153,19 @@ export function useChatLogic(models: ModelOption[] = []) {
     []
   );
 
-  const { messages, setMessages, sendMessage, stop, status, error, clearError } = useChat({
+  const {
+    messages,
+    setMessages,
+    sendMessage,
+    addToolApprovalResponse,
+    stop,
+    status,
+    error,
+    clearError,
+  } = useChat({
     transport,
+    // Answering an approval card sends the answer; there is nothing to type.
+    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
     onFinish: ({ messages: finished }) => onFinishRef.current(finished),
   });
   const isReady = status === 'ready' || status === 'error';
@@ -266,6 +284,14 @@ export function useChatLogic(models: ModelOption[] = []) {
   );
 
   const handleRetry = useCallback(() => {
+    // Starting over would drop an approved change that may have run, and the
+    // assistant would ask for it again. Pick up from it instead.
+    if (hasApprovedChange(messages)) {
+      clearError();
+      void sendMessage();
+      return;
+    }
+
     const lastUserMsg = [...messages].reverse().find((m) => m.role === 'user');
     if (!lastUserMsg) return;
 
@@ -284,6 +310,20 @@ export function useChatLogic(models: ModelOption[] = []) {
       void sendMessage({ text });
     });
   }, [messages, setMessages, clearError, sendMessage]);
+
+  /** Answers every change on the approval card at once. */
+  const answerPlan = (answer: { approved: boolean; reason?: string }) => {
+    for (const id of pendingApprovals(messages)) {
+      void addToolApprovalResponse({ id, ...answer });
+    }
+  };
+
+  const approvePlan = () => answerPlan({ approved: true });
+
+  const changePlan = () => {
+    answerPlan({ approved: false, reason: 'The operator wants to change something first.' });
+    editor?.commands.focus();
+  };
 
   const [historyOpen, setHistoryOpen] = useState(false);
 
@@ -308,6 +348,8 @@ export function useChatLogic(models: ModelOption[] = []) {
     handleSendClick,
     sendSuggestion,
     handleRetry,
+    approvePlan,
+    changePlan,
     historyOpen,
     setHistoryOpen,
     speech,

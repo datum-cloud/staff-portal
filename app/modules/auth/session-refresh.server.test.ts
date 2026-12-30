@@ -188,6 +188,20 @@ describe('refreshSessionIfDue', () => {
     expect(outcome.status).toBe('failed');
   });
 
+  it('keeps the session when invalid_grant arrives before the access token expires (cross-pod rotation race)', async () => {
+    refresh.mockRejectedValue(invalidGrant());
+    const outcome = await refreshSessionIfDue(await requestWithSession(new Date(NOW + 30_000)));
+
+    expect(outcome.status).toBe('skipped');
+  });
+
+  it('clears the session when invalid_grant arrives even 1ms after access token expiry', async () => {
+    refresh.mockRejectedValue(invalidGrant());
+    const outcome = await refreshSessionIfDue(await requestWithSession(new Date(NOW - 1)));
+
+    expect(outcome.status).toBe('failed');
+  });
+
   it.each([
     ['a 5xx from the IdP', () => new UnexpectedResponseError(503)],
     ['a network error', () => new TypeError('fetch failed')],
@@ -316,13 +330,22 @@ describe('sessionRefreshMiddleware', () => {
     expect(response.headers.getSetCookie()).toEqual([]);
   });
 
-  it('does not refresh on logout, which needs the id token', async () => {
-    const request = await requestWithSession(new Date(NOW - 1000));
-    await sessionMiddlewareApp().request('http://localhost:3000/logout', {
-      headers: request.headers,
-    });
-    expect(refresh).not.toHaveBeenCalled();
-  });
+  // In-app sign-out is a client navigation, so its request is `/logout.data`. A
+  // refresh there would append fresh cookies after logout's clears and sign the
+  // user straight back in.
+  it.each(['/logout', '/logout.data', '/login', '/login.data'])(
+    'does not refresh on %s, which manages the session itself',
+    async (path) => {
+      const request = await requestWithSession(new Date(NOW - 1000));
+
+      const response = await sessionMiddlewareApp().request(`http://localhost:3000${path}`, {
+        headers: request.headers,
+      });
+
+      expect(refresh).not.toHaveBeenCalled();
+      expect(response.headers.getSetCookie()).toEqual([]);
+    }
+  );
 });
 
 describe('isRefreshTokenRejected', () => {

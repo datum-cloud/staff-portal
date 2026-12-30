@@ -1,4 +1,6 @@
 import { AxiosCurlLibrary } from './axios-curl';
+import { miloAgentsFor } from './milo-keep-alive.server';
+import { upstreamUserAgent } from './user-agent.server';
 import { REQUEST_CONTEXT_STORE_KEY } from '@/modules/graphql/context-key';
 import { env } from '@/utils/config/env.server';
 import {
@@ -6,7 +8,9 @@ import {
   AuthorizationError,
   BadRequestError,
   HttpError,
+  isServerFailure,
   NotFoundError,
+  SERVER_ERROR_MESSAGE,
   ValidationError,
 } from '@/utils/errors';
 import { logger } from '@/utils/logger';
@@ -24,6 +28,7 @@ interface RequestContextStore {
   requestId?: string;
   token?: string;
   userId?: string;
+  /** The User-Agent to send upstream, already in `upstreamUserAgent` form. */
   userAgent?: string;
 }
 
@@ -46,6 +51,12 @@ function getCurrentRequestId(): string | undefined {
 // Helper to get the full request context (used by GraphQL client)
 export function getRequestContext(): RequestContextStore | undefined {
   return getStore().getStore();
+}
+
+// The User-Agent for a request to a Datum backend made while serving the
+// current request, or the portal's own when there is no request.
+export function requestUserAgent(): string {
+  return upstreamUserAgent(getRequestContext()?.userAgent);
 }
 
 // Helper to run code with request context
@@ -87,6 +98,16 @@ const onRequest = (config: InternalAxiosRequestConfig): InternalAxiosRequestConf
     config.headers['X-Request-ID'] = requestId;
   }
 
+  // Set here, not as an instance default, so each request carries its own
+  // browser's User-Agent. `false` keeps one the caller set itself.
+  config.headers.set('User-Agent', requestUserAgent(), false);
+
+  // Milo calls reuse their connection across pauses between clicks; other hosts
+  // keep Node's defaults. An agent the caller set itself wins.
+  const miloAgents =
+    config.httpAgent || config.httpsAgent ? undefined : miloAgentsFor(http.getUri(config));
+  if (miloAgents) Object.assign(config, miloAgents);
+
   // Only log the curl command in development mode
   if (env.isDev) {
     try {
@@ -127,7 +148,7 @@ const onResponse = (response: AxiosResponse): AxiosResponse => {
   return response;
 };
 
-const onResponseError = (error: AxiosError): Promise<AxiosError> => {
+export const onResponseError = (error: AxiosError): Promise<AxiosError> => {
   // console.error(`[response error] [${JSON.stringify(error)}]`);
 
   // Get requestId from AsyncLocalStorage
@@ -215,12 +236,14 @@ const onResponseError = (error: AxiosError): Promise<AxiosError> => {
       throw validationError.toResponse();
     }
     default: {
+      const status = error.response?.status;
       const data = error.response?.data as { message: string; reason: string };
-      const httpError = new HttpError(
-        data?.message ?? 'An unexpected error occurred',
-        error.response?.status,
-        requestId
-      );
+      // A 5xx or network failure keeps its upstream text in the log and Sentry
+      // above; the browser gets the generic message.
+      const message = isServerFailure(status)
+        ? SERVER_ERROR_MESSAGE
+        : (data?.message ?? 'An unexpected error occurred');
+      const httpError = new HttpError(message, status, requestId);
       throw httpError.toResponse();
     }
   }

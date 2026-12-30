@@ -14,6 +14,7 @@ This section documents the implementation patterns used in `staff-portal`, inclu
 3. `03-components-ui.md`
 4. `04-data-and-requests.md`
 5. `05-error-handling-and-reporting.md` — error model, error flow, and Sentry reporting
+6. `06-plugin-sdk.md` — what the host gives provider plugins: shared modules, SDK hooks, session events
 
 ## Quick Mental Model
 

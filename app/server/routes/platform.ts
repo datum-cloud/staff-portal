@@ -1,21 +1,56 @@
-import { datumGet, datumPost } from '@/modules/assistant/tools/api-helpers';
+import { canAccess, type ResourceAccess } from '@/modules/auth/access-review.server';
+import { unwrapServerData } from '@/resources/request/server/unwrap.server';
+import { respondWithApiError, safeErrorFields } from '@/server/error-response';
 import { EnvVariables } from '@/server/iface';
-import { logApiError, logApiSuccess } from '@/server/logger';
+import { createSharedSnapshot } from '@/server/lib/shared-snapshot.server';
+import { logApiSuccess } from '@/server/logger';
 import { authMiddleware, getToken } from '@/server/middleware';
-import { createErrorResponse, createSuccessResponse } from '@/server/response';
+import { createSuccessResponse } from '@/server/response';
+import { AuthorizationError } from '@/utils/errors';
 import { DAY_MS } from '@/utils/helpers/time.helper';
-import { captureApiError, createRequestLogger } from '@/utils/logger';
+import { createRequestLogger, logger } from '@/utils/logger';
+import { createActivityMiloapisComV1Alpha1AuditLogQuery } from '@openapi/activity.miloapis.com/v1alpha1';
+import { listNotificationMiloapisComV1Alpha1NamespacedEmail } from '@openapi/notification.miloapis.com/v1alpha1';
 import { Hono } from 'hono';
-import { createHash } from 'node:crypto';
 
 const platform = new Hono<{ Variables: EnvVariables }>();
 
-const CACHE_TTL_MS = 5 * 60 * 1000;
+/**
+ * The cards show platform-wide counts, the same for every staff member allowed
+ * to see them, so each is kept as one copy per server rather than per session
+ * (#971): a new sign-in no longer waits for the walks. The copy is served as is
+ * for 5 minutes, then served at once while one refresh runs, for up to 30.
+ */
+const CARD_FRESH_MS = 5 * 60 * 1000;
+const CARD_SERVABLE_MS = 30 * 60 * 1000;
+
+/**
+ * What each card's walk needs from Milo. The copy is shared, so before serving
+ * it the caller's own permission is checked (`canAccess`), as their own walk
+ * used to check it.
+ */
+const GROWTH_ACCESS: ResourceAccess = {
+  group: 'activity.miloapis.com',
+  resource: 'auditlogqueries',
+  verb: 'create',
+};
+const EMAIL_ACCESS: ResourceAccess = {
+  group: 'notification.miloapis.com',
+  resource: 'emails',
+  verb: 'list',
+  namespace: 'milo-system',
+};
 // The activity API has no count/aggregate endpoint, so totals come from paging
 // create events. Cap the walk so a sign-up spike can't stall the landing page;
 // a capped count is flagged `truncated` and rendered as "N+".
 const PAGE_SIZE = 1000;
 const MAX_PAGES = 20;
+
+// Each Milo call gives up after this long, so one slow page can't hold the
+// dashboard card for the server's full request timeout.
+const MILO_CALL_TIMEOUT_MS = 15_000;
+
+const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
 const RESOURCES = {
   users: 'users',
@@ -33,10 +68,6 @@ interface GrowthCount {
 
 export type PlatformGrowth = Record<GrowthResource, GrowthCount>;
 
-// Keyed by a hash of the caller's token so a cached result is only ever served
-// back to the session that was allowed to read it.
-const growthCache = new Map<string, { data: PlatformGrowth; expiresAt: number }>();
-
 async function countCreates(resource: string, token: string): Promise<GrowthCount> {
   const now = Date.now();
   const sevenDaysAgo = now - 7 * DAY_MS;
@@ -53,9 +84,10 @@ async function countCreates(resource: string, token: string): Promise<GrowthCoun
   let pages = 0;
 
   do {
-    const result = await datumPost(
-      '/apis/activity.miloapis.com/v1alpha1/auditlogqueries',
-      {
+    // Goes through the server axios instance, so a Milo failure reaches the
+    // browser the same way as every other server call (#947).
+    const response = await createActivityMiloapisComV1Alpha1AuditLogQuery({
+      body: {
         apiVersion: 'activity.miloapis.com/v1alpha1',
         kind: 'AuditLogQuery',
         metadata: { name: `growth-${resource}-${now}-${pages}` },
@@ -67,14 +99,18 @@ async function countCreates(resource: string, token: string): Promise<GrowthCoun
           ...(cursor ? { continue: cursor } : {}),
         },
       },
-      token
-    );
-    if (result?.error) throw new Error(result.error);
+      // The generated client sends `*/*`; Milo needs JSON, as the browser's
+      // activity calls also set.
+      headers: { ...bearer(token), 'Content-Type': 'application/json' },
+      timeout: MILO_CALL_TIMEOUT_MS,
+    });
+    const result = unwrapServerData(response);
 
     for (const event of result?.status?.results ?? []) {
       // generateName creates (orgs, projects) leave objectRef.name empty; the
       // created object's name is only on the response.
-      const name = event?.responseObject?.metadata?.name ?? event?.objectRef?.name;
+      const created = event?.responseObject as { metadata?: { name?: string } } | undefined;
+      const name = created?.metadata?.name ?? event?.objectRef?.name;
       if (!name) continue;
       last30d.add(name);
       const ts = Date.parse(event.requestReceivedTimestamp ?? event.stageTimestamp ?? '');
@@ -110,13 +146,13 @@ async function summarizeEmailDelivery(token: string): Promise<EmailDelivery> {
   let pages = 0;
 
   do {
-    const query = new URLSearchParams({ limit: String(EMAIL_PAGE_SIZE) });
-    if (cursor) query.set('continue', cursor);
-    const result = await datumGet(
-      `/apis/notification.miloapis.com/v1alpha1/namespaces/milo-system/emails?${query}`,
-      token
-    );
-    if (result?.error) throw new Error(result.error);
+    const response = await listNotificationMiloapisComV1Alpha1NamespacedEmail({
+      path: { namespace: 'milo-system' },
+      query: { limit: EMAIL_PAGE_SIZE, ...(cursor ? { continue: cursor } : {}) },
+      headers: bearer(token),
+      timeout: MILO_CALL_TIMEOUT_MS,
+    });
+    const result = unwrapServerData(response);
 
     for (const email of result?.items ?? []) {
       if (Date.parse(email?.metadata?.creationTimestamp ?? '') < since) continue;
@@ -135,11 +171,55 @@ async function summarizeEmailDelivery(token: string): Promise<EmailDelivery> {
   return summary;
 }
 
+const snapshotOptions = (card: string) => ({
+  freshForMs: CARD_FRESH_MS,
+  servableForMs: CARD_SERVABLE_MS,
+  // The previous copy is still served, and the next request tries again. Milo
+  // failures arrive as a `Response`, so log the fields that keep its status.
+  onRefreshError: (error: unknown) =>
+    logger.warn(`Platform ${card} card: background refresh failed`, {
+      error: safeErrorFields(error),
+    }),
+});
+
+const growthSnapshot = createSharedSnapshot<PlatformGrowth>(snapshotOptions('growth'));
+const emailSnapshot = createSharedSnapshot<EmailDelivery>(snapshotOptions('email delivery'));
+
+/** Test hook: forget both shared copies. */
+export function clearPlatformSnapshots(): void {
+  growthSnapshot.clear();
+  emailSnapshot.clear();
+}
+
+/** Throws a 403 unless this session may make the Milo calls behind a card. */
+async function requireAccess(
+  token: string,
+  access: ResourceAccess,
+  requestId: string
+): Promise<void> {
+  if (!(await canAccess(token, access))) {
+    throw new AuthorizationError(
+      `Not authorized to ${access.verb} ${access.resource}.${access.group}`,
+      requestId
+    );
+  }
+}
+
+async function loadGrowth(token: string): Promise<PlatformGrowth> {
+  const [users, organizations, projects] = await Promise.all([
+    countCreates(RESOURCES.users, token),
+    countCreates(RESOURCES.organizations, token),
+    countCreates(RESOURCES.projects, token),
+  ]);
+  return { users, organizations, projects };
+}
+
 /**
  * GET /api/platform/growth
  *
  * New users / organizations / projects over the last 7 and 30 days, counted
- * from audit-log create events. Cached for five minutes per session.
+ * from audit-log create events. One copy shared by staff who may query the
+ * audit log; see `CARD_FRESH_MS`.
  */
 platform.get('/growth', authMiddleware(), async (c) => {
   const startTime = performance.now();
@@ -149,25 +229,9 @@ platform.get('/growth', authMiddleware(), async (c) => {
 
   try {
     const token = getToken(c);
-    const cacheKey = createHash('sha256').update(token).digest('hex');
-    const cached = growthCache.get(cacheKey);
-
-    let data: PlatformGrowth;
-    if (cached && cached.expiresAt > Date.now()) {
-      data = cached.data;
-    } else {
-      const [users, organizations, projects] = await Promise.all([
-        countCreates(RESOURCES.users, token),
-        countCreates(RESOURCES.organizations, token),
-        countCreates(RESOURCES.projects, token),
-      ]);
-      data = { users, organizations, projects };
-
-      for (const [key, entry] of growthCache) {
-        if (entry.expiresAt <= Date.now()) growthCache.delete(key);
-      }
-      growthCache.set(cacheKey, { data, expiresAt: Date.now() + CACHE_TTL_MS });
-    }
+    await requireAccess(token, GROWTH_ACCESS, reqId);
+    // A due refresh runs with this caller's token, which was just checked.
+    const data = await growthSnapshot.get(() => loadGrowth(token));
 
     logApiSuccess(reqLogger, {
       path,
@@ -181,28 +245,15 @@ platform.get('/growth', authMiddleware(), async (c) => {
       Expires: '0',
     });
   } catch (error) {
-    await logApiError(reqLogger, error, {
-      path,
-      method: c.req.method,
-      duration: Math.round(performance.now() - startTime),
-    });
-
-    if (error instanceof Error) {
-      captureApiError(error, { url: path, method: c.req.method, requestId: reqId });
-    }
-
-    const { response, status } = await createErrorResponse(reqId, error, path);
-    return c.json(response, status as any);
+    return respondWithApiError(c, error, { startTime, path, logPath: path });
   }
 });
-
-const emailCache = new Map<string, { data: EmailDelivery; expiresAt: number }>();
 
 /**
  * GET /api/platform/email-delivery
  *
  * Delivered / failed / pending counts for emails sent in the last 24 hours.
- * Cached for five minutes per session.
+ * One copy shared by staff who may list `milo-system` emails.
  */
 platform.get('/email-delivery', authMiddleware(), async (c) => {
   const startTime = performance.now();
@@ -212,19 +263,8 @@ platform.get('/email-delivery', authMiddleware(), async (c) => {
 
   try {
     const token = getToken(c);
-    const cacheKey = createHash('sha256').update(token).digest('hex');
-    const cached = emailCache.get(cacheKey);
-
-    let data: EmailDelivery;
-    if (cached && cached.expiresAt > Date.now()) {
-      data = cached.data;
-    } else {
-      data = await summarizeEmailDelivery(token);
-      for (const [key, entry] of emailCache) {
-        if (entry.expiresAt <= Date.now()) emailCache.delete(key);
-      }
-      emailCache.set(cacheKey, { data, expiresAt: Date.now() + CACHE_TTL_MS });
-    }
+    await requireAccess(token, EMAIL_ACCESS, reqId);
+    const data = await emailSnapshot.get(() => summarizeEmailDelivery(token));
 
     logApiSuccess(reqLogger, {
       path,
@@ -238,18 +278,7 @@ platform.get('/email-delivery', authMiddleware(), async (c) => {
       Expires: '0',
     });
   } catch (error) {
-    await logApiError(reqLogger, error, {
-      path,
-      method: c.req.method,
-      duration: Math.round(performance.now() - startTime),
-    });
-
-    if (error instanceof Error) {
-      captureApiError(error, { url: path, method: c.req.method, requestId: reqId });
-    }
-
-    const { response, status } = await createErrorResponse(reqId, error, path);
-    return c.json(response, status as any);
+    return respondWithApiError(c, error, { startTime, path, logPath: path });
   }
 });
 

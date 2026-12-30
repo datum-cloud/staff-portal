@@ -1,13 +1,17 @@
+import { BILLING_SERVICE_CONFIGURATION_NAME } from '@/features/billing/utils';
+import { type FeatureCheck, type PortalFeature } from '@/hooks/use-features';
 import { ENTITY_ICONS, SECTION_ICONS } from '@/utils/config/icons.config';
 import {
   activityRoutes,
   billingAccountRoutes,
   contactGroupRoutes,
   contactRoutes,
+  feedbackRoutes,
   fraudRoutes,
   groupRoutes,
   offerRoutes,
   orgRoutes,
+  priceListRoutes,
   projectRoutes,
   resourceRoutes,
   routes,
@@ -30,7 +34,11 @@ import { type ReactNode } from 'react';
 
 export interface NavSubItem {
   label: string;
-  /** Omitted when `children` is present — a parent-with-children row is a disclosure, not a link. */
+  /**
+   * The rail ignores it when `children` is present — a parent-with-children
+   * row is a disclosure, not a link. A section item with children may still
+   * set it: the top-bar dropdown lists that item as a link (plugin entries).
+   */
   href?: string;
   icon?: LucideIcon;
   /** Prefix(es) for active detection; defaults to `href`. Array ⇒ active if any matches (e.g. Resources spanning /albs, /dns, /domains). */
@@ -41,18 +49,36 @@ export interface NavSubItem {
   badge?: ReactNode;
   /** When true, the item renders as a non-navigable, muted row (e.g. a not-yet-shipped tab marked "Soon"). */
   disabled?: boolean;
+  /** Left out of the nav where this feature is off (see `withEnabledFeatures`). */
+  feature?: PortalFeature;
   /**
-   * Nested entries (entity rail only — D1). Renders as a collapsible group,
+   * Nested entries (D1): entity rails, and plugin entries with `items` in the
+   * Operations rail (`toPluginNavItems`). Renders as a collapsible group,
    * auto-expanded when any child is active. The parent item itself is not a
    * link when `children` is present; `match` should span all children's prefixes.
    */
   children?: NavSubItem[];
+  /**
+   * While this item is active, the section rail shows it alone, so a plugin
+   * area (Infrastructure) owns the whole left nav instead of sharing it with
+   * the section's other entries. Set by `toPluginNavItems`; see `sectionRail`.
+   */
+  ownsRail?: boolean;
 }
 
 export interface NavSubGroup {
   /** Optional group header (e.g. Inbox's "Views"); omit for an ungrouped list. */
   label?: string;
   items: NavSubItem[];
+}
+
+/** `groups` without the items, at any depth, whose `feature` is off. */
+export function withEnabledItems(groups: NavSubGroup[], isEnabled: FeatureCheck): NavSubGroup[] {
+  const keep = (items: NavSubItem[]): NavSubItem[] =>
+    items
+      .filter((item) => isEnabled(item.feature))
+      .map((item) => (item.children ? { ...item, children: keep(item.children) } : item));
+  return groups.map((group) => ({ ...group, items: keep(group.items) }));
 }
 
 export interface NavSubNav {
@@ -147,6 +173,12 @@ export const NAV_SECTIONS: NavSection[] = [
               icon: ENTITY_ICONS.billingAccount,
             },
             { label: 'Fraud & Abuse', href: fraudRoutes.root(), icon: ENTITY_ICONS.fraud },
+            {
+              label: 'Feedback',
+              href: feedbackRoutes.root(),
+              icon: ENTITY_ICONS.feedback,
+              feature: 'feedback',
+            },
           ],
         },
       ],
@@ -216,9 +248,21 @@ export const NAV_SECTIONS: NavSection[] = [
               icon: ENTITY_ICONS.serviceCatalog,
             },
             {
-              label: 'Offers',
+              label: 'Billing offers',
               href: offerRoutes.list(),
               icon: ENTITY_ICONS.offer,
+            },
+            {
+              label: 'Price list',
+              href: priceListRoutes.root(),
+              icon: ENTITY_ICONS.priceList,
+            },
+            // The billing service's Overview, which the billing plugin
+            // replaces with its overview of all billing accounts.
+            {
+              label: 'Billing',
+              href: serviceCatalogRoutes.detail(BILLING_SERVICE_CONFIGURATION_NAME),
+              icon: ENTITY_ICONS.billingOverview,
             },
           ],
         },

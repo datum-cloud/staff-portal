@@ -1,5 +1,5 @@
 import { type EntityNav, type NavSubNav } from './nav-config';
-import { useActiveNav } from './use-active-section';
+import { sectionRail, useActiveNav } from './use-active-section';
 import { useEntityNav } from './use-entity-nav';
 import { useMatches } from 'react-router';
 
@@ -16,23 +16,18 @@ export interface RouteHandleWithFullWidth {
 
 /**
  * What the left rail shows on the current route: the entity nav when the
- * route declares one, else the active section's `subNav` — except on a
- * toolbar section's full-width list pages, which get no rail. Every other
+ * route declares one, else the active section's rail (`sectionRail`) — except
+ * on a toolbar section's full-width list pages, which get none. Every other
  * page in a section gets the section rail, so detail and create pages
  * without their own entity nav still have navigation.
  */
 export function useRailNav(): NavSubNav | EntityNav | undefined {
-  const { section } = useActiveNav();
+  const activeNav = useActiveNav();
   const entityNav = useEntityNav();
   const matches = useMatches();
-
-  if (entityNav) return entityNav;
-
-  const subNav = section?.subNav;
-  if (!subNav) return undefined;
 
   const fullWidth = matches.some(
     (m) => (m.handle as RouteHandleWithFullWidth | undefined)?.fullWidth
   );
-  return subNav.placement === 'toolbar' && fullWidth ? undefined : subNav;
+  return entityNav ?? sectionRail(activeNav, fullWidth);
 }

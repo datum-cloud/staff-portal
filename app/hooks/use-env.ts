@@ -19,6 +19,8 @@ export interface PublicEnv {
   ANTHROPIC_MODEL?: string;
   MCP_ENABLED?: boolean;
   MAXMIND_ACCOUNT_ID?: string;
+  /** The feedback service is deployed here, so the Feedback pages can load. */
+  FEEDBACK_ENABLED?: boolean;
 }
 
 export function useEnv(): PublicEnv | undefined {

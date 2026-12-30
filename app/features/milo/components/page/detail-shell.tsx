@@ -1,5 +1,6 @@
 import { EntityHeader, type EntityHeaderProps } from './entity-header';
 import { EntityTabNav, type EntityTab } from './entity-tab-nav';
+import { type ReactNode } from 'react';
 import { Outlet } from 'react-router';
 
 interface DetailShellProps extends EntityHeaderProps {
@@ -10,6 +11,8 @@ interface DetailShellProps extends EntityHeaderProps {
    * Activity).
    */
   tabs?: EntityTab[];
+  /** A notice shown under the header, above the tab content. */
+  banner?: ReactNode;
 }
 
 /**
@@ -17,12 +20,16 @@ interface DetailShellProps extends EntityHeaderProps {
  * sticky {@link EntityTabNav}, then the routed tab content. Detail layouts just
  * declare the header props + tabs instead of repeating this skeleton.
  */
-export function DetailShell({ tabs, ...header }: DetailShellProps) {
+export function DetailShell({ tabs, banner, ...header }: DetailShellProps) {
   return (
-    <div className="flex flex-col">
+    // A tab that marks itself `data-page-fill` (the Events and Audit Logs
+    // explorers) gets the rest of `<main>`'s height: the shell then grows to
+    // fill the column. Other tabs keep their own height, as before.
+    <div className="flex flex-col has-[>[data-page-fill]]:flex-1">
       <div className="px-4 pt-4">
         <EntityHeader {...header} />
       </div>
+      {banner && <div className="px-4 pt-4">{banner}</div>}
       {tabs && <EntityTabNav tabs={tabs} />}
       <Outlet />
     </div>

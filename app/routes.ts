@@ -16,13 +16,14 @@ export default [
 
         route(':userId', 'routes/customer/user/detail/layout.tsx', { id: 'user-detail' }, [
           index('routes/customer/user/detail/index.tsx'),
+          route('overview', 'routes/customer/user/detail/overview.tsx'),
+          route('account-risk', 'routes/customer/user/detail/account-risk.tsx'),
           route('organizations', 'routes/customer/user/detail/organization.tsx'),
-          route('contacts', 'routes/customer/user/detail/contacts.tsx'),
-          route('activity', 'routes/customer/user/detail/activity/layout.tsx', [
-            index('routes/customer/user/detail/activity/index.tsx'),
-            route('audit-logs', 'routes/customer/user/detail/activity/audit-logs.tsx'),
-          ]),
+          route('notes', 'routes/customer/user/detail/notes.tsx'),
+          route('feedback', 'routes/customer/user/detail/feedback.tsx'),
+          route('contact-groups', 'routes/customer/user/detail/contact-groups.tsx'),
           route('email-activity', 'routes/customer/user/detail/email-activity.tsx'),
+          route('audit-logs', 'routes/customer/user/detail/audit-logs.tsx'),
         ]),
       ]),
 
@@ -59,6 +60,8 @@ export default [
             ]),
             route('feature-flags', 'routes/customer/organization/detail/feature-flags.tsx'),
             route('usage', 'routes/customer/organization/detail/usage/index.tsx'),
+            route('billing', 'routes/customer/organization/detail/billing.tsx'),
+            route('feedback', 'routes/customer/organization/detail/feedback.tsx'),
           ]
         ),
       ]),
@@ -135,6 +138,7 @@ export default [
       // Billing Accounts (moved from Finance)
       route('billing-accounts', 'routes/customer/billing-account/layout.tsx', [
         index('routes/customer/billing-account/index.tsx'),
+        route('held-invoices', 'routes/customer/billing-account/held-invoices.tsx'),
         route('applications', 'routes/customer/billing-account/applications/layout.tsx', [
           index('routes/customer/billing-account/applications/index.tsx'),
           route(
@@ -148,7 +152,13 @@ export default [
           { id: 'billing-account-detail' },
           [
             index('routes/customer/billing-account/detail/index.tsx'),
-            route('contract', 'routes/customer/billing-account/detail/contract.tsx'),
+            route('invoices', 'routes/customer/billing-account/detail/invoices.tsx'),
+            route('ledger', 'routes/customer/billing-account/detail/ledger.tsx'),
+            route('contract', 'routes/customer/billing-account/detail/contract/layout.tsx', [
+              index('routes/customer/billing-account/detail/contract/index.tsx'),
+              route('edit', 'routes/customer/billing-account/detail/contract/edit.tsx'),
+            ]),
+            route('activity', 'routes/customer/billing-account/detail/activity.tsx'),
           ]
         ),
       ]),
@@ -163,6 +173,23 @@ export default [
         ]),
         route('policy', 'routes/customer/fraud/policy.tsx'),
         route(':evalName', 'routes/customer/fraud/detail/index.tsx'),
+      ]),
+
+      // Feedback: the review queue, one submission, the public posts, and insights
+      route('feedback', 'routes/customer/feedback/layout.tsx', [
+        index('routes/customer/feedback/index.tsx'),
+        route('submissions/:submissionName', 'routes/customer/feedback/detail.tsx'),
+        route('posts', 'routes/customer/feedback/posts/layout.tsx', [
+          index('routes/customer/feedback/posts/index.tsx'),
+          route(':postName', 'routes/customer/feedback/posts/detail.tsx'),
+        ]),
+        route('insights', 'routes/customer/feedback/insights/layout.tsx', [
+          index('routes/customer/feedback/insights/index.tsx'),
+          route('organizations', 'routes/customer/feedback/insights/organizations/layout.tsx', [
+            index('routes/customer/feedback/insights/organizations/index.tsx'),
+            route(':orgName', 'routes/customer/feedback/insights/organizations/detail.tsx'),
+          ]),
+        ]),
       ]),
     ]),
 
@@ -225,10 +252,19 @@ export default [
     route('admin', 'routes/admin/layout.tsx', [
       route('groups', 'routes/admin/group/layout.tsx', [
         index('routes/admin/group/index.tsx'),
-        route(':groupName', 'routes/admin/group/detail/layout.tsx', { id: 'group-detail' }, [
-          index('routes/admin/group/detail/index.tsx'),
-          route('members', 'routes/admin/group/detail/member.tsx'),
-        ]),
+        // Groups live in a namespace: milo-system for staff groups, an
+        // organization's namespace for its own (#849).
+        route(
+          ':namespace/:groupName',
+          'routes/admin/group/detail/layout.tsx',
+          { id: 'group-detail' },
+          [
+            index('routes/admin/group/detail/index.tsx'),
+            route('members', 'routes/admin/group/detail/member.tsx'),
+          ]
+        ),
+        // Old links without a namespace meant a milo-system group.
+        route(':groupName', 'routes/admin/group/legacy-redirect.tsx', { id: 'group-legacy' }),
       ]),
       route('service-catalog', 'routes/admin/service-catalog/layout.tsx', [
         index('routes/admin/service-catalog/index.tsx'),
@@ -249,6 +285,10 @@ export default [
         index('routes/admin/offer/index.tsx'),
         route('create', 'routes/admin/offer/create.tsx'),
         route(':offerName', 'routes/admin/offer/detail.tsx', { id: 'offer-detail' }),
+      ]),
+      route('price-list', 'routes/admin/price-list/layout.tsx', [
+        index('routes/admin/price-list/index.tsx'),
+        route('edit', 'routes/admin/price-list/edit.tsx'),
       ]),
     ]),
 

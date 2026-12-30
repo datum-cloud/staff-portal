@@ -1,4 +1,5 @@
 import {
+  accountCycleTerms,
   buildBillingCycleWindows,
   getCycleProgress,
   getNextCycleStart,
@@ -121,5 +122,44 @@ describe('getCycleProgress', () => {
     );
     expect(progress.day).toBe(1);
     expect(progress.days).toBe(30);
+  });
+});
+
+describe('an account billing invoices', () => {
+  // Moved from the 1st to the 15th after the 1 January invoice.
+  const terms = accountCycleTerms({
+    spec: { paymentTerms: { invoiceDayOfMonth: 1, invoiceFrequency: 'Monthly' } },
+    status: {
+      invoiceSchedule: {
+        day: 15,
+        periodStart: '2027-01-01T00:00:00Z',
+        nextInvoiceDate: '2027-01-15T00:00:00Z',
+      },
+    },
+  });
+  const days = (now: string) => {
+    const [current, previous] = buildBillingCycleWindows(terms, new Date(now));
+    return [previous.rangeLabel, current.rangeLabel];
+  };
+
+  it('is in the cycle between its last invoice and its next', () => {
+    expect(days('2027-01-05T12:00:00Z')).toEqual(['1 Dec - 1 Jan 2027', '1 Jan - 15 Jan 2027']);
+    expect(getNextCycleStart(terms, new Date('2027-01-05T12:00:00Z')).toISOString()).toBe(
+      '2027-01-15T00:00:00.000Z'
+    );
+    expect(getCycleProgress(terms, new Date('2027-01-05T12:00:00Z'))).toMatchObject({
+      day: 5,
+      days: 14,
+    });
+  });
+
+  it('starts the next cycle on the invoice date, before the invoice is sent', () => {
+    expect(days('2027-01-15T02:00:00Z')).toEqual(['1 Jan - 15 Jan 2027', '15 Jan - 15 Feb 2027']);
+  });
+
+  it('follows the payment terms without a schedule', () => {
+    const own = { invoiceDayOfMonth: 5, invoiceFrequency: 'Monthly' };
+    expect(accountCycleTerms({ spec: { paymentTerms: own } })).toEqual(own);
+    expect(accountCycleTerms(null)).toBeUndefined();
   });
 });

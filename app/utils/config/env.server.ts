@@ -41,12 +41,29 @@ const envSchema = z.object({
   MCP_URL: z.string().optional(),
   MCP_API_KEY: z.string().optional(),
 
+  // Infrastructure spend tools — BigQuery billing export through Grafana MCP
+  SPEND_BQ_TABLE: z.string().optional(),
+  SPEND_BQ_DATASOURCE_UID: z.string().optional(),
+  SPEND_GRAFANA_URL: z.url().optional(),
+
   // Internal wiki (Wiki.js GraphQL) — assistant knowledge source
   WIKI_API_URL: z.url().optional(),
   WIKI_API_TOKEN: z.string().optional(),
 
+  // Show the Feedback pages and give the assistant its feedback tools. Set it
+  // only where the feedback service is deployed; elsewhere the pages have
+  // nothing to load.
+  FEEDBACK_ENABLED: z.string().optional(),
+
+  // feedback-uploads, which serves feedback attachments. Defaults to the
+  // API host with `api.` replaced by `feedback-uploads.`.
+  FEEDBACK_UPLOADS_URL: z.url().optional(),
+
   // Staff access control
+  // The staff group is identified by name and namespace together; a group with
+  // the same name in any other namespace does not grant staff access.
   STAFF_GROUP_NAME: z.string().default('staff-users'),
+  STAFF_GROUP_NAMESPACE: z.string().default('milo-system'),
 
   // MaxMind minFraud account ID — used to deep-link from a fraud
   // evaluation's maxmind provider step into the MaxMind portal.
@@ -112,6 +129,7 @@ export const env = {
   isSentryEnabled: !!parsedEnv.SENTRY_DSN,
   sentryUiUrl: getOrigin(parsedEnv.SENTRY_DSN),
   chatbotEnabled: toBoolean(parsedEnv.CHATBOT_ENABLED),
+  feedbackEnabled: toBoolean(parsedEnv.FEEDBACK_ENABLED),
   aiGatewayUrl: parsedEnv.AI_GATEWAY_URL,
   aiGatewayToken: parsedEnv.AI_GATEWAY_TOKEN,
   aiGatewayTokenFile: parsedEnv.AI_GATEWAY_TOKEN_FILE,
@@ -129,7 +147,11 @@ export const env = {
   sentryEnvironment: parsedEnv.SENTRY_ENV,
   mcpUrl: parsedEnv.MCP_URL,
   mcpApiKey: parsedEnv.MCP_API_KEY,
+  spendBqTable: parsedEnv.SPEND_BQ_TABLE,
+  spendBqDatasourceUid: parsedEnv.SPEND_BQ_DATASOURCE_UID,
+  spendGrafanaUrl: parsedEnv.SPEND_GRAFANA_URL,
   wikiApiUrl: parsedEnv.WIKI_API_URL,
   wikiApiToken: parsedEnv.WIKI_API_TOKEN,
   staffGroupName: parsedEnv.STAFF_GROUP_NAME,
+  staffGroupNamespace: parsedEnv.STAFF_GROUP_NAMESPACE,
 };

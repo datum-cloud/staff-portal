@@ -1,3 +1,5 @@
+import { getBillingDefaultOffer } from './service-catalog.api';
+import type { ContactMergePatch } from '@/features/billing/lib/contact-details';
 import {
   CONTRACT_BILLING_ACCOUNT_LABEL,
   CONTRACT_ORGANIZATION_LABEL,
@@ -6,12 +8,21 @@ import {
   contractResourceNames,
   draftPublishProblem,
   getContractState,
+  getNextOffer,
   isContractDraft,
   type DraftPublishProblem,
   type FeeBillingTiming,
   type FeeInterval,
+  type ServiceDates,
 } from '@/features/billing/lib/contract';
 import type { UsagePlan } from '@/features/billing/lib/contract-usage';
+import type { CreditGrant } from '@/features/billing/lib/credits';
+import type {
+  InvoiceDraft,
+  InvoiceDraftLine,
+  InvoiceDraftService,
+} from '@/features/billing/lib/invoice-drafts';
+import type { BillingAccountLedger } from '@/features/billing/lib/ledger';
 import type { OfferDiscount } from '@/features/billing/lib/offer-discounts';
 import type {
   ArrangementMergePatch,
@@ -25,30 +36,43 @@ import {
 } from '@/features/billing/utils';
 import { PROXY_URL } from '@/modules/axios/axios.client';
 import { ListQueryParams } from '@/resources/schemas';
+import { ReportableError } from '@/utils/errors/reportable-error';
 import { walkCursorPages } from '@/utils/helpers';
 import {
   createBillingMiloapisComV1Alpha1NamespacedBillingArrangement,
   createBillingMiloapisComV1Alpha1NamespacedBillingArrangementDecline,
   createBillingMiloapisComV1Alpha1NamespacedBillingEntitlement,
+  createBillingMiloapisComV1Alpha1NamespacedCreditGrant,
+  createBillingMiloapisComV1Alpha1NamespacedInvoiceDraft,
   createBillingMiloapisComV1Alpha1NamespacedInvoiceRequest,
   createBillingMiloapisComV1Alpha1NamespacedServicePricing,
   createBillingMiloapisComV1Alpha1Offer,
+  createBillingMiloapisComV1Alpha1PriceList,
+  deleteBillingMiloapisComV1Alpha1NamespacedInvoiceDraft,
   deleteBillingMiloapisComV1Alpha1NamespacedServicePricing,
   deleteBillingMiloapisComV1Alpha1Offer,
+  deleteBillingMiloapisComV1Alpha1PriceList,
   listBillingMiloapisComV1Alpha1BillingAccountBindingForAllNamespaces,
   listBillingMiloapisComV1Alpha1BillingAccountForAllNamespaces,
   listBillingMiloapisComV1Alpha1BillingArrangementApplicationForAllNamespaces,
+  listBillingMiloapisComV1Alpha1InvoiceDraftForAllNamespaces,
   listBillingMiloapisComV1Alpha1NamespacedBillingAccount,
   listBillingMiloapisComV1Alpha1NamespacedBillingAccountBinding,
   listBillingMiloapisComV1Alpha1NamespacedBillingArrangement,
   listBillingMiloapisComV1Alpha1NamespacedBillingArrangementApplication,
   listBillingMiloapisComV1Alpha1NamespacedBillingArrangementDecline,
   listBillingMiloapisComV1Alpha1NamespacedBillingEntitlement,
+  listBillingMiloapisComV1Alpha1NamespacedCreditGrant,
+  listBillingMiloapisComV1Alpha1NamespacedInvoiceDraft,
+  patchBillingMiloapisComV1Alpha1NamespacedCreditGrant,
+  patchBillingMiloapisComV1Alpha1NamespacedInvoiceDraft,
+  readBillingMiloapisComV1Alpha1NamespacedInvoiceDraft,
   listBillingMiloapisComV1Alpha1NamespacedInvoice,
   listBillingMiloapisComV1Alpha1NamespacedPaymentMethod,
   listBillingMiloapisComV1Alpha1NamespacedServicePricing,
   listBillingMiloapisComV1Alpha1Offer,
   listBillingMiloapisComV1Alpha1PaymentMethodForAllNamespaces,
+  patchBillingMiloapisComV1Alpha1NamespacedBillingAccount,
   patchBillingMiloapisComV1Alpha1NamespacedBillingArrangement,
   patchBillingMiloapisComV1Alpha1NamespacedBillingEntitlement,
   patchBillingMiloapisComV1Alpha1Offer,
@@ -56,9 +80,13 @@ import {
   readBillingMiloapisComV1Alpha1NamespacedBillingArrangementApplication,
   readBillingMiloapisComV1Alpha1NamespacedInvoiceRequest,
   readBillingMiloapisComV1Alpha1Offer,
+  readBillingMiloapisComV1Alpha1PriceList,
+  replaceBillingMiloapisComV1Alpha1PriceList,
   type ComMiloapisBillingV1Alpha1Offer,
+  type ComMiloapisBillingV1Alpha1PriceList,
   type ComMiloapisBillingV1Alpha1ServicePricing,
 } from '@openapi/billing.miloapis.com/v1alpha1';
+import { readUsageBillingMiloapisComV1Alpha1NamespacedBillingAccountLedger } from '@openapi/usage.billing.miloapis.com/v1alpha1';
 import { isAxiosError } from 'axios';
 
 const FIELD_MANAGER = 'datum-staff-portal';
@@ -112,6 +140,29 @@ export const billingAccountDetailQuery = async (orgName: string, accountName: st
   const response = await readBillingMiloapisComV1Alpha1NamespacedBillingAccount({
     baseURL: getClientOrgControlPlaneBaseURL(orgName),
     path: { namespace, name: accountName },
+  });
+  return response.data?.data;
+};
+
+/**
+ * Edits a billing account's contact details, address and tax IDs. Errors
+ * aren't toasted: the form puts billing's refusals on their fields.
+ */
+export const patchBillingAccountContact = async (
+  orgName: string,
+  accountName: string,
+  body: ContactMergePatch
+) => {
+  const namespace = buildOrganizationNamespace(orgName);
+  const response = await patchBillingMiloapisComV1Alpha1NamespacedBillingAccount({
+    baseURL: getClientOrgControlPlaneBaseURL(orgName),
+    path: { namespace, name: accountName },
+    query: { fieldManager: FIELD_MANAGER },
+    headers: { 'Content-Type': 'application/merge-patch+json' },
+    // Merge patch uses null to remove optional fields, which the generated
+    // body type (the full resource) doesn't allow for.
+    body: body as never,
+    skipErrorToast: true,
   });
   return response.data?.data;
 };
@@ -348,6 +399,137 @@ export const updateDraftOffer = async (
     },
   });
 };
+// ─── Price lists (cluster-scoped) ────────────────────────────────────────────
+
+export type PriceList = ComMiloapisBillingV1Alpha1PriceList;
+export type PriceListSpec = NonNullable<PriceList['spec']>;
+
+/** The price list the pricing page, the cloud portal, datumctl and Patch read. */
+export const PUBLIC_PRICE_LIST_NAME = 'public';
+
+/**
+ * Staff edits to the public list go here first. Billing resolves every
+ * PriceList against the default Offer, so the draft's status is a preview with
+ * real prices and the same warnings the public list would get.
+ */
+export const PRICE_LIST_DRAFT_NAME = 'public-draft';
+
+/** A price list, or null when there is none (a missing draft is normal). */
+export const priceListDetailQuery = async (name: string): Promise<PriceList | null> => {
+  const response = await readBillingMiloapisComV1Alpha1PriceList({
+    path: { name },
+    validateStatus: (status) => (status >= 200 && status < 300) || status === 404,
+  });
+  return response.status === 404 ? null : (response.data?.data ?? null);
+};
+
+/** What a replace keeps from the list it replaces, besides the layout. */
+type KeptMetadata = Pick<NonNullable<PriceList['metadata']>, 'labels' | 'annotations'>;
+
+const priceListBody = (
+  name: string,
+  spec: PriceListSpec,
+  resourceVersion?: string,
+  kept: KeptMetadata = {}
+): PriceList => ({
+  apiVersion: 'billing.miloapis.com/v1alpha1',
+  kind: 'PriceList',
+  metadata: {
+    name,
+    ...(resourceVersion ? { resourceVersion } : {}),
+    ...(kept.labels ? { labels: kept.labels } : {}),
+    ...(kept.annotations ? { annotations: kept.annotations } : {}),
+  },
+  spec,
+});
+
+/**
+ * Saves a price list's layout: replaces it when there is one (with the
+ * resourceVersion it was read at, so a change made meanwhile isn't
+ * overwritten), otherwise creates it. A conflict says what to do next.
+ */
+const writePriceList = async (
+  name: string,
+  spec: PriceListSpec,
+  resourceVersion: string | undefined,
+  conflictMessage: string,
+  kept?: KeptMetadata
+): Promise<PriceList | undefined> => {
+  try {
+    const response = resourceVersion
+      ? await replaceBillingMiloapisComV1Alpha1PriceList({
+          path: { name },
+          query: { fieldManager: FIELD_MANAGER },
+          body: priceListBody(name, spec, resourceVersion, kept),
+        })
+      : await createBillingMiloapisComV1Alpha1PriceList({
+          query: { fieldManager: FIELD_MANAGER },
+          body: priceListBody(name, spec),
+        });
+    return response.data?.data;
+  } catch (err) {
+    if (isAxiosError(err) && err.response?.status === 409) {
+      throw new ReportableError(conflictMessage, { cause: err });
+    }
+    throw err;
+  }
+};
+
+/**
+ * Saves the draft's layout, creating the draft if there is none. With the
+ * resourceVersion the editor loaded, an edit made meanwhile by someone else
+ * isn't overwritten.
+ */
+export const savePriceListDraft = (spec: PriceListSpec, resourceVersion?: string) =>
+  writePriceList(
+    PRICE_LIST_DRAFT_NAME,
+    spec,
+    resourceVersion,
+    'The draft changed meanwhile. Reload to see it.'
+  );
+
+/**
+ * Deletes the draft. Already gone is fine. No toast here: a real failure
+ * reaches the caller, whose dialog shows it, and publish's cleanup is quiet.
+ */
+export const discardPriceListDraft = async () => {
+  try {
+    await deleteBillingMiloapisComV1Alpha1PriceList({
+      path: { name: PRICE_LIST_DRAFT_NAME },
+      skipErrorToast: true,
+    });
+  } catch (err) {
+    if (!isNotFound(err)) throw err;
+  }
+};
+
+/**
+ * Makes the draft live: the public list takes the draft's layout. Both are
+ * read fresh, and the draft must still be the one the editor showed. Only
+ * once the public list is saved does the draft go, and failing to delete it
+ * doesn't fail the publish: it's already live, and staff can discard it.
+ */
+export const publishPriceListDraft = async (draftResourceVersion: string): Promise<void> => {
+  const [draft, publicList] = await Promise.all([
+    priceListDetailQuery(PRICE_LIST_DRAFT_NAME),
+    priceListDetailQuery(PUBLIC_PRICE_LIST_NAME),
+  ]);
+  if (!draft || draft.metadata?.resourceVersion !== draftResourceVersion) {
+    throw new ReportableError('The draft changed or was discarded meanwhile. Reload to see it.');
+  }
+  await writePriceList(
+    PUBLIC_PRICE_LIST_NAME,
+    draft.spec ?? {},
+    publicList?.metadata?.resourceVersion,
+    'The public price list changed meanwhile. Reload and publish again.',
+    // A replace drops what the body leaves out: keep anything that selects or
+    // describes the public list.
+    { labels: publicList?.metadata?.labels, annotations: publicList?.metadata?.annotations }
+  );
+  // Shown as a leftover draft on the page, to discard by hand.
+  await discardPriceListDraft().catch(() => undefined);
+};
+
 // ─── ServicePricing (milo-system) ────────────────────────────────────────────
 
 export const servicePricingListQuery = async (
@@ -379,6 +561,10 @@ export type CreateFixedServicePricingInput = {
   serviceRef?: string;
   /** What the amount is per, e.g. "port", if the fee has a unit. */
   pricingUnit?: string;
+  /** The fee's product code, for tracking and reporting, if it has one. */
+  sku?: string;
+  /** How the fee is taxed, if it says: a customer's fee copies its list fee's. */
+  tax?: { code?: string; taxable?: boolean };
   /** How often a recurring fee is charged; monthly when unset. */
   interval?: FeeInterval;
   /**
@@ -386,6 +572,8 @@ export type CreateFixedServicePricingInput = {
    * in everything but the amount and name, which billing checks.
    */
   basedOn?: string;
+  /** Where it's sold, for a customer's fee based on a list fee sold by location. */
+  locations?: string[];
   labels?: Record<string, string>;
 };
 
@@ -409,7 +597,10 @@ export const createFixedServicePricing = async (input: CreateFixedServicePricing
         amount: input.amount,
         ...(input.serviceRef ? { serviceRef: input.serviceRef } : {}),
         ...(input.pricingUnit ? { pricingUnit: input.pricingUnit } : {}),
+        ...(input.sku ? { sku: input.sku } : {}),
+        ...(input.tax ? { tax: input.tax } : {}),
         ...(input.basedOn ? { basedOn: input.basedOn } : {}),
+        ...(input.locations ? { locations: input.locations.map((name) => ({ name })) } : {}),
         ...(input.chargeType === 'OneTime'
           ? { trigger: 'BillingAccountActivation' as const }
           : { interval: input.interval ?? ('monthly' as const) }),
@@ -472,6 +663,10 @@ export type ContractFeeInput = {
   quantity: number;
   /** What the amount is per, e.g. "port", if the fee has a unit. */
   pricingUnit?: string;
+  /** The fee's product code, for tracking and reporting, if it has one. */
+  sku?: string;
+  /** How the fee is taxed, if it says: a customer's fee copies its list fee's. */
+  tax?: { code?: string; taxable?: boolean };
   /** The catalog service's serviceName the fee is for, if it's for one. */
   serviceRef?: string;
   /**
@@ -480,8 +675,14 @@ export type ContractFeeInput = {
    * instead of creating another.
    */
   existingPricing?: string;
+  /** The service key the fee keeps, for one the contract already charges. */
+  key?: string;
+  /** The Location it's supplied at, if it's at one. */
+  location?: string;
   /** For a fee to create: the list fee it's the customer's own amount for. */
   basedOn?: string;
+  /** For a fee to create: where its list fee is sold, which billing checks it matches. */
+  locations?: string[];
   /** Percent off the fee, if any. */
   discount?: number;
   /** How often a recurring fee is charged: its pricing's interval. */
@@ -490,6 +691,13 @@ export type ContractFeeInput = {
   billingTiming?: FeeBillingTiming;
   /** How many periods a recurring fee runs for, on the Offer's reference; unset for no end. */
   periods?: number;
+  /**
+   * A one-time fee's supply date, such as an install date, on the Offer's
+   * reference; unset for the day it's charged.
+   */
+  servicePeriod?: { start: string; end: string };
+  /** A recurring fee's own dates, on the Offer's reference. */
+  dates?: ServiceDates;
 };
 
 export type CreateContractOfferInput = {
@@ -593,8 +801,11 @@ const createContractPricings = async (
       amount: fee.amount,
       serviceRef: fee.serviceRef,
       pricingUnit: fee.pricingUnit,
+      sku: fee.sku,
+      tax: fee.tax,
       interval: fee.chargeType === 'Recurring' ? fee.interval : undefined,
       basedOn: fee.basedOn,
+      locations: fee.locations,
       labels,
     });
     created.pricings.push(fee.name);
@@ -609,20 +820,25 @@ const createContractPricings = async (
   return contractOfferPlan({ namespace: DEFAULT_SERVICE_PRICING_NAMESPACE, fees, usageRefs });
 };
 
-/** Removes what a failed save created, and says so in the error. */
+/**
+ * Removes what a failed save created, and says so in the error. When
+ * something couldn't be removed, the error is reportable: the API client's
+ * toast for the failed request cannot list what was left behind.
+ */
 const contractSaveError = async (
   err: unknown,
   created: { offer?: string; pricings: string[] },
-  outcome = "The contract wasn't saved"
+  outcome = "The offer wasn't saved"
 ) => {
-  const message = err instanceof Error ? err.message : String(err);
   const left = await removeContractResources(created);
-  return new Error(
-    left.length > 0
-      ? `${message}. ${outcome}, and these couldn't be deleted again: ${left.join(', ')}.`
-      : `${message}. ${outcome}.`,
-    { cause: err }
-  );
+  if (left.length > 0) {
+    return new ReportableError(
+      `${outcome}, and these couldn't be deleted again: ${left.join(', ')}.`,
+      { cause: err }
+    );
+  }
+  const message = err instanceof Error ? err.message : String(err);
+  return new Error(`${message}. ${outcome}.`, { cause: err });
 };
 
 // ─── BillingEntitlement (org-namespaced) ─────────────────────────────────────
@@ -655,6 +871,10 @@ export const billingEntitlementForAccountQuery = async (
   return list.items.find((be) => be.spec?.billingAccountRef?.name === accountName) ?? null;
 };
 
+/**
+ * Moves the account onto another Offer straight away. Any change of Offer
+ * still to come goes, or it would undo this one when it's due.
+ */
 export const switchBillingEntitlementOffer = async (
   orgName: string,
   entitlementName: string,
@@ -666,61 +886,86 @@ export const switchBillingEntitlementOffer = async (
     path: { namespace, name: entitlementName },
     query: { fieldManager: FIELD_MANAGER },
     headers: { 'Content-Type': 'application/merge-patch+json' },
-    body: {
-      spec: {
-        offerRef: { name: offerName },
-      },
-    },
+    body: { spec: { offerRef: { name: offerName }, nextOffer: null } },
   });
   return response.data?.data;
 };
 
-/**
- * Moves the account onto a contract: its Offer, starting at midnight UTC on
- * startsAt. Until then the account is billed as before. The contract can't
- * be removed or its start moved afterwards.
- */
-export const setBillingEntitlementContract = async (
+/** Moves the account onto another Offer from a day, midnight UTC, RFC 3339. */
+const setNextOffer = async (
   orgName: string,
   entitlementName: string,
-  offerName: string,
-  startsAt: string
+  nextOffer: { name: string; from: string } | null
 ) => {
-  const namespace = buildOrganizationNamespace(orgName);
   const response = await patchBillingMiloapisComV1Alpha1NamespacedBillingEntitlement({
     baseURL: getClientOrgControlPlaneBaseURL(orgName),
-    path: { namespace, name: entitlementName },
+    path: { namespace: buildOrganizationNamespace(orgName), name: entitlementName },
     query: { fieldManager: FIELD_MANAGER },
     headers: { 'Content-Type': 'application/merge-patch+json' },
-    body: {
-      spec: {
-        offerRef: { name: offerName },
-        contract: { startsAt },
-      },
-    },
+    body: { spec: { nextOffer } },
   });
   return response.data?.data;
 };
 
-/** The entitlement made for an account that has none when it's put on a contract. */
+/** Keeps the account on the Offer it has, instead of the one it was due to move onto. */
+export const cancelNextOffer = (orgName: string, entitlementName: string) =>
+  setNextOffer(orgName, entitlementName, null);
+
+/** How long to wait for billing to work out the account's invoices on its new day. */
+const INVOICE_DAY_TRIES = 10;
+
+/**
+ * Moves the account's invoice day, then waits a little for billing to move
+ * its upcoming invoice, so the page can show it.
+ */
+export const moveInvoiceDay = async (
+  orgName: string,
+  accountName: string,
+  entitlementName: string,
+  day: number
+): Promise<void> => {
+  await patchBillingMiloapisComV1Alpha1NamespacedBillingEntitlement({
+    baseURL: getClientOrgControlPlaneBaseURL(orgName),
+    path: { namespace: buildOrganizationNamespace(orgName), name: entitlementName },
+    query: { fieldManager: FIELD_MANAGER },
+    headers: { 'Content-Type': 'application/merge-patch+json' },
+    body: { spec: { invoiceDay: day } },
+  });
+  for (let tries = 0; tries < INVOICE_DAY_TRIES; tries++) {
+    // It has moved by now, so failing to read it back isn't a failure.
+    const entitlement = await billingEntitlementForAccountQuery(orgName, accountName).catch(
+      () => null
+    );
+    if (entitlement?.status?.invoiceSchedule?.day === day) return;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+};
+
+/** The entitlement made for an account that has none when it's given a custom offer. */
 export const contractEntitlementName = (accountName: string) => `${accountName}-contract`;
 
 /**
- * Puts an account that has no entitlement on a contract: creates its
- * entitlement for the Offer, starting at midnight UTC on startsAt.
+ * Gives an account that has no entitlement one, on a custom offer. From a
+ * later day, it's on the default offer until then, as new accounts are.
  *
  * Billing allows one entitlement per account, so if another appeared since
  * the page loaded (staff on another tab, or the default offer being seeded),
- * creating this one fails. Then the contract goes on that one instead, as
- * long as it isn't on a contract already.
+ * creating this one fails. Then that one is moved onto the offer instead, as
+ * long as it isn't on a custom one already.
  */
-export const createBillingEntitlementWithContract = async (
+const createEntitlementOnOffer = async (
   orgName: string,
   accountName: string,
   offerName: string,
-  startsAt: string
+  from: string | undefined
 ): Promise<BillingEntitlement | undefined> => {
   const namespace = buildOrganizationNamespace(orgName);
+  const until = from ? await getBillingDefaultOffer() : offerName;
+  if (!until) {
+    throw new ReportableError(
+      "There's no default offer for the account to be on until then. Leave out the day the offer applies from."
+    );
+  }
   try {
     const response = await createBillingMiloapisComV1Alpha1NamespacedBillingEntitlement({
       baseURL: getClientOrgControlPlaneBaseURL(orgName),
@@ -732,8 +977,8 @@ export const createBillingEntitlementWithContract = async (
         metadata: { name: contractEntitlementName(accountName), namespace },
         spec: {
           billingAccountRef: { name: accountName },
-          offerRef: { name: offerName },
-          contract: { startsAt },
+          offerRef: { name: until },
+          ...(from ? { nextOffer: { name: offerName, from } } : {}),
         },
       },
     });
@@ -747,71 +992,59 @@ export const createBillingEntitlementWithContract = async (
     const existing = await billingEntitlementForAccountQuery(orgName, accountName);
     const existingName = existing?.metadata?.name;
     if (!existingName) throw err;
-    if (existing.spec?.contract) {
-      throw new Error(
-        `The account was put on a contract meanwhile, by entitlement ${existingName}. Reload to see it.`,
+    if (getContractState(existing, new Date()) || getNextOffer(existing)) {
+      throw new ReportableError(
+        `The account was given a custom offer meanwhile, by entitlement ${existingName}. Reload to see it.`,
         { cause: err }
       );
     }
-    return setBillingEntitlementContract(orgName, existingName, offerName, startsAt);
+    return moveOntoOffer(orgName, accountName, existingName, offerName, from);
   }
 };
 
-export type SetUpContractInput = {
+/**
+ * Moves the account onto an Offer: from a day, midnight UTC, or straight
+ * away without one.
+ */
+const moveOntoOffer = (
+  orgName: string,
+  accountName: string,
+  entitlementName: string | undefined,
+  offerName: string,
+  from: string | undefined
+): Promise<BillingEntitlement | undefined> => {
+  if (!entitlementName) return createEntitlementOnOffer(orgName, accountName, offerName, from);
+  return from
+    ? setNextOffer(orgName, entitlementName, { name: offerName, from })
+    : switchBillingEntitlementOffer(orgName, entitlementName, offerName);
+};
+
+export type PublishCustomOfferInput = {
   orgName: string;
   accountName: string;
-  /** The account's entitlement. Without one, the contract creates it. */
+  /** The account's entitlement. Without one, publishing creates it. */
   entitlementName?: string;
-  /** Midnight UTC, RFC 3339. */
-  startsAt: string;
+  /** The day the offer applies from, midnight UTC, RFC 3339; straight away when unset. */
+  from?: string;
   offer: CreateContractOfferInput;
-  /** The draft the contract was edited from, discarded once it's set up. */
+  /** The draft the offer was edited from, discarded once it's published. */
   draftName?: string;
 };
 
 /**
- * Puts an account on a contract: creates its fees and Offer, then sets the
- * contract on the account's entitlement, or creates the entitlement with it.
+ * Gives an account its own offer, or a new version of the one it has:
+ * creates its fees and Offer, then moves the account onto it.
  */
-export const setUpContract = async ({
+export const publishCustomOffer = async ({
   orgName,
   accountName,
   entitlementName,
-  startsAt,
+  from,
   offer,
   draftName,
-}: SetUpContractInput) => {
+}: PublishCustomOfferInput) => {
   const result = await createContractOffer(offer, (offerName) =>
-    entitlementName
-      ? setBillingEntitlementContract(orgName, entitlementName, offerName, startsAt)
-      : createBillingEntitlementWithContract(orgName, accountName, offerName, startsAt)
-  );
-  if (draftName) await discardPublishedDraft(orgName, accountName, draftName);
-  return result;
-};
-
-export type ChangeContractFeesInput = {
-  orgName: string;
-  accountName: string;
-  entitlementName: string;
-  offer: CreateContractOfferInput;
-  /** The draft the fees were edited from, discarded once they're changed. */
-  draftName?: string;
-};
-
-/**
- * Changes a contract's fees: a new Offer for the entitlement. Once the
- * contract has started, it applies from the next billing date.
- */
-export const changeContractFees = async ({
-  orgName,
-  accountName,
-  entitlementName,
-  offer,
-  draftName,
-}: ChangeContractFeesInput) => {
-  const result = await createContractOffer(offer, (offerName) =>
-    switchBillingEntitlementOffer(orgName, entitlementName, offerName)
+    moveOntoOffer(orgName, accountName, entitlementName, offerName, from)
   );
   if (draftName) await discardPublishedDraft(orgName, accountName, draftName);
   return result;
@@ -826,13 +1059,19 @@ export const changeContractFees = async ({
 const contractSelector = (orgName: string, accountName: string) =>
   `${CONTRACT_BILLING_ACCOUNT_LABEL}=${accountName},${CONTRACT_ORGANIZATION_LABEL}=${orgName}`;
 
-/** The account's contract Offers, published or not. */
-const contractOffersForAccount = async (orgName: string, accountName: string) => {
+/**
+ * The account's contract Offers, published or not: every version of its
+ * contract's fees that was published is a new Offer, and the earlier ones
+ * are kept, so the list says whether the contract was amended.
+ */
+export const contractOfferListQuery = async (orgName: string, accountName: string) => {
   const response = await listBillingMiloapisComV1Alpha1Offer({
     query: { labelSelector: contractSelector(orgName, accountName), limit: 500 },
   });
   return filterNotDeleting(response.data?.data?.items ?? []);
 };
+
+const contractOffersForAccount = contractOfferListQuery;
 
 /** The account's draft contract, or null when it has none. */
 export const contractDraftQuery = async (
@@ -852,7 +1091,7 @@ const refNames = (offer: Offer) => (offer.spec?.servicePricingRefs ?? []).map((r
 
 export type SaveContractDraftInput = {
   offer: CreateContractOfferInput;
-  /** A new contract's start date, if picked: midnight UTC, RFC 3339. */
+  /** The day it's to apply from, if picked: midnight UTC, RFC 3339. */
   startsAt?: string;
 };
 
@@ -939,9 +1178,8 @@ const discardPublishedDraft = async (orgName: string, accountName: string, draft
 };
 
 /**
- * Publishes the account's draft contract as it is. For an account without a
- * contract, the draft's start date sets one up, on the entitlement or a new
- * one; for an account on one, the draft changes its fees.
+ * Publishes the account's draft as it is, from the day it was saved with, or
+ * straight away.
  *
  * GA Offers can't change and Draft ones can't be assigned, so the draft is
  * published as a copy: a new GA Offer with the draft's pricings. Only once
@@ -961,11 +1199,13 @@ export const publishContractDraft = async (
   if (!draft || draft.metadata?.name !== draftName) {
     throw new Error('The draft changed or was discarded meanwhile. Reload to see it.');
   }
-  const assign = draftAssignment(orgName, accountName, draft, entitlement, now);
+  const problem = draftPublishProblem(draft, entitlement, now);
+  if (problem) throw new Error(DRAFT_PUBLISH_PROBLEMS[problem]);
+  const from = draft.metadata?.annotations?.[CONTRACT_STARTS_AT_ANNOTATION];
   const names = contractResourceNames(accountName, now);
   const created: { offer?: string; pricings: string[] } = { pricings: [] };
   const refs = draft.spec?.servicePricingRefs ?? [];
-  let result: Awaited<ReturnType<typeof assign>>;
+  let result: BillingEntitlement | undefined;
   try {
     await createOffer({
       name: names.offer,
@@ -978,7 +1218,13 @@ export const publishContractDraft = async (
     created.offer = names.offer;
     await publishOffer(names.offer);
     await waitForOfferSnapshot(names.offer, refs.length);
-    result = await assign(names.offer);
+    result = await moveOntoOffer(
+      orgName,
+      accountName,
+      entitlement?.metadata?.name,
+      names.offer,
+      from
+    );
   } catch (err) {
     // The pricings are the draft's, so only the copy goes.
     throw await contractSaveError(err, created, "The draft wasn't published");
@@ -989,46 +1235,30 @@ export const publishContractDraft = async (
 
 /** What each publish problem asks staff to do. */
 const DRAFT_PUBLISH_PROBLEMS: Record<DraftPublishProblem, string> = {
-  'no-start': 'The draft has no start date. Edit it to pick one.',
-  'start-passed': "The draft's start date has passed. Edit it to pick another.",
-  'start-too-far': "The draft's start date is too far ahead. Edit it to pick another.",
-  'contract-exists':
-    "The account was put on a contract after this draft was saved, so the draft can't set one up. Edit it to change the contract's fees instead.",
-  'one-time-after-start':
-    'The contract has started since this draft was saved, so its one-time fees would be charged again. Edit the draft to remove them.',
-};
-
-/**
- * How a draft goes on the account: a new contract from its start date, or
- * new fees for the contract the account is on. Throws when the account has
- * changed since the draft was saved in a way that needs it edited first.
- */
-const draftAssignment = (
-  orgName: string,
-  accountName: string,
-  draft: Offer,
-  entitlement: BillingEntitlement | null,
-  now: Date
-) => {
-  const problem = draftPublishProblem(draft, entitlement, now);
-  if (problem) throw new Error(DRAFT_PUBLISH_PROBLEMS[problem]);
-  const entitlementName = entitlement?.metadata?.name;
-  if (getContractState(entitlement, now) && entitlementName) {
-    return (offerName: string) =>
-      switchBillingEntitlementOffer(orgName, entitlementName, offerName);
-  }
-  // No problem means a valid start date.
-  const startsAt = draft.metadata?.annotations?.[CONTRACT_STARTS_AT_ANNOTATION] ?? '';
-  return (offerName: string) =>
-    entitlementName
-      ? setBillingEntitlementContract(orgName, entitlementName, offerName, startsAt)
-      : createBillingEntitlementWithContract(orgName, accountName, offerName, startsAt);
+  'from-passed':
+    'The day the draft applies from has passed, and the account may have been invoiced for it. Edit it to pick another.',
+  'from-too-far': 'The day the draft applies from is too far ahead. Edit it to pick another.',
 };
 
 // ─── InvoiceRequest (org-namespaced, staff-only) ─────────────────────────────
 
-/** Asks the invoicing provider what the account will be invoiced next. */
-export const createInvoicePreviewRequest = async (orgName: string, accountName: string) => {
+/**
+ * Asks the invoicing provider what the account will be invoiced next. With
+ * `draft`, the provider also leaves the invoice as a draft in its own system
+ * (a Stripe draft invoice) for staff to open there.
+ */
+/** A move onto another Offer to preview before it's made. */
+export interface OfferChangePreview {
+  offerName: string;
+  /** The day it would apply from; straight away when unset. */
+  from?: Date;
+}
+
+export const createInvoicePreviewRequest = async (
+  orgName: string,
+  accountName: string,
+  { draft = false, offerChange }: { draft?: boolean; offerChange?: OfferChangePreview } = {}
+) => {
   const namespace = buildOrganizationNamespace(orgName);
   const response = await createBillingMiloapisComV1Alpha1NamespacedInvoiceRequest({
     baseURL: getClientOrgControlPlaneBaseURL(orgName),
@@ -1038,7 +1268,21 @@ export const createInvoicePreviewRequest = async (orgName: string, accountName: 
       apiVersion: 'billing.miloapis.com/v1alpha1',
       kind: 'InvoiceRequest',
       metadata: { generateName: `${accountName}-preview-` },
-      spec: { billingAccountRef: { name: accountName }, mode: 'Preview' },
+      spec: {
+        billingAccountRef: { name: accountName },
+        mode: 'Preview',
+        ...(draft ? { draft: true } : {}),
+        ...(offerChange
+          ? {
+              offerChange: {
+                offerRef: { name: offerChange.offerName },
+                ...(offerChange.from
+                  ? { from: offerChange.from.toISOString().replace('.000Z', 'Z') }
+                  : {}),
+              },
+            }
+          : {}),
+      },
     },
   });
   return response.data?.data;
@@ -1051,18 +1295,38 @@ export const createInvoicePreviewRequest = async (orgName: string, accountName: 
 export const previewNextInvoice = async (
   orgName: string,
   accountName: string,
-  { attempts = 45, intervalMs = 2000 } = {}
+  {
+    attempts = 45,
+    intervalMs = 2000,
+    draft = false,
+    offerChange,
+  }: {
+    attempts?: number;
+    intervalMs?: number;
+    draft?: boolean;
+    offerChange?: OfferChangePreview;
+  } = {}
 ): Promise<InvoiceRequest> => {
-  const created = await createInvoicePreviewRequest(orgName, accountName);
+  const created = await createInvoicePreviewRequest(orgName, accountName, {
+    draft,
+    offerChange,
+  });
   const name = created?.metadata?.name;
   if (!name) throw new Error('The preview request was not created.');
+  // A billing version that can't preview a change of offer drops the field
+  // it doesn't know, and would answer with the invoice as it stands.
+  if (offerChange && !created?.spec?.offerChange?.offerRef?.name) {
+    throw new Error(
+      "Billing can't preview a change of offer here yet, so it would only show the invoice as it stands."
+    );
+  }
   for (let i = 0; i < attempts; i++) {
     const request = await invoiceRequestDetailQuery(orgName, name);
     const phase = request?.status?.phase;
     if (request && (phase === 'Succeeded' || phase === 'Failed')) return request;
     await sleep(intervalMs);
   }
-  throw new Error('The billing provider has not answered the preview yet. Try again shortly.');
+  throw new Error("The preview isn't ready yet. Try again shortly.");
 };
 
 export const invoiceRequestDetailQuery = async (
@@ -1240,4 +1504,285 @@ export const createBillingArrangementDecline = async (
     },
   });
   return response.data?.data;
+};
+
+// ─── InvoiceDraft (org-namespaced, staff-only) ───────────────────────────────
+
+/** An account's invoices that haven't gone out, and whether billing serves them at all. */
+export interface AccountInvoiceDrafts {
+  items: InvoiceDraft[];
+  /** False when the control plane has no InvoiceDraft resource, or staff can't read it. */
+  served: boolean;
+}
+
+const INVOICE_DRAFT_PAGE_LIMIT = 500;
+const INVOICE_DRAFT_MAX_PAGES = 20;
+
+/**
+ * The account's invoice drafts, sent ones included: its upcoming invoice
+ * and the separate ones staff make.
+ */
+export const invoiceDraftListForAccountQuery = async (
+  orgName: string,
+  accountName: string
+): Promise<AccountInvoiceDrafts> => {
+  const namespace = buildOrganizationNamespace(orgName);
+  let served = true;
+  const { items } = await walkCursorPages<InvoiceDraft>(
+    async (cursor) => {
+      // Milo answers 403 for a resource it doesn't serve yet, as well as for
+      // staff without the role: either way, there are none to show.
+      const response = await listBillingMiloapisComV1Alpha1NamespacedInvoiceDraft({
+        baseURL: getClientOrgControlPlaneBaseURL(orgName),
+        path: { namespace },
+        query: { limit: INVOICE_DRAFT_PAGE_LIMIT, continue: cursor },
+        validateStatus: (status) =>
+          (status >= 200 && status < 300) || status === 403 || status === 404,
+        skipErrorToast: true,
+      });
+      if (response.status === 403 || response.status === 404) {
+        served = false;
+        return { items: [] };
+      }
+      const data = response.data?.data;
+      return { items: data?.items ?? [], continueToken: data?.metadata?.continue };
+    },
+    {
+      maxPages: INVOICE_DRAFT_MAX_PAGES,
+      filterPage: (page) =>
+        filterNotDeleting(page).filter(
+          (draft) => draft.spec?.billingAccountRef?.name === accountName
+        ),
+    }
+  );
+  return served ? { items, served } : { items: [], served };
+};
+
+/**
+ * Every organization's held invoices, for staff to look at and release.
+ * One already released is on its way out, so it's left off.
+ */
+export const heldInvoiceDraftListQuery = async (): Promise<AccountInvoiceDrafts> => {
+  let served = true;
+  const { items } = await walkCursorPages<InvoiceDraft>(
+    async (cursor) => {
+      // A 400 is a billing that can't pick drafts by phase yet, which doesn't
+      // check invoices either. The rest is as for one account's.
+      const response = await listBillingMiloapisComV1Alpha1InvoiceDraftForAllNamespaces({
+        query: {
+          fieldSelector: 'status.phase=Held',
+          limit: INVOICE_DRAFT_PAGE_LIMIT,
+          continue: cursor,
+        },
+        validateStatus: (status) =>
+          (status >= 200 && status < 300) || [400, 403, 404].includes(status),
+        skipErrorToast: true,
+      });
+      if (response.status >= 400) {
+        served = false;
+        return { items: [] };
+      }
+      const data = response.data?.data;
+      return { items: data?.items ?? [], continueToken: data?.metadata?.continue };
+    },
+    {
+      maxPages: INVOICE_DRAFT_MAX_PAGES,
+      filterPage: (page) => filterNotDeleting(page).filter((draft) => !draft.spec?.release),
+    }
+  );
+  return served ? { items, served } : { items: [], served };
+};
+
+/**
+ * Makes a separate invoice with its first line, or for services, whose lines
+ * billing writes. It's kept as a draft until staff send it. Billing's refusals skip the generic error toast: the dialog
+ * shows them on its fields.
+ */
+export const createSeparateInvoice = async (
+  orgName: string,
+  accountName: string,
+  first: { lines: InvoiceDraftLine[] } | { services: InvoiceDraftService[] }
+): Promise<InvoiceDraft | undefined> => {
+  const namespace = buildOrganizationNamespace(orgName);
+  const response = await createBillingMiloapisComV1Alpha1NamespacedInvoiceDraft({
+    baseURL: getClientOrgControlPlaneBaseURL(orgName),
+    path: { namespace },
+    query: { fieldManager: FIELD_MANAGER },
+    body: {
+      apiVersion: 'billing.miloapis.com/v1alpha1',
+      kind: 'InvoiceDraft',
+      metadata: { generateName: `${accountName}-`, namespace },
+      // Billing dates it today.
+      spec: {
+        billingAccountRef: { name: accountName },
+        send: 'Manual',
+        ...first,
+      } as InvoiceDraft['spec'],
+    },
+    skipErrorToast: true,
+  });
+  return response.data?.data;
+};
+
+/** What staff change on a draft. Null clears the due date, back to the account's terms. */
+export interface InvoiceDraftChange {
+  lines?: InvoiceDraftLine[];
+  daysUntilDue?: number | null;
+  /** The services billing invoices on it, instead of on the account's next invoice. */
+  services?: InvoiceDraftService[];
+  send?: 'Now';
+  /** The generation staff looked at, to send one with services: billing refuses it if it has changed since. */
+  sendGeneration?: number;
+  /** Sends a held invoice anyway. It can't be taken back. */
+  release?: true;
+  /** The generation staff looked at: billing refuses the release if it has changed since. */
+  releaseGeneration?: number;
+}
+
+const INVOICE_DRAFT_WRITE_TRIES = 4;
+
+/**
+ * Changes a draft: reads it as it is now, asks `change` what to write, and
+ * writes only that, for the version it read. Billing rebuilds the upcoming
+ * invoice as usage and services change, so a write that loses to it is
+ * worked out again on the newer draft, and never undoes its lines.
+ */
+export const changeInvoiceDraft = async (
+  orgName: string,
+  draftName: string,
+  change: (draft: InvoiceDraft) => InvoiceDraftChange
+): Promise<InvoiceDraft | undefined> => {
+  const path = { namespace: buildOrganizationNamespace(orgName), name: draftName };
+  const baseURL = getClientOrgControlPlaneBaseURL(orgName);
+  for (let attempt = 1; ; attempt++) {
+    const read = await readBillingMiloapisComV1Alpha1NamespacedInvoiceDraft({
+      baseURL,
+      path,
+      skipErrorToast: true,
+    });
+    const draft = read.data?.data as InvoiceDraft;
+    const spec = change(draft);
+    try {
+      const response = await patchBillingMiloapisComV1Alpha1NamespacedInvoiceDraft({
+        baseURL,
+        path,
+        query: { fieldManager: FIELD_MANAGER },
+        headers: { 'Content-Type': 'application/merge-patch+json' },
+        body: { metadata: { resourceVersion: draft.metadata?.resourceVersion }, spec } as never,
+        skipErrorToast: true,
+      });
+      return response.data?.data;
+    } catch (err) {
+      const conflict = isAxiosError(err) && err.response?.status === 409;
+      if (!conflict || attempt >= INVOICE_DRAFT_WRITE_TRIES) throw err;
+    }
+  }
+};
+
+/** Discards a separate invoice that hasn't been sent. One already gone counts as discarded. */
+export const deleteInvoiceDraft = async (orgName: string, draftName: string) => {
+  try {
+    await deleteBillingMiloapisComV1Alpha1NamespacedInvoiceDraft({
+      baseURL: getClientOrgControlPlaneBaseURL(orgName),
+      path: { namespace: buildOrganizationNamespace(orgName), name: draftName },
+    });
+  } catch (err) {
+    if (isAxiosError(err) && err.response?.status === 404) return;
+    throw err;
+  }
+};
+
+// ─── BillingAccountLedger (org-namespaced, read only) ────────────────────────
+
+/**
+ * What changed the account's balance, worked out by the invoicing provider on
+ * each read. `null` where the provider doesn't serve ledgers.
+ */
+export const billingAccountLedgerQuery = async (
+  orgName: string,
+  accountName: string,
+  signal?: AbortSignal
+): Promise<BillingAccountLedger | null> => {
+  const response = await readUsageBillingMiloapisComV1Alpha1NamespacedBillingAccountLedger({
+    baseURL: getClientOrgControlPlaneBaseURL(orgName),
+    path: { namespace: buildOrganizationNamespace(orgName), name: accountName },
+    validateStatus: (status) => (status >= 200 && status < 300) || status === 404,
+    signal,
+  });
+  return response.status === 404 ? null : (response.data?.data ?? null);
+};
+
+// ─── CreditGrant (org-namespaced) ────────────────────────────────────────────
+
+/** An account's credits, and whether staff can read them at all. */
+export interface AccountCredits {
+  items: CreditGrant[];
+  served: boolean;
+}
+
+/** Every credit the account has been given, used, expired and cancelled ones included. */
+export const creditListForAccountQuery = async (
+  orgName: string,
+  accountName: string
+): Promise<AccountCredits> => {
+  let served = true;
+  const { items } = await walkCursorPages<CreditGrant>(
+    async (cursor) => {
+      const response = await listBillingMiloapisComV1Alpha1NamespacedCreditGrant({
+        baseURL: getClientOrgControlPlaneBaseURL(orgName),
+        path: { namespace: buildOrganizationNamespace(orgName) },
+        query: { limit: INVOICE_DRAFT_PAGE_LIMIT, continue: cursor },
+        validateStatus: (status) =>
+          (status >= 200 && status < 300) || status === 403 || status === 404,
+        skipErrorToast: true,
+      });
+      if (response.status === 403 || response.status === 404) {
+        served = false;
+        return { items: [] };
+      }
+      const data = response.data?.data;
+      return { items: data?.items ?? [], continueToken: data?.metadata?.continue };
+    },
+    {
+      maxPages: INVOICE_DRAFT_MAX_PAGES,
+      filterPage: (page) =>
+        filterNotDeleting(page).filter(
+          (credit) => credit.spec.billingAccountRef.name === accountName
+        ),
+    }
+  );
+  return served ? { items, served } : { items: [], served };
+};
+
+/** Gives an account credit. Billing's refusals show in the dialog, not a toast. */
+export const giveCredit = async (
+  orgName: string,
+  spec: CreditGrant['spec']
+): Promise<CreditGrant | undefined> => {
+  const namespace = buildOrganizationNamespace(orgName);
+  const response = await createBillingMiloapisComV1Alpha1NamespacedCreditGrant({
+    baseURL: getClientOrgControlPlaneBaseURL(orgName),
+    path: { namespace },
+    query: { fieldManager: FIELD_MANAGER },
+    body: {
+      apiVersion: 'billing.miloapis.com/v1alpha1',
+      kind: 'CreditGrant',
+      metadata: { generateName: `${spec.billingAccountRef.name}-credit-`, namespace },
+      spec,
+    },
+    skipErrorToast: true,
+  });
+  return response.data?.data;
+};
+
+/** Cancels what's left of a credit. It stays on record, and can't be brought back. */
+export const cancelCredit = async (orgName: string, creditName: string) => {
+  await patchBillingMiloapisComV1Alpha1NamespacedCreditGrant({
+    baseURL: getClientOrgControlPlaneBaseURL(orgName),
+    path: { namespace: buildOrganizationNamespace(orgName), name: creditName },
+    query: { fieldManager: FIELD_MANAGER },
+    headers: { 'Content-Type': 'application/merge-patch+json' },
+    body: { spec: { voided: true } } as never,
+    skipErrorToast: true,
+  });
 };

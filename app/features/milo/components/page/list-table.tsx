@@ -13,10 +13,12 @@ import {
   EMPTY_RULE_SET,
   type FilterField,
   type FilterRuleSet,
+  type FilterScope,
 } from '../../lib/filter-rules';
 import { useActiveNav } from '../../lib/use-active-section';
 import { useRailNav } from '../../lib/use-rail-nav';
 import { ListPagination } from './list-pagination';
+import { ListTableError } from './list-table-error';
 import {
   buildFilterFns,
   FilterGroup,
@@ -54,7 +56,7 @@ function ListTableBodySkeleton({ columnCount }: { columnCount: number }) {
     <div className="min-h-0 flex-1 overflow-hidden" data-slot="dt-loading" aria-busy="true">
       <div
         className={cn(
-          'flex h-9 items-center border-b border-[#efefed] bg-[#fbfbfa] px-4',
+          'border-table-line bg-table-surface flex h-9 items-center border-b px-4',
           'dark:border-border dark:bg-muted'
         )}>
         {Array.from({ length: cols }, (_, i) => (
@@ -177,6 +179,8 @@ interface ListTableProps<TData extends RowData> {
   readonly actions?: ReactNode;
   readonly searchPlaceholder?: string;
   readonly emptyMessage?: ReactNode;
+  /** The list query's error. When set, the table says the list failed to load instead of showing `emptyMessage`. */
+  readonly error?: unknown;
   /** Drive the search input externally (server-side search). When set, client `searchFn` is bypassed — `data` is rendered as-is. */
   readonly controlledSearch?: ControlledSearch;
   /** Show a "more results exist" hint by the pagination (e.g. server caps responses). */
@@ -189,6 +193,8 @@ interface ListTableProps<TData extends RowData> {
   readonly filterLayout?: 'sidebar' | 'inline';
   /** Rule-based filtering (`Where field op value`, AND/OR) behind a Filter button in the search bar. Use instead of `filters`. */
   readonly filterFields?: FilterField<TData>[];
+  /** Which rows the list loads, chosen at the top of the `filterFields` editor (e.g. open or closed posts). */
+  readonly filterScope?: FilterScope;
   /** Sibling views of this section page (e.g. Fraud → Evaluations / Providers / Policy), as segmented tabs in the search bar. */
   readonly views?: ViewTab[];
   /** Horizontal inset: `page` (px-6, main lists) or `tab` (px-4, aligns with a detail page's EntityHeader). Default `page`. */
@@ -209,6 +215,7 @@ export function ListTable<TData extends RowData>({
   actions,
   searchPlaceholder,
   emptyMessage,
+  error,
   filters,
   filterLayout = 'sidebar',
   inset = 'page',
@@ -223,6 +230,7 @@ export function ListTable<TData extends RowData>({
   loading = false,
   layout = 'card',
   filterFields,
+  filterScope,
   views,
   ...options
 }: ListTableProps<TData>) {
@@ -329,7 +337,7 @@ export function ListTable<TData extends RowData>({
               type="button"
               onClick={() => setFiltersCollapsed((c) => !c)}
               aria-label={filtersCollapsed ? t`Show filters` : t`Hide filters`}
-              className="border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground flex size-[25px] items-center justify-center rounded-full border transition-[color,background-color]">
+              className="border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground flex size-6.25 items-center justify-center rounded-full border transition-[color,background-color]">
               <ChevronLeft className={cn('size-3.5', filtersCollapsed && 'rotate-180')} />
             </button>
           </Tooltip>
@@ -400,6 +408,7 @@ export function ListTable<TData extends RowData>({
                   data={options.data}
                   value={ruleSet}
                   onChange={setRuleSet}
+                  scope={filterScope}
                   disabled={loading}
                 />
               )}
@@ -434,7 +443,13 @@ export function ListTable<TData extends RowData>({
                     cell.column.columnDef.meta?.cellClassName
                   )
                 }
-                emptyMessage={emptyMessage}
+                emptyMessage={
+                  error ? (
+                    <ListTableError error={error} resourceLabel={resourceLabel} />
+                  ) : (
+                    emptyMessage
+                  )
+                }
               />
             )}
           </div>
@@ -462,8 +477,8 @@ export function ListTable<TData extends RowData>({
             )}
             {loading ? (
               <div className="flex h-7 w-full items-center justify-between gap-3">
-                <Skeleton className="h-7 w-[158px]" />
-                <Skeleton className="h-7 w-[180px]" />
+                <Skeleton className="h-7 w-39.5" />
+                <Skeleton className="h-7 w-45" />
               </div>
             ) : (
               <ListPagination className="min-w-0 flex-1" resourceLabel={resourceLabel} />
