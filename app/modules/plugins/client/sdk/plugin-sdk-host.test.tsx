@@ -6,9 +6,7 @@
  */
 import { DATUM_UI_SHARED, DATUM_UI_SHARED_LAZY, hostShared } from '../federation-host';
 import { PluginMountProvider } from './plugin-mount';
-import { staffPluginHostBindings } from './plugin-sdk-bindings';
 import { StaffPluginHost } from './staff-plugin-host';
-import type { StaffPortalPluginHostBindings } from './staff-sdk.types';
 import { HOST_SDK_VERSION } from '@/modules/plugins/types';
 import * as TaskQueue from '@datum-cloud/datum-ui/task-queue';
 import * as PortalPluginSdk from '@datum-cloud/portal-plugin-sdk';
@@ -98,6 +96,10 @@ interface Seen {
   context?: PortalPluginSdk.PluginProjectContextValue;
   fetch?: PortalPluginSdk.PluginFetch;
   hasQueue?: boolean;
+  viewer?: PortalPluginSdk.PluginViewerValue;
+  mount?: PortalPluginSdk.PluginMount;
+  platformFetch?: PortalPluginSdk.PluginPlatformFetch;
+  projectFetch?: PortalPluginSdk.PluginProjectFetch;
 }
 
 const seen: Seen = {};
@@ -112,8 +114,16 @@ function FakePluginPage({ onRender }: { onRender: (values: Seen) => void }) {
   return <span data-plugin>{context.project?.displayName ?? 'no project'}</span>;
 }
 
-function StaffHook({ children }: { children: (b: StaffPortalPluginHostBindings) => ReactNode }) {
-  return <>{children(staffPluginHostBindings)}</>;
+function FakeStaffPluginPage({ onRender }: { onRender: (values: Seen) => void }) {
+  const { useViewer, usePluginMount, usePlatformFetch, useProjectFetch, useSessionChange } = sdk();
+  const viewer = useViewer();
+  const mount = usePluginMount();
+  const platformFetch = usePlatformFetch();
+  const projectFetch = useProjectFetch();
+  // renderToString runs no effects, so this only proves the host binds the hook.
+  useSessionChange(() => {});
+  onRender({ viewer, mount, platformFetch, projectFetch });
+  return null;
 }
 
 async function render(path: string, page: ReactNode) {
@@ -233,25 +243,37 @@ describe('a plugin page on the staff host', () => {
     expect(calls).toEqual(['/api/internal/apis/fleet.datumapis.com/v1alpha1/devices']);
   });
 
-  it('provides the staff hooks: viewer and mount', async () => {
-    let viewer: unknown;
-    let mount: unknown;
+  it('provides the staff hooks through the SDK', async () => {
+    // A project mount, so the fetches must ignore the mount's own project.
     await render(
-      '/plugins/metal/servers/srv2',
-      <StaffHook>
-        {(b) => {
-          function Probe() {
-            viewer = b.useViewer();
-            mount = b.usePluginMount();
-            return null;
-          }
-          return <Probe />;
-        }}
-      </StaffHook>
+      '/customers/projects/p1/plugins/metal/machines',
+      <FakeStaffPluginPage onRender={report} />
     );
-    expect(viewer).toEqual({
+    expect(seen.viewer).toEqual({
       viewer: { name: 'u1', email: 'ada@datum.net', displayName: 'Ada' },
     });
-    expect(mount).toEqual({ slug: 'metal', scope: 'platform', basePath: '/plugins/metal' });
+    expect(seen.mount).toEqual({
+      slug: 'metal',
+      scope: 'project',
+      basePath: '/customers/projects/p1/plugins/metal',
+      projectName: 'p1',
+    });
+
+    const calls: string[] = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (url: string) => {
+      calls.push(url);
+      return new Response(JSON.stringify({ requestId: 'r', code: 'c', data: {} }));
+    }) as typeof fetch;
+    try {
+      await seen.platformFetch!('/apis/fleet.datumapis.com/v1alpha1/devices');
+      await seen.projectFetch!('p2', '/apis/fleet.datumapis.com/v1alpha1/machines');
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    expect(calls).toEqual([
+      '/api/internal/apis/fleet.datumapis.com/v1alpha1/devices',
+      '/api/internal/apis/resourcemanager.miloapis.com/v1alpha1/projects/p2/control-plane/apis/fleet.datumapis.com/v1alpha1/machines',
+    ]);
   });
 });

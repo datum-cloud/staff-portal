@@ -40,7 +40,7 @@ Entries are only ever added. Removing one needs an SDK major version.
 
 ## SDK hooks
 
-The host advertises SDK `1.1.0` (`HOST_SDK_VERSION`). A manifest whose
+The host advertises SDK `1.2.0` (`HOST_SDK_VERSION`). A manifest whose
 `sdk.range` does not match is loaded as `Compatible=False` and never served.
 
 The milo layout mounts `PortalPluginHostProvider` once, so every plugin
@@ -86,10 +86,13 @@ watch starts over and reports every object as `ADDED` again.
 
 ## Staff hooks
 
-The host also passes these bindings to `PortalPluginHostProvider`. SDK 1.1.0
-has no hooks that read them; the SDK change below adds them.
+SDK 1.2.0 adds these hooks. A plugin imports them from
+`@datum-cloud/portal-plugin-sdk` like the others and must declare
+`sdk.range: "^1.2.0"` in its manifest. The SDK makes them optional for a host,
+and cloud-portal does not provide them yet, so call them only in a plugin built
+for staff-portal.
 
-| Binding                      | Returns                                                                                                                                                                                    |
+| Hook                         | Returns                                                                                                                                                                                    |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `useViewer()`                | `{ viewer: { name, email?, displayName } }`. `viewer` is `undefined` under Cypress, where the caller is a service account with no User record.                                             |
 | `usePluginMount()`           | `{ slug, scope, basePath, projectName?, serviceName? }`. `basePath` is the URL the plugin's pages are relative to, for example `/plugins/metal` or `/customers/projects/p1/plugins/metal`. |
@@ -122,37 +125,15 @@ and names another user or none, that is also sent as `changed` or `ended`.
 After `changed` or `ended` the host re-runs its loaders.
 
 Every event has the shape `{ type, previous, current }`, where `previous` and
-`current` are user names (`current` is `null` for `checking` and `ended`). The
-host also dispatches each event on `window` as `datum:plugin-session`, so a
-plugin on SDK 1.1.0 can listen today:
+`current` are user names (`current` is `null` for `checking` and `ended`). A
+plugin on SDK 1.2.0 listens with `useSessionChange()`. The host also dispatches
+each event on `window` as `datum:plugin-session`, for plugins on an older range:
 
 ```ts
 window.addEventListener('datum:plugin-session', (e) => {
   const { type, previous, current } = (e as CustomEvent).detail;
 });
 ```
-
-## Proposed SDK change (1.2.0)
-
-Additive, so a minor release. It lets plugins call the staff hooks through
-the SDK instead of the window event.
-
-1. In `src/types.ts`, add `PluginViewer`, `PluginViewerValue`, `PluginMount`,
-   `PluginMountScope`, `PluginSessionEvent`, `PluginSessionEventType`,
-   `PluginSessionListener`, `PluginPlatformFetch` and `PluginProjectFetch`
-   with the shapes in `app/modules/plugins/client/sdk/staff-sdk.types.ts`.
-2. Add optional members to `PortalPluginHostBindings`: `useViewer`,
-   `usePluginMount`, `usePlatformFetch`, `useProjectFetch` and
-   `useSessionChange`, each `@since 1.2.0`. Optional, because cloud-portal
-   does not provide them yet.
-3. Add the five hooks in `src/hooks/`. Each delegates to the binding, and
-   throws `<hook>() is not provided by this portal host` when the binding is
-   missing, so a plugin learns at once that it is on the wrong host.
-4. Export them from `src/index.ts` and set `SDK_VERSION` to `1.2.0`.
-
-staff-portal then sets `HOST_SDK_VERSION` to `1.2.0`; its bindings already
-match. cloud-portal can add `useViewer`, `usePluginMount` and
-`useSessionChange` later; staff plugins declare `sdk.range: "^1.2.0"`.
 
 ## Building a staff plugin
 

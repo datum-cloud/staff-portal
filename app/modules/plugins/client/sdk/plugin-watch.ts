@@ -5,9 +5,9 @@
  * Kubernetes watch stream of newline-delimited JSON events and reopens it
  * whenever it ends.
  */
-import type { PluginSessionListener } from './staff-sdk.types';
 import type {
   PluginFetch,
+  PluginSessionListener,
   PluginWatchEvent,
   UseResourceWatchOptions,
 } from '@datum-cloud/portal-plugin-sdk';

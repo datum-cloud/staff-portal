@@ -19,11 +19,8 @@
  * A change the layout loader reports when it re-runs is emitted too. Every
  * event also goes out as a `datum:plugin-session` window event.
  */
-import {
-  PLUGIN_SESSION_EVENT,
-  type PluginSessionEvent,
-  type PluginSessionListener,
-} from './staff-sdk.types';
+import { PLUGIN_SESSION_EVENT } from './staff-sdk.types';
+import type { PluginSessionEvent, PluginSessionListener } from '@datum-cloud/portal-plugin-sdk';
 
 /** Resolves to the signed-in user's name, `null` when signed out; throws when it cannot tell. */
 export type SessionCheck = () => Promise<string | null>;

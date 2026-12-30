@@ -6,7 +6,8 @@
  * overview overrides) gets the same bindings. Each mount adds a
  * `PluginMountProvider`, which the bindings read to scope themselves.
  *
- * The SDK 1.1.0 hooks behave as in cloud-portal, with one staff difference:
+ * The hooks cloud-portal also provides behave as they do there, with one
+ * staff difference:
  * `usePluginFetch()` is scoped to the mount. On a project mount it reaches
  * that project's control plane; on a platform or service mount, where there
  * is no project, it reaches the platform API.
@@ -17,14 +18,7 @@ import { useOptionalPluginMount } from './plugin-mount';
 import { toQuotaVerdict } from './plugin-quota';
 import { getPluginSessionMonitor } from './plugin-session';
 import { restartOnUserChange, startResourceWatch } from './plugin-watch';
-import type {
-  PluginMount,
-  PluginPlatformFetch,
-  PluginProjectFetch,
-  PluginSessionListener,
-  PluginViewerValue,
-  StaffPortalPluginHostBindings,
-} from './staff-sdk.types';
+import type { StaffPortalPluginHostBindings } from './staff-sdk.types';
 import {
   orgQuotaBucketListQuery,
   projectQuotaBucketListQuery,
@@ -32,7 +26,12 @@ import {
 import { orgRoutes, projectRoutes } from '@/utils/config/routes.config';
 import type {
   PluginFetch,
+  PluginMount,
+  PluginPlatformFetch,
   PluginProjectContextValue,
+  PluginProjectFetch,
+  PluginSessionListener,
+  PluginViewerValue,
   PluginWatchEvent,
   RequestQuotaIncrease,
   ResourceQuotaVerdict,
