@@ -240,6 +240,15 @@ export const orgDeleteMutation = (orgName: string) => {
   });
 };
 
+/** False once a deleted organization is gone. Never rejects on a status, so no error toast shows. */
+export const organizationExistsQuery = async (orgName: string): Promise<boolean> => {
+  const response = await readResourcemanagerMiloapisComV1Alpha1Organization({
+    path: { name: orgName },
+    validateStatus: () => true,
+  });
+  return response.status !== 404;
+};
+
 // ─── GraphQL-backed (gateway) ────────────────────────────────────────────────
 // Operations (field selections) live in `resources/gql/organization.gql.ts`;
 // these functions run them and map the raw gateway shape into the UI domain

@@ -1,9 +1,9 @@
 import type { Route } from './+types/layout';
-import { CustomerStatus } from '@/components/badge';
 import { DetailShell, type EntityNav } from '@/features/milo';
+import { OrganizationStatus } from '@/features/organization';
 import { useEnv } from '@/hooks';
 import { authenticator } from '@/modules/auth';
-import { useOrganizationQuery } from '@/resources/request/client';
+import { useIsOrganizationDeleting, useOrganizationQuery } from '@/resources/request/client';
 import { orgDetailQuery } from '@/resources/request/server';
 import { ACTION_ICONS, ENTITY_ICONS, TAB_ICONS } from '@/utils/config/icons.config';
 import { orgRoutes, cloudPortalUrls } from '@/utils/config/routes.config';
@@ -114,6 +114,7 @@ export default function Layout() {
   const k8sDisplayName = data?.metadata?.annotations?.['kubernetes.io/display-name'] || orgName;
 
   const { data: gqlOrg } = useOrganizationQuery(orgName);
+  const deleting = useIsOrganizationDeleting(data);
   const companyName = gqlOrg?.contactInfo?.businessName?.trim() || null;
   const gqlDisplayName = gqlOrg?.displayName?.trim() || null;
   const headerTitle = companyName || gqlDisplayName || k8sDisplayName;
@@ -148,7 +149,8 @@ export default function Layout() {
         <span className="flex flex-wrap items-center gap-2">
           <span>{headerTitle}</span>
           {gqlOrg && (
-            <CustomerStatus
+            <OrganizationStatus
+              deleting={deleting}
               status={gqlOrg.onboardingStatus}
               tooltip={
                 gqlOrg.onboardingComplete

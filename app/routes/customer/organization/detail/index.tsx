@@ -10,7 +10,11 @@ import {
   OrgUsageCard,
   OrgWarningEvents,
 } from '@/features/organization';
-import { orgDeleteMutation, useOrganizationQuery } from '@/resources/request/client';
+import {
+  useDeleteOrganizationMutation,
+  useIsOrganizationDeleting,
+  useOrganizationQuery,
+} from '@/resources/request/client';
 import { orgRoutes } from '@/utils/config/routes.config';
 import { metaObject } from '@/utils/helpers';
 import { toast } from '@datum-cloud/datum-ui/toast';
@@ -26,15 +30,17 @@ export default function Page() {
   const { t } = useLingui();
   const k8sOrg = useOrganizationDetailData();
   const navigate = useNavigate();
+  const { mutateAsync: deleteOrganization } = useDeleteOrganizationMutation();
   const orgName = k8sOrg.metadata?.name ?? '';
+  const deleting = useIsOrganizationDeleting(k8sOrg);
 
   const orgQuery = useOrganizationQuery(orgName);
   const gqlOrg = orgQuery.data ?? undefined;
 
   const handleDeleteOrganization = async () => {
-    await orgDeleteMutation(orgName);
+    await deleteOrganization(orgName);
     navigate(orgRoutes.list());
-    toast.success(t`Organization deleted successfully`);
+    toast.success(t`Deletion started`);
   };
 
   const displayNameForDelete =
@@ -63,13 +69,15 @@ export default function Page() {
         </aside>
       </div>
 
-      <DangerZoneCard
-        deleteTitle={t`Delete Organization`}
-        deleteDescription={t`Permanently delete this organization and all associated data`}
-        dialogTitle={t`Delete Organization`}
-        dialogDescription={t`Are you sure you want to delete organization "${displayNameForDelete} (${orgName})"? This action cannot be undone.`}
-        onConfirm={handleDeleteOrganization}
-      />
+      {!deleting && (
+        <DangerZoneCard
+          deleteTitle={t`Delete Organization`}
+          deleteDescription={t`Permanently delete this organization and all associated data`}
+          dialogTitle={t`Delete Organization`}
+          dialogDescription={t`Are you sure you want to delete organization "${displayNameForDelete} (${orgName})"? This action cannot be undone.`}
+          onConfirm={handleDeleteOrganization}
+        />
+      )}
     </div>
   );
 }
