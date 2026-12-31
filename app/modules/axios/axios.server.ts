@@ -69,6 +69,10 @@ const MAX_RESPONSE_BYTES = 32 * 1024 * 1024;
 export const http = Axios.create({
   timeout: 55 * 1000,
   baseURL: env.API_URL,
+  // A `url` is always a path on `baseURL`, so it can't send a token elsewhere.
+  // The generated API client is unaffected: it passes an empty `baseURL` with
+  // the full URL it built from this default or its caller's `baseURL`.
+  allowAbsoluteUrls: false,
   maxContentLength: MAX_RESPONSE_BYTES,
 });
 

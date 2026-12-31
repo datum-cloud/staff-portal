@@ -64,7 +64,7 @@ afterAll(() => {
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const viaAxios = async (origin: string, config: Parameters<typeof http.get>[1] = {}) =>
-  Number((await http.get(`${origin}/version`, config)).data);
+  Number((await http.get('/version', { baseURL: origin, ...config })).data);
 
 const viaFetch = async (origin: string) => {
   const url = `${origin}/version`;
