@@ -1,6 +1,5 @@
 import { ContextBarSlotContext } from '../../lib/context-bar-slot';
-import { sectionRail, useActiveNav } from '../../lib/use-active-section';
-import { useEntityNav } from '../../lib/use-entity-nav';
+import { useRailNav } from '../../lib/use-rail-nav';
 import { MiloContextBar } from '../context-bar/milo-context-bar';
 import { MiloNavbar } from '../navbar/milo-navbar';
 import { MiloSubNav } from '../sub-nav/milo-sub-nav';
@@ -17,9 +16,9 @@ import { Outlet, useRouteLoaderData } from 'react-router';
  *
  * Navbar and context bar are always present. The rail shows the active
  * route's entity nav (`handle.entityNav`, #656/#775) when the current route
- * declares one, else the active section's `subNav` (unless it's placed in the
- * list toolbar instead — see `NavSubNav.placement`; narrowed to the active
- * item when it `ownsRail`, see `sectionRail`), else nothing —
+ * declares one, else the active section's `subNav` (except on a toolbar
+ * section's full-width list pages; narrowed to the active item when it
+ * `ownsRail` — see `useRailNav` and `sectionRail`), else nothing —
  * independent of datum-ui's SidebarProvider.
  *
  * The context bar's right-hand slot element lives in state here and is shared
@@ -30,9 +29,7 @@ import { Outlet, useRouteLoaderData } from 'react-router';
  * narrows the page instead of covering it.
  */
 export function MiloShell({ sidePanel }: { sidePanel?: ReactNode }) {
-  const activeNav = useActiveNav();
-  const entityNav = useEntityNav();
-  const nav = entityNav ?? sectionRail(activeNav);
+  const nav = useRailNav();
   // Root route id is always 'root' (see app/root.tsx's loader/shouldRevalidate).
   const rootData = useRouteLoaderData('root') as { sidebarOpen?: boolean } | undefined;
   const [contextBarSlot, setContextBarSlot] = useState<HTMLElement | null>(null);

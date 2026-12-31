@@ -1,7 +1,14 @@
 import { http, onResponseError, withRequestContext } from './axios.server';
 import { SERVER_ERROR_MESSAGE } from '@/utils/errors';
 import { captureApiError, logger } from '@/utils/logger';
-import { AxiosError, AxiosHeaders, type AxiosAdapter, type AxiosRequestConfig } from 'axios';
+import { createClient } from '@openapi/shared/client';
+import {
+  AxiosError,
+  AxiosHeaders,
+  type AxiosAdapter,
+  type AxiosRequestConfig,
+  type AxiosResponse,
+} from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/utils/logger', () => ({
@@ -56,6 +63,40 @@ describe('request User-Agent', () => {
     );
 
     expect(sent).toBe('caller/1.0');
+  });
+});
+
+describe('request URL', () => {
+  const sentTo = async (config: AxiosRequestConfig) =>
+    http.getUri((await http({ ...config, adapter })).config);
+
+  it.each(['https://other.test/x', '//other.test/x', 'HTTPS://other.test/x'])(
+    'keeps %s on the API',
+    async (url) => {
+      expect(new URL(await sentTo({ url })).origin).toBe('http://127.0.0.1:1');
+    }
+  );
+
+  it("uses a caller's own baseURL", async () => {
+    await expect(sentTo({ url: '/userinfo', baseURL: 'https://auth.test' })).resolves.toBe(
+      'https://auth.test/userinfo'
+    );
+  });
+
+  it.each([
+    [undefined, 'http://127.0.0.1:1/apis/x'],
+    [
+      'http://127.0.0.1:1/projects/p1/control-plane',
+      'http://127.0.0.1:1/projects/p1/control-plane/apis/x',
+    ],
+  ])('sends a generated client call with baseURL %s to %s', async (baseURL, expected) => {
+    // Set up as in entry.server.tsx.
+    const client = createClient({ throwOnError: true });
+    client.setConfig({ axios: http });
+
+    const response = await client.get({ url: '/apis/x', baseURL, adapter });
+
+    expect(http.getUri((response as AxiosResponse).config)).toBe(expected);
   });
 });
 

@@ -143,11 +143,15 @@ export function resolveActiveNav(sections: NavSection[], pathname: string): Acti
  * The left rail for the active section: its `subNav`, narrowed to the active
  * item alone when that item `ownsRail` (a plugin area such as Infrastructure,
  * whose pages shouldn't list Activity or Email Activity beside it). Undefined
- * when the section has no rail, or places its nav in the list toolbar.
+ * when the section has no `subNav`, or on a `fullWidth` page of a section that
+ * places its nav in the list toolbar.
  */
-export function sectionRail({ section, subItem }: ActiveNav): NavSubNav | undefined {
+export function sectionRail(
+  { section, subItem }: ActiveNav,
+  fullWidth = false
+): NavSubNav | undefined {
   const subNav = section?.subNav;
-  if (!subNav || subNav.placement === 'toolbar') return undefined;
+  if (!subNav || (fullWidth && subNav.placement === 'toolbar')) return undefined;
   if (!subItem?.ownsRail) return subNav;
   return { ...subNav, groups: [{ items: [subItem] }] };
 }
