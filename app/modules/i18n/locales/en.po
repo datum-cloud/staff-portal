@@ -3772,6 +3772,10 @@ msgstr "Delete this feedback?"
 msgid "Delete User"
 msgstr "Delete User"
 
+#: app/features/domain/components/domain-status-probe.tsx:64
+msgid "Deleted"
+msgstr "Deleted"
+
 #: app/routes/customer/organization/detail/project.tsx:75
 #: app/routes/customer/project/index.tsx:110
 msgid "Deleting for"
@@ -4022,7 +4026,7 @@ msgstr "Domain"
 msgid "Domain First Seen"
 msgstr "Domain First Seen"
 
-#: app/features/domain/components/domain-status-probe.tsx:124
+#: app/features/domain/components/domain-status-probe.tsx:133
 msgid "Domain verification is in progress. This may take a few minutes."
 msgstr "Domain verification is in progress. This may take a few minutes."
 
@@ -8257,7 +8261,7 @@ msgstr "Pending approvals"
 msgid "Pending snapshot"
 msgstr "Pending snapshot"
 
-#: app/features/domain/components/domain-status-probe.tsx:101
+#: app/features/domain/components/domain-status-probe.tsx:110
 msgid "Pending Validation Checks:"
 msgstr "Pending Validation Checks:"
 
@@ -11052,7 +11056,7 @@ msgstr "There's nothing to invoice yet."
 msgid "These dates are before the current billing period."
 msgstr "These dates are before the current billing period."
 
-#: app/features/domain/components/domain-status-probe.tsx:119
+#: app/features/domain/components/domain-status-probe.tsx:128
 msgid "These items are checked every few minutes. If you've already made changes, they should resolve shortly."
 msgstr "These items are checked every few minutes. If you've already made changes, they should resolve shortly."
 
@@ -11433,6 +11437,7 @@ msgstr "Unit the price is per"
 #: app/features/billing/components/billing-account-dashboard/account-status-badge.tsx:28
 #: app/features/billing/components/payment-terms.tsx:104
 #: app/features/chainsaw-tests/components/chainsaw-tests-widget.tsx:135
+#: app/features/domain/components/domain-status-probe.tsx:69
 #: app/features/notes/components/notes-card.tsx:126
 #: app/routes/admin/service-catalog/detail/consumers.tsx:146
 msgid "Unknown"
@@ -11530,7 +11535,7 @@ msgstr "Upcoming invoices"
 msgid "Update"
 msgstr "Update"
 
-#: app/features/domain/components/domain-status-probe.tsx:111
+#: app/features/domain/components/domain-status-probe.tsx:120
 msgid "Update your DNS provider with the provided record, or use the HTTP token method."
 msgstr "Update your DNS provider with the provided record, or use the HTTP token method."
 
@@ -11677,7 +11682,7 @@ msgstr "Validating"
 msgid "Value"
 msgstr "Value"
 
-#: app/features/domain/components/domain-status-probe.tsx:83
+#: app/features/domain/components/domain-status-probe.tsx:92
 msgid "Verification in progress..."
 msgstr "Verification in progress..."
 
@@ -11685,7 +11690,7 @@ msgstr "Verification in progress..."
 msgid "Verification record the customer needs to create"
 msgstr "Verification record the customer needs to create"
 
-#: app/features/domain/components/domain-status-probe.tsx:83
+#: app/features/domain/components/domain-status-probe.tsx:92
 #: app/features/user/components/user-identity-card.tsx:74
 msgid "Verified"
 msgstr "Verified"

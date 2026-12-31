@@ -205,6 +205,7 @@ export const projectDomainListQuery = async (projectName: string, params?: ListQ
   return response.data.data;
 };
 
+/** A domain's live status, or null when the domain no longer exists. */
 export const projectDomainStatusQuery = async (
   projectName: string,
   domainName: string,
@@ -216,7 +217,11 @@ export const projectDomainStatusQuery = async (
       namespace,
       name: domainName,
     },
+    // Search can still list a deleted domain. Treat its 404 as an answer so
+    // the axios error interceptor does not toast once per row.
+    validateStatus: (status) => (status >= 200 && status < 300) || status === 404,
   });
+  if (response.status === 404) return null;
   return response.data.data;
 };
 

@@ -2,7 +2,7 @@ import { projectDomainStatusQuery } from '@/resources/request/client';
 import { ControlPlaneStatus } from '@/resources/schemas';
 import { transformControlPlaneStatus } from '@/utils/helpers/control-plane.helper';
 import { ComDatumapisNetworkingV1AlphaDomain } from '@openapi/networking.datumapis.com/v1alpha';
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 
 type UseDomainStatusOptions = {
   enabled?: boolean;
@@ -10,13 +10,14 @@ type UseDomainStatusOptions = {
   initialDomainStatus?: ComDatumapisNetworkingV1AlphaDomain['status'];
 };
 
-export function useDomainStatus(
+export function domainStatusQueryOptions(
   projectName: string,
   domainName: string | undefined,
   namespace: string,
   options?: UseDomainStatusOptions
 ) {
-  const baseEnabled = Boolean(domainName) && (options?.enabled ?? true);
+  // A search result can lack its project or namespace; there is nothing to look up then.
+  const baseEnabled = Boolean(projectName && domainName && namespace) && (options?.enabled ?? true);
   const refetchInterval = options?.refetchIntervalMs ?? 10000;
   const initialDomainStatus = options?.initialDomainStatus;
 
@@ -31,13 +32,14 @@ export function useDomainStatus(
   // Stop polling when:
   // - status === ControlPlaneStatus.Success (verified)
   // - status === ControlPlaneStatus.Error (error state)
+  // - the domain no longer exists (the query returned null)
   const shouldPoll =
     !initialTransformedStatus || initialTransformedStatus.status === ControlPlaneStatus.Pending;
 
   const enabled = baseEnabled && shouldPoll;
 
-  return useQuery({
-    queryKey: ['domains', domainName, namespace, 'status'],
+  return queryOptions({
+    queryKey: ['domains', projectName, domainName, namespace, 'status'],
     enabled,
     queryFn: () => projectDomainStatusQuery(projectName, domainName as string, namespace),
     initialData: initialDomainStatus
@@ -48,10 +50,10 @@ export function useDomainStatus(
           },
         }
       : undefined,
-    refetchInterval: enabled
-      ? typeof refetchInterval === 'number'
-        ? refetchInterval
-        : false
-      : false,
+    refetchInterval: (query) => (query.state.data === null ? false : refetchInterval),
   });
+}
+
+export function useDomainStatus(...args: Parameters<typeof domainStatusQueryOptions>) {
+  return useQuery(domainStatusQueryOptions(...args));
 }
