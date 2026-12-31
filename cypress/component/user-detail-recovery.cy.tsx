@@ -1,6 +1,7 @@
 import { emailVerificationState, UserIdentityCard, UserRecoveryLinksDialog } from '@/features/user';
 import { httpClient } from '@/modules/axios/axios.client';
 import { AppProvider } from '@/providers/app.provider';
+import { userQueryKeys } from '@/resources/request/client';
 import UserAccountRiskPage from '@/routes/customer/user/detail/account-risk';
 import { RHFAdapter } from '@datum-cloud/datum-ui/form/adapters/rhf';
 import { i18n } from '@lingui/core';
@@ -321,12 +322,23 @@ describe('Account recovery on the user detail page', () => {
   });
 
   describe('The action on the page', () => {
-    const mountPage = (emailVerification?: 'Verified' | 'Unverified') => {
+    const mountPage = (
+      emailVerification?: 'Verified' | 'Unverified',
+      {
+        user = userWith(emailVerification),
+        platformAccesses = [],
+        queryClient = testQueryClient(),
+      }: {
+        user?: ComMiloapisIamV1Alpha1User;
+        platformAccesses?: unknown[];
+        queryClient?: QueryClient;
+      } = {}
+    ) => {
       cy.intercept('GET', '**/useridentities*', proxyList([]));
       cy.intercept('GET', '**/passkeys*', proxyList([{ metadata: { name: 'pk-1' } }]));
       cy.intercept('GET', '**/emails*', proxyList([]));
       cy.intercept('GET', '**/fraudevaluations*', proxyList([]));
-      cy.intercept('GET', '**/platformaccesses*', proxyList([]));
+      cy.intercept('GET', '**/platformaccesses*', proxyList(platformAccesses));
       cy.intercept('POST', '**/graphql*', { statusCode: 200, body: { data: { sessions: [] } } });
 
       // The Account & Risk tab reads its user from useRouteLoaderData('user-detail'), so the route has
@@ -345,7 +357,7 @@ describe('Account recovery on the user detail page', () => {
                 index: true,
                 // Same shape as the user page layout's loader.
                 loader: () => ({
-                  user: userWith(emailVerification),
+                  user,
                   primaryContact: null,
                   extraContacts: [],
                   contactsError: false,
@@ -360,7 +372,7 @@ describe('Account recovery on the user detail page', () => {
 
       return mount(
         <I18nProvider i18n={i18n}>
-          <QueryClientProvider client={testQueryClient()}>
+          <QueryClientProvider client={queryClient}>
             <AppProvider user={{ metadata: { name: 'staff-1' }, spec: { email: 's@datum.net' } }}>
               <RHFAdapter>
                 <RouterProvider router={router} />
@@ -406,6 +418,42 @@ describe('Account recovery on the user detail page', () => {
       cy.contains('No recovery links have been sent').should('not.exist');
       cy.contains('button', 'View sent links').should('not.be.disabled').click();
       cy.get('[role="dialog"]').should('contain.text', 'No recovery links have been sent');
+    });
+
+    describe('the access state while the user is being deleted', () => {
+      const platformAccesses = [
+        { metadata: { name: 'pa-1' }, spec: { userRef: { name: 'u1' }, state: 'Approved' } },
+      ];
+
+      it('can be changed when no deletion is running', () => {
+        mountPage('Verified', { platformAccesses });
+        cy.get('[role="combobox"]').should('contain.text', 'Approved').and('not.be.disabled');
+      });
+
+      it('cannot be changed once Milo marks the user as deleting', () => {
+        const user = userWith('Verified');
+        mountPage('Verified', {
+          platformAccesses,
+          user: {
+            ...user,
+            metadata: { ...user.metadata, deletionTimestamp: '2026-12-30T01:00:00Z' },
+          },
+        });
+        cy.get('[role="combobox"]').should('contain.text', 'Approved').and('be.disabled');
+      });
+
+      it('cannot be confirmed when the deletion starts with the reason form open', () => {
+        const queryClient = testQueryClient();
+        mountPage('Verified', { platformAccesses, queryClient });
+        cy.get('[role="combobox"]').click();
+        cy.contains('[role="option"]', 'Suspended').click();
+        cy.get('textarea').type('Reported for abuse by several customers');
+        cy.contains('button', 'Confirm')
+          .should('not.be.disabled')
+          .then(() => queryClient.setQueryData(userQueryKeys.deleting, ['u1']));
+        cy.contains('button', 'Confirm').should('be.disabled');
+        cy.contains('button', 'Cancel').should('not.be.disabled');
+      });
     });
   });
 });

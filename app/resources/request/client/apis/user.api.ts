@@ -98,6 +98,15 @@ export const userDeleteMutation = async (userId: string) => {
   });
 };
 
+/** False once a deleted user is gone. Never rejects on a status, so no error toast shows. */
+export const userExistsQuery = async (userId: string): Promise<boolean> => {
+  const response = await readIamMiloapisComV1Alpha1User({
+    path: { name: userId },
+    validateStatus: () => true,
+  });
+  return response.status !== 404;
+};
+
 export const userInviteMutation = async (payload: any) => {
   const response = await createIamMiloapisComV1Alpha1PlatformInvitation({
     body: payload,

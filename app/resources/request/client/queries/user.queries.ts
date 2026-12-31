@@ -7,10 +7,17 @@ import {
   platformAccessFindQuery,
   userDeleteMutation,
   userEmailListQuery,
+  userExistsQuery,
   userGetQuery,
   userListQuery,
 } from '../apis/user.api';
-import { LIST_REFRESH_DELAY_MS, refreshLists, removeRow } from './deleted-rows';
+import {
+  deletingKey,
+  followDeletion,
+  useDeletingNames,
+  useIsDeleting,
+  type DeletableResource,
+} from './deletion';
 import { getUserControlPlanePath } from '@/features/activity/lib/activity-client';
 import {
   accessChangesFilter,
@@ -33,6 +40,7 @@ export const userQueryKeys = {
   list: (params?: ListQueryParams) => ['users', 'list', params] as const,
   listAll: ['users', 'list-all'] as const,
   detail: (userId: string) => ['users', 'detail', userId] as const,
+  deleting: deletingKey('users'),
   platformAccess: (userId: string) => ['users', 'platform-access', userId] as const,
   organizations: {
     all: (userId: string) => ['users', userId, 'organizations'] as const,
@@ -182,21 +190,23 @@ export const useInvalidateUserList = () => {
   };
 };
 
-/**
- * Deletes a user. Milo still lists them until its cleanup is done, so the list
- * drops the row now and refreshes once that has had time to finish.
- */
+const deletableUser: DeletableResource<{ metadata?: { name?: string } }> = {
+  resource: 'users',
+  exists: userExistsQuery,
+  nameOf: (user) => user.metadata?.name,
+};
+
+/** Deletes a user, and shows them as deleting until they are gone. */
 export const userDeleteOptions = (queryClient: QueryClient) =>
   mutationOptions({
     mutationFn: (userId: string) => userDeleteMutation(userId),
-    onSuccess: (_, userId) => {
-      removeRow<{ metadata?: { name?: string } }>(
-        queryClient,
-        'users',
-        (user) => user.metadata?.name === userId
-      );
-      setTimeout(() => void refreshLists(queryClient, 'users'), LIST_REFRESH_DELAY_MS);
-    },
+    // Not awaited: the operator can move on while Milo cleans up.
+    onSuccess: (_, userId) => void followDeletion(queryClient, deletableUser, userId),
   });
+
+export const useDeletingUsers = () => useDeletingNames('users');
+
+export const useIsUserDeleting = (user: Parameters<typeof useIsDeleting>[1]) =>
+  useIsDeleting('users', user);
 
 export const useDeleteUserMutation = () => useMutation(userDeleteOptions(useQueryClient()));

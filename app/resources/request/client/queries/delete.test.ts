@@ -1,8 +1,7 @@
 import { orgDeleteMutation, organizationExistsQuery } from '../apis/organization.api';
 import { projectDeleteMutation } from '../apis/project.api';
-import { userDeleteMutation } from '../apis/user.api';
-import { LIST_REFRESH_DELAY_MS } from './deleted-rows';
-import { DELETION_CHECK_INTERVAL_MS, MAX_DELETION_CHECKS } from './organization-deletion';
+import { userDeleteMutation, userExistsQuery } from '../apis/user.api';
+import { DELETION_CHECK_INTERVAL_MS, MAX_DELETION_CHECKS } from './deletion';
 import { organizationDeleteOptions, organizationQueryKeys } from './organization.queries';
 import { projectDeleteOptions, projectQueryKeys } from './project.queries';
 import { userDeleteOptions, userQueryKeys } from './user.queries';
@@ -27,6 +26,7 @@ vi.mock('../apis/project.api', async (original) => ({
 vi.mock('../apis/user.api', async (original) => ({
   ...(await original<typeof import('../apis/user.api')>()),
   userDeleteMutation: vi.fn(),
+  userExistsQuery: vi.fn(),
 }));
 
 let queryClient: QueryClient;
@@ -56,142 +56,131 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-const user = (name: string) => ({ metadata: { name } });
-const org = (name: string) => ({ name });
+const user = (name: string): unknown => ({ metadata: { name } });
+const org = (name: string): unknown => ({ name });
 
-describe('deleting a user', () => {
-  const removeUser = () => remove(userDeleteOptions(queryClient), 'gone');
+describe.each([
+  {
+    kind: 'an organization',
+    row: org,
+    options: organizationDeleteOptions,
+    deleteMutation: orgDeleteMutation,
+    existsQuery: organizationExistsQuery,
+    listKeys: [organizationQueryKeys.listAll(), organizationQueryKeys.list({ limit: 500 })],
+    detailKey: organizationQueryKeys.detail('gone'),
+    deletingKey: organizationQueryKeys.deleting,
+  },
+  {
+    kind: 'a user',
+    row: user,
+    options: userDeleteOptions,
+    deleteMutation: userDeleteMutation,
+    existsQuery: userExistsQuery,
+    listKeys: [userQueryKeys.listAll, userQueryKeys.list({ limit: 500 })],
+    detailKey: userQueryKeys.detail('gone'),
+    deletingKey: userQueryKeys.deleting,
+  },
+])(
+  'deleting $kind',
+  ({ row, options, deleteMutation, existsQuery, listKeys, detailKey, deletingKey }) => {
+    const removeRow = (name = 'gone') =>
+      remove(options(queryClient) as MutationObserverOptions<unknown, Error, string>, name);
+    const deleting = () => queryClient.getQueryData(deletingKey) ?? [];
+    const lists = () => listKeys.map((key) => queryClient.getQueryData(key));
 
-  test('takes the row out of every cached list straight away', async () => {
-    const pageKey = userQueryKeys.list({ limit: 500 });
-    queryClient.setQueryData<unknown>(userQueryKeys.listAll, {
-      items: [user('gone'), user('kept')],
-      hasMore: false,
+    beforeEach(() => {
+      vi.mocked(existsQuery).mockResolvedValue(true);
+      listKeys.forEach((key) =>
+        queryClient.setQueryData<unknown>(key, { items: [row('gone'), row('kept')] })
+      );
     });
-    queryClient.setQueryData<unknown>(pageKey, { items: [user('gone'), user('kept')] });
 
-    await removeUser();
+    test('keeps the row, marked as deleting, while Milo cleans up', async () => {
+      await removeRow();
+      await vi.advanceTimersByTimeAsync(DELETION_CHECK_INTERVAL_MS * 3);
 
-    expect(userDeleteMutation).toHaveBeenCalledWith('gone');
-    expect(queryClient.getQueryData(userQueryKeys.listAll)).toEqual({
-      items: [user('kept')],
-      hasMore: false,
+      expect(deleteMutation).toHaveBeenCalledWith('gone');
+      expect(deleting()).toEqual(['gone']);
+      lists().forEach((list) => expect(list).toEqual({ items: [row('gone'), row('kept')] }));
     });
-    expect(queryClient.getQueryData(pageKey)).toEqual({ items: [user('kept')] });
-  });
 
-  test('refreshes a list that loaded while the server was still cleaning up', async () => {
-    const fetchList = vi
-      .fn()
-      .mockResolvedValueOnce({ items: [user('gone'), user('kept')] })
-      .mockResolvedValue({ items: [user('kept')] });
+    test('takes the row out of every list once it is gone', async () => {
+      await removeRow();
+      vi.mocked(existsQuery).mockResolvedValue(false);
+      await vi.advanceTimersByTimeAsync(DELETION_CHECK_INTERVAL_MS);
 
-    await removeUser();
-    const close = openQuery(userQueryKeys.listAll, fetchList);
-    await vi.advanceTimersByTimeAsync(LIST_REFRESH_DELAY_MS - 1);
-    expect(fetchList).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(1);
+      expect(existsQuery).toHaveBeenCalledWith('gone');
+      expect(deleting()).toEqual([]);
+      lists().forEach((list) => expect(list).toEqual({ items: [row('kept')] }));
+    });
 
-    expect(queryClient.getQueryData(userQueryKeys.listAll)).toEqual({ items: [user('kept')] });
-    close();
-  });
+    test('refreshes an open list once it is gone', async () => {
+      const fetchList = vi.fn().mockResolvedValue({ items: [row('kept'), row('new')] });
+      const close = openQuery(listKeys[0], fetchList);
 
-  test("doesn't ask for the deleted user again", async () => {
-    const fetchDetail = vi.fn().mockResolvedValue(user('gone'));
-    const close = openQuery(userQueryKeys.detail('gone'), fetchDetail);
-    await vi.advanceTimersByTimeAsync(0);
+      await removeRow();
+      vi.mocked(existsQuery).mockResolvedValue(false);
+      await vi.advanceTimersByTimeAsync(DELETION_CHECK_INTERVAL_MS);
 
-    await removeUser();
-    await vi.advanceTimersByTimeAsync(LIST_REFRESH_DELAY_MS);
+      expect(fetchList).toHaveBeenCalledTimes(1);
+      expect(queryClient.getQueryData(listKeys[0])).toEqual({ items: [row('kept'), row('new')] });
+      close();
+    });
 
-    expect(fetchDetail).toHaveBeenCalledTimes(1);
-    close();
-  });
+    test("doesn't load its details again", async () => {
+      const fetchDetail = vi.fn().mockResolvedValue(row('gone'));
+      const close = openQuery(detailKey, fetchDetail);
+      await vi.advanceTimersByTimeAsync(0);
 
-  test('leaves the list alone when the delete fails', async () => {
-    vi.mocked(userDeleteMutation).mockRejectedValue(new Error('refused'));
-    const list = { items: [user('gone'), user('kept')] };
-    queryClient.setQueryData<unknown>(userQueryKeys.listAll, list);
+      await removeRow();
+      vi.mocked(existsQuery).mockResolvedValue(false);
+      await vi.advanceTimersByTimeAsync(DELETION_CHECK_INTERVAL_MS);
 
-    await expect(removeUser()).rejects.toThrow('refused');
-    await vi.advanceTimersByTimeAsync(LIST_REFRESH_DELAY_MS);
+      expect(fetchDetail).toHaveBeenCalledTimes(1);
+      close();
+    });
 
-    expect(queryClient.getQueryData(userQueryKeys.listAll)).toEqual(list);
-  });
-});
+    test('keeps checking after a failed check', async () => {
+      await removeRow();
+      vi.mocked(existsQuery).mockRejectedValueOnce(new Error('offline'));
+      await vi.advanceTimersByTimeAsync(DELETION_CHECK_INTERVAL_MS);
+      expect(deleting()).toEqual(['gone']);
 
-describe('deleting an organization', () => {
-  const listKey = organizationQueryKeys.listAll();
-  const removeOrg = (name = 'gone') => remove(organizationDeleteOptions(queryClient), name);
-  const deleting = () => queryClient.getQueryData(organizationQueryKeys.deleting) ?? [];
+      vi.mocked(existsQuery).mockResolvedValue(false);
+      await vi.advanceTimersByTimeAsync(DELETION_CHECK_INTERVAL_MS);
+      expect(deleting()).toEqual([]);
+    });
 
-  beforeEach(() => {
-    vi.mocked(organizationExistsQuery).mockResolvedValue(true);
-    queryClient.setQueryData<unknown>(listKey, { items: [org('gone'), org('kept')] });
-  });
+    test('stops checking a delete that is stuck, and leaves it marked', async () => {
+      await removeRow();
+      await vi.advanceTimersByTimeAsync(DELETION_CHECK_INTERVAL_MS * (MAX_DELETION_CHECKS + 5));
 
-  test('keeps the row, marked as deleting, while Milo cleans up', async () => {
-    await removeOrg();
-    await vi.advanceTimersByTimeAsync(DELETION_CHECK_INTERVAL_MS * 3);
+      expect(existsQuery).toHaveBeenCalledTimes(MAX_DELETION_CHECKS);
+      expect(deleting()).toEqual(['gone']);
+    });
 
-    expect(orgDeleteMutation).toHaveBeenCalledWith('gone');
-    expect(deleting()).toEqual(['gone']);
-    expect(queryClient.getQueryData(listKey)).toEqual({ items: [org('gone'), org('kept')] });
-  });
+    test('follows two deletes at once', async () => {
+      vi.mocked(existsQuery).mockImplementation(async (name) => name === 'kept');
+      await removeRow('gone');
+      await removeRow('kept');
+      expect(deleting()).toEqual(['gone', 'kept']);
 
-  test('takes the row out and refreshes the list once it is gone', async () => {
-    const fetchList = vi.fn().mockResolvedValue({ items: [org('kept'), org('new')] });
-    const close = openQuery(listKey, fetchList);
+      await vi.advanceTimersByTimeAsync(DELETION_CHECK_INTERVAL_MS);
+      expect(deleting()).toEqual(['kept']);
+    });
 
-    await removeOrg();
-    vi.mocked(organizationExistsQuery).mockResolvedValue(false);
-    await vi.advanceTimersByTimeAsync(DELETION_CHECK_INTERVAL_MS);
+    test("doesn't mark it when the delete fails", async () => {
+      vi.mocked(deleteMutation).mockRejectedValue(new Error('refused'));
 
-    expect(deleting()).toEqual([]);
-    expect(fetchList).toHaveBeenCalledTimes(1);
-    expect(queryClient.getQueryData(listKey)).toEqual({ items: [org('kept'), org('new')] });
-    close();
-  });
+      await expect(removeRow()).rejects.toThrow('refused');
+      await vi.advanceTimersByTimeAsync(DELETION_CHECK_INTERVAL_MS);
 
-  test('keeps checking after a failed check', async () => {
-    await removeOrg();
-    vi.mocked(organizationExistsQuery).mockRejectedValueOnce(new Error('offline'));
-    await vi.advanceTimersByTimeAsync(DELETION_CHECK_INTERVAL_MS);
-    expect(deleting()).toEqual(['gone']);
-
-    vi.mocked(organizationExistsQuery).mockResolvedValue(false);
-    await vi.advanceTimersByTimeAsync(DELETION_CHECK_INTERVAL_MS);
-    expect(deleting()).toEqual([]);
-  });
-
-  test('stops checking a delete that is stuck, and leaves it marked', async () => {
-    await removeOrg();
-    await vi.advanceTimersByTimeAsync(DELETION_CHECK_INTERVAL_MS * (MAX_DELETION_CHECKS + 5));
-
-    expect(organizationExistsQuery).toHaveBeenCalledTimes(MAX_DELETION_CHECKS);
-    expect(deleting()).toEqual(['gone']);
-  });
-
-  test('follows two deletes at once', async () => {
-    vi.mocked(organizationExistsQuery).mockImplementation(async (name) => name === 'kept');
-    await removeOrg('gone');
-    await removeOrg('kept');
-    expect(deleting()).toEqual(['gone', 'kept']);
-
-    await vi.advanceTimersByTimeAsync(DELETION_CHECK_INTERVAL_MS);
-    expect(deleting()).toEqual(['kept']);
-  });
-
-  test("doesn't mark it when the delete fails", async () => {
-    vi.mocked(orgDeleteMutation).mockRejectedValue(new Error('refused'));
-
-    await expect(removeOrg()).rejects.toThrow('refused');
-    await vi.advanceTimersByTimeAsync(DELETION_CHECK_INTERVAL_MS);
-
-    expect(deleting()).toEqual([]);
-    expect(organizationExistsQuery).not.toHaveBeenCalled();
-  });
-});
+      expect(deleting()).toEqual([]);
+      expect(existsQuery).not.toHaveBeenCalled();
+      lists().forEach((list) => expect(list).toEqual({ items: [row('gone'), row('kept')] }));
+    });
+  }
+);
 
 describe('deleting a project', () => {
   test('refreshes the project and the lists, so it shows as deleting', async () => {

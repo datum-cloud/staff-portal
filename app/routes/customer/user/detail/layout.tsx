@@ -1,8 +1,10 @@
 import type { Route } from './+types/layout';
 import { USER_DEFAULT_TAB, type UserDefaultTab } from './default-tab';
+import { BadgeState } from '@/components/badge';
 import { UserAvatar } from '@/components/user-avatar';
 import { DetailShell, type EntityNav, type NavSubItem } from '@/features/milo';
 import { authenticator } from '@/modules/auth';
+import { useIsUserDeleting } from '@/resources/request/client';
 import {
   userWithLinkedContactsQuery,
   type UserWithLinkedContacts,
@@ -103,6 +105,7 @@ export default function Layout() {
 
   const userId = data.user.metadata?.name ?? '';
   const fullName = fullNameOf(data);
+  const deleting = useIsUserDeleting(data.user);
 
   return (
     <DetailShell
@@ -113,7 +116,12 @@ export default function Layout() {
           className="size-10"
         />
       }
-      name={fullName || userId}
+      name={
+        <span className="flex flex-wrap items-center gap-2">
+          <span>{fullName || userId}</span>
+          {deleting && <BadgeState state="Deleting" loading />}
+        </span>
+      }
       subtitle={data.user.spec?.email}
     />
   );
