@@ -175,7 +175,9 @@ describe('sectionRail with a nested plugin entry', () => {
     ]);
   });
 
-  it('gives toolbar-placed sections no rail', () => {
-    expect(sectionRail(resolveActiveNav(sections, '/customers/users'))).toBeUndefined();
+  it('drops the rail of toolbar-placed sections only on full-width pages', () => {
+    const activeNav = resolveActiveNav(sections, '/customers/users');
+    expect(sectionRail(activeNav, true)).toBeUndefined();
+    expect(sectionRail(activeNav)).toEqual(activeNav.section?.subNav);
   });
 });
