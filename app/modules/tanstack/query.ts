@@ -1,5 +1,5 @@
 import { mapApiError } from '@/utils/errors/error-mapper';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, environmentManager } from '@tanstack/react-query';
 
 /** How many times a query may retry before the failure reaches the caller. */
 const MAX_QUERY_RETRIES = 3;
@@ -38,10 +38,29 @@ export const shouldRetryQuery = (failureCount: number, error: unknown): boolean 
 export const retryOnceUnlessClientError = (failureCount: number, error: unknown): boolean =>
   failureCount < 1 && shouldRetryQuery(failureCount, error);
 
-export const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: shouldRetryQuery,
+const createQueryClient = () =>
+  new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: shouldRetryQuery,
+      },
     },
-  },
-});
+  });
+
+let browserQueryClient: QueryClient | undefined;
+
+/**
+ * The query client to render with.
+ *
+ * The server returns a new one on every call. Some queries seed the cache from
+ * loader data during render, and a cached entry wins over a newer seed, so a
+ * client shared between requests would render the first request's copy for
+ * everyone after it. Server entries are also never collected.
+ *
+ * The browser keeps one for the life of the page.
+ */
+export function getQueryClient(): QueryClient {
+  if (environmentManager.isServer()) return createQueryClient();
+  browserQueryClient ??= createQueryClient();
+  return browserQueryClient;
+}

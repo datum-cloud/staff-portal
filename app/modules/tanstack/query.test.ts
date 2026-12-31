@@ -1,7 +1,8 @@
-import { shouldRetryQuery } from './query';
+import { getQueryClient, shouldRetryQuery } from './query';
 import { CursorExpiredError } from '@/utils/errors';
+import { environmentManager } from '@tanstack/react-query';
 import { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 /** The error shape axios throws for a failed HTTP response. */
 function axiosResponseError(status: number): AxiosError {
@@ -50,5 +51,32 @@ describe('shouldRetryQuery', () => {
   it('still stops after three failures', () => {
     expect(shouldRetryQuery(2, axiosResponseError(503))).toBe(true);
     expect(shouldRetryQuery(3, axiosResponseError(503))).toBe(false);
+  });
+});
+
+describe('getQueryClient', () => {
+  const wasServer = environmentManager.isServer();
+
+  afterEach(() => {
+    environmentManager.setIsServer(() => wasServer);
+  });
+
+  it('gives each server request its own cache', () => {
+    environmentManager.setIsServer(() => true);
+
+    const first = getQueryClient();
+    first.setQueryData(['projects', 'p1'], 'first request');
+
+    expect(getQueryClient().getQueryData(['projects', 'p1'])).toBeUndefined();
+  });
+
+  it('keeps one cache in the browser', () => {
+    environmentManager.setIsServer(() => false);
+
+    expect(getQueryClient()).toBe(getQueryClient());
+  });
+
+  it('applies the portal retry rule', () => {
+    expect(getQueryClient().getDefaultOptions().queries?.retry).toBe(shouldRetryQuery);
   });
 });
