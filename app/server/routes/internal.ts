@@ -2,7 +2,7 @@ import { apiRequest } from '@/modules/axios/axios.server';
 import { withMiloKeepAlive } from '@/modules/axios/milo-keep-alive.server';
 import { respondWithApiError } from '@/server/error-response';
 import { EnvVariables } from '@/server/iface';
-import { buildProxyRequest, isClientAbort } from '@/server/lib/proxy';
+import { buildProxyRequest, isClientAbort, type ProxyRequest } from '@/server/lib/proxy';
 import { isWatchRequest, proxyWatch, toBrowserWatchResponse } from '@/server/lib/watch';
 import { logApiError, logApiSuccess } from '@/server/logger';
 import { authMiddleware } from '@/server/middleware';
@@ -31,6 +31,17 @@ import { Hono } from 'hono';
  */
 const fetchOnMiloPool: typeof fetch = (input, init = {}) =>
   fetch(input, withMiloKeepAlive(String(input), init));
+
+/** A search is a POST that stores nothing. */
+const SEARCH_PATH = /^apis\/search\.miloapis\.com\/[^/]+\/resourcesearchqueries$/;
+
+/**
+ * True when the request changes nothing in Milo, so it can stop once the
+ * browser no longer wants the answer. A write always runs to the end: cutting
+ * it off would leave nobody knowing whether it was applied.
+ */
+const isReadOnly = ({ method, path }: ProxyRequest): boolean =>
+  method === 'GET' || method === 'HEAD' || (method === 'POST' && SEARCH_PATH.test(path));
 
 export const internalRoutes = new Hono<{ Variables: EnvVariables }>();
 
@@ -93,6 +104,7 @@ internalRoutes.all('/*', authMiddleware(), async (c) => {
       url: req.target,
       headers: req.headers,
       ...(req.body && { data: req.body }),
+      ...(isReadOnly(req) && { signal: c.req.raw.signal }),
     }).execute();
 
     logApiSuccess(reqLogger, {

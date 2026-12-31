@@ -30,7 +30,7 @@ export default function Page() {
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['domains', 'search-list', debouncedSearch],
-    queryFn: () => searchDomainsListQuery(debouncedSearch),
+    queryFn: ({ signal }) => searchDomainsListQuery(debouncedSearch, signal),
     staleTime: 30_000,
     placeholderData: keepPreviousData,
   });

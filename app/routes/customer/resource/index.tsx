@@ -92,19 +92,19 @@ export default function Page() {
 
   const edgeQuery = useQuery({
     queryKey: ['edges', 'search-list', debouncedSearch],
-    queryFn: () => searchEdgesListQuery(debouncedSearch),
+    queryFn: ({ signal }) => searchEdgesListQuery(debouncedSearch, signal),
     staleTime: 30_000,
     placeholderData: keepPreviousData,
   });
   const dnsQuery = useQuery({
     queryKey: ['dns-zones', 'search-list', debouncedSearch],
-    queryFn: () => searchDnsZonesListQuery(debouncedSearch),
+    queryFn: ({ signal }) => searchDnsZonesListQuery(debouncedSearch, signal),
     staleTime: 30_000,
     placeholderData: keepPreviousData,
   });
   const domainQuery = useQuery({
     queryKey: ['domains', 'search-list', debouncedSearch],
-    queryFn: () => searchDomainsListQuery(debouncedSearch),
+    queryFn: ({ signal }) => searchDomainsListQuery(debouncedSearch, signal),
     staleTime: 30_000,
     placeholderData: keepPreviousData,
   });
@@ -131,8 +131,8 @@ export default function Page() {
   const pluginQueries = useQueries({
     queries: resourceExtensions.map((ext) => ({
       queryKey: ['plugin-resource', ext.properties.type, debouncedSearch],
-      queryFn: () =>
-        searchResourceList<RawK8sResource>(ext.properties.searchTarget, debouncedSearch),
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        searchResourceList<RawK8sResource>(ext.properties.searchTarget, debouncedSearch, signal),
       staleTime: 30_000,
       placeholderData: keepPreviousData,
     })),

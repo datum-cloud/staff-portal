@@ -30,7 +30,7 @@ export default function Page() {
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['edges', 'search-list', debouncedSearch],
-    queryFn: () => searchEdgesListQuery(debouncedSearch),
+    queryFn: ({ signal }) => searchEdgesListQuery(debouncedSearch, signal),
     staleTime: 30_000,
     placeholderData: keepPreviousData,
   });

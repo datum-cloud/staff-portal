@@ -304,7 +304,8 @@ const SEARCH_MAX_PAGES = 20;
 async function searchResourcePage<T>(
   target: NetMiloapisGoSearchPkgApisSearchV1Alpha1TargetResource,
   queryString: string,
-  cursor?: string
+  cursor?: string,
+  signal?: AbortSignal
 ): Promise<{ items: SearchResultItem<T>[]; continue?: string }> {
   const body: NetMiloapisGoSearchPkgApisSearchV1Alpha1ResourceSearchQuery = {
     apiVersion: 'search.miloapis.com/v1alpha1',
@@ -324,6 +325,7 @@ async function searchResourcePage<T>(
     baseURL: PROXY_URL,
     body,
     headers: { 'Content-Type': 'application/json' },
+    signal,
   });
 
   const status = response.data?.data?.status;
@@ -348,6 +350,8 @@ async function searchResourcePage<T>(
  * 100 — up to `SEARCH_MAX_PAGES` as a runaway-query safety net. `hasMore` is
  * true only if that safety net was hit while more pages were still available.
  *
+ * `signal` cancels the page being loaded and the ones after it.
+ *
  * Exported (not just used internally by the named `searchXListQuery` wrappers
  * below) so `app/routes/customer/resource/index.tsx` can call it directly for
  * a resource type declared by a `portal.resource/platform` plugin extension
@@ -356,13 +360,15 @@ async function searchResourcePage<T>(
  */
 export async function searchResourceList<T>(
   target: NetMiloapisGoSearchPkgApisSearchV1Alpha1TargetResource,
-  queryString: string = ''
+  queryString: string = '',
+  signal?: AbortSignal
 ): Promise<{ items: SearchResultItem<T>[]; hasMore: boolean }> {
   const items: SearchResultItem<T>[] = [];
   let cursor: string | undefined;
 
   for (let page = 0; page < SEARCH_MAX_PAGES; page++) {
-    const result = await searchResourcePage<T>(target, queryString, cursor);
+    signal?.throwIfAborted();
+    const result = await searchResourcePage<T>(target, queryString, cursor, signal);
     items.push(...result.items);
     cursor = result.continue;
     if (!cursor) return { items, hasMore: false };
@@ -372,25 +378,28 @@ export async function searchResourceList<T>(
 }
 
 /** List all Domains across every project via the search index. */
-export const searchDomainsListQuery = (queryString: string = '') =>
+export const searchDomainsListQuery = (queryString: string = '', signal?: AbortSignal) =>
   searchResourceList<ComDatumapisNetworkingV1AlphaDomain>(
     { group: 'networking.datumapis.com', version: 'v1alpha', kind: 'Domain' },
-    queryString
+    queryString,
+    signal
   );
 
 /** List all DNS zones across every project via the search index. */
-export const searchDnsZonesListQuery = (queryString: string = '') =>
+export const searchDnsZonesListQuery = (queryString: string = '', signal?: AbortSignal) =>
   searchResourceList<ComMiloapisNetworkingDnsV1Alpha1DnsZone>(
     { group: 'dns.networking.miloapis.com', version: 'v1alpha1', kind: 'DNSZone' },
-    queryString
+    queryString,
+    signal
   );
 
 /**
  * List all Application Load Balancer resources (HTTPProxy) across every project via the search
  * index. Surfaced in the UI as "Application Load Balancer".
  */
-export const searchEdgesListQuery = (queryString: string = '') =>
+export const searchEdgesListQuery = (queryString: string = '', signal?: AbortSignal) =>
   searchResourceList<ComDatumapisNetworkingV1AlphaHttpProxy>(
     { group: 'networking.datumapis.com', version: 'v1alpha', kind: 'HTTPProxy' },
-    queryString
+    queryString,
+    signal
   );

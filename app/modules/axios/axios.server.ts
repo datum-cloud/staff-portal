@@ -155,6 +155,9 @@ const onResponse = (response: AxiosResponse): AxiosResponse => {
 export const onResponseError = (error: AxiosError): Promise<AxiosError> => {
   // console.error(`[response error] [${JSON.stringify(error)}]`);
 
+  // The caller cancelled it, so there is no failure to log or report.
+  if (Axios.isCancel(error)) return Promise.reject(error);
+
   // Get requestId from AsyncLocalStorage
   const requestId = getCurrentRequestId();
 
