@@ -242,7 +242,7 @@ msgid "{0} left. It comes off invoices after tax."
 msgstr "{0} left. It comes off invoices after tax."
 
 #. placeholder {0}: userLabel(pendingUser)
-#: app/routes/customer/user/index.tsx:274
+#: app/routes/customer/user/index.tsx:284
 msgid "{0} loses platform access until someone approves them again."
 msgstr "{0} loses platform access until someone approves them again."
 
@@ -1162,9 +1162,9 @@ msgstr "Access denied — IAM role pending."
 msgid "Access revoked"
 msgstr "Access revoked"
 
-#: app/routes/customer/user/detail/account-risk.tsx:229
-#: app/routes/customer/user/index.tsx:152
-#: app/routes/customer/user/index.tsx:319
+#: app/routes/customer/user/detail/account-risk.tsx:231
+#: app/routes/customer/user/index.tsx:157
+#: app/routes/customer/user/index.tsx:329
 msgid "Access State"
 msgstr "Access State"
 
@@ -1175,7 +1175,7 @@ msgstr "Access State"
 msgid "Account"
 msgstr "Account"
 
-#: app/routes/customer/user/detail/account-risk.tsx:72
+#: app/routes/customer/user/detail/account-risk.tsx:73
 msgid "Account & Risk"
 msgstr "Account & Risk"
 
@@ -1201,7 +1201,7 @@ msgstr "Account ID Key"
 msgid "Account Identities"
 msgstr "Account Identities"
 
-#: app/routes/customer/user/detail/account-risk.tsx:357
+#: app/routes/customer/user/detail/account-risk.tsx:359
 msgid "Account Management"
 msgstr "Account Management"
 
@@ -1803,7 +1803,7 @@ msgstr "Approvals"
 #: app/features/service-catalog/hooks/useApprovalDialog.tsx:38
 #: app/routes/admin/service-catalog/detail/approvals.tsx:51
 #: app/routes/admin/service-catalog/detail/consumers.tsx:76
-#: app/routes/customer/user/index.tsx:75
+#: app/routes/customer/user/index.tsx:80
 msgid "Approve"
 msgstr "Approve"
 
@@ -1906,7 +1906,7 @@ msgstr "Are you sure you want to delete this note? This action cannot be undone.
 
 #. placeholder {0}: data.spec?.givenName ?? ''
 #. placeholder {1}: data.spec?.familyName ?? ''
-#: app/routes/customer/user/detail/account-risk.tsx:517
+#: app/routes/customer/user/detail/account-risk.tsx:520
 msgid "Are you sure you want to delete user \"{0} {1}\"? This action cannot be undone."
 msgstr "Are you sure you want to delete user \"{0} {1}\"? This action cannot be undone."
 
@@ -2358,9 +2358,9 @@ msgstr "Can't go below {floor} here"
 #: app/routes/customer/fraud/providers/index.tsx:127
 #: app/routes/customer/organization/detail/member.tsx:74
 #: app/routes/customer/organization/detail/member.tsx:255
-#: app/routes/customer/user/detail/account-risk.tsx:423
-#: app/routes/customer/user/index.tsx:205
-#: app/routes/customer/user/index.tsx:276
+#: app/routes/customer/user/detail/account-risk.tsx:425
+#: app/routes/customer/user/index.tsx:215
+#: app/routes/customer/user/index.tsx:286
 #: app/routes/marketing/contact-group/detail/member.tsx:345
 #: app/routes/marketing/contact-group/detail/member.tsx:362
 #: app/routes/marketing/contact-group/index.tsx:115
@@ -2769,7 +2769,7 @@ msgstr "Configuration"
 msgid "Configuring DNS"
 msgstr "Configuring DNS"
 
-#: app/routes/customer/user/detail/account-risk.tsx:431
+#: app/routes/customer/user/detail/account-risk.tsx:433
 msgid "Confirm"
 msgstr "Confirm"
 
@@ -2919,7 +2919,7 @@ msgstr "contains"
 msgid "Content"
 msgstr "Content"
 
-#: app/routes/customer/user/detail/account-risk.tsx:374
+#: app/routes/customer/user/detail/account-risk.tsx:376
 msgid "Controls whether this user can sign in and access the platform. Suspending or rejecting requires a reason."
 msgstr "Controls whether this user can sign in and access the platform. Suspending or rejecting requires a reason."
 
@@ -3321,10 +3321,10 @@ msgstr "Create Policy"
 #: app/routes/customer/project/index.tsx:243
 #: app/routes/customer/resource/index.tsx:359
 #: app/routes/customer/resource/index.tsx:419
-#: app/routes/customer/user/detail/account-risk.tsx:233
+#: app/routes/customer/user/detail/account-risk.tsx:235
 #: app/routes/customer/user/detail/overview.tsx:43
-#: app/routes/customer/user/index.tsx:157
-#: app/routes/customer/user/index.tsx:342
+#: app/routes/customer/user/index.tsx:167
+#: app/routes/customer/user/index.tsx:353
 #: app/routes/marketing/contact-group/index.tsx:91
 #: app/routes/marketing/contact-group/index.tsx:259
 #: app/routes/profile/session.tsx:72
@@ -3575,7 +3575,7 @@ msgstr "Decided. The feedback service is carrying it out."
 #: app/features/fraud/detail/evaluation-sections.tsx:712
 #: app/routes/customer/fraud/index.tsx:148
 #: app/routes/customer/fraud/index.tsx:286
-#: app/routes/customer/user/detail/account-risk.tsx:321
+#: app/routes/customer/user/detail/account-risk.tsx:323
 msgid "Decision"
 msgstr "Decision"
 
@@ -3778,8 +3778,8 @@ msgstr "Delete this feedback"
 msgid "Delete this feedback?"
 msgstr "Delete this feedback?"
 
-#: app/routes/customer/user/detail/account-risk.tsx:514
-#: app/routes/customer/user/detail/account-risk.tsx:516
+#: app/routes/customer/user/detail/account-risk.tsx:517
+#: app/routes/customer/user/detail/account-risk.tsx:519
 msgid "Delete User"
 msgstr "Delete User"
 
@@ -3795,6 +3795,7 @@ msgstr "Deleting since"
 
 #: app/routes/customer/organization/detail/index.tsx:43
 #: app/routes/customer/project/detail/index.tsx:37
+#: app/routes/customer/user/detail/account-risk.tsx:124
 msgid "Deletion started"
 msgstr "Deletion started"
 
@@ -4282,11 +4283,11 @@ msgstr "Egress"
 #: app/routes/customer/fraud/index.tsx:124
 #: app/routes/customer/fraud/index.tsx:266
 #: app/routes/customer/organization/detail/member.tsx:115
-#: app/routes/customer/user/detail/account-risk.tsx:225
+#: app/routes/customer/user/detail/account-risk.tsx:227
 #: app/routes/customer/user/detail/overview.tsx:41
-#: app/routes/customer/user/index.tsx:133
-#: app/routes/customer/user/index.tsx:243
-#: app/routes/customer/user/index.tsx:316
+#: app/routes/customer/user/index.tsx:138
+#: app/routes/customer/user/index.tsx:253
+#: app/routes/customer/user/index.tsx:326
 #: app/routes/marketing/contact-group/detail/member.tsx:202
 msgid "Email"
 msgstr "Email"
@@ -4308,7 +4309,7 @@ msgstr "Email addresses for GitHub identities should be updated through GitHub"
 msgid "Email delivery"
 msgstr "Email delivery"
 
-#: app/routes/customer/user/detail/account-risk.tsx:283
+#: app/routes/customer/user/detail/account-risk.tsx:285
 msgid "Email Domain"
 msgstr "Email Domain"
 
@@ -4329,11 +4330,11 @@ msgstr "Email First Seen"
 msgid "Email HTML preview"
 msgstr "Email HTML preview"
 
-#: app/routes/customer/user/index.tsx:181
+#: app/routes/customer/user/index.tsx:191
 msgid "Email is required"
 msgstr "Email is required"
 
-#: app/routes/customer/user/detail/account-risk.tsx:481
+#: app/routes/customer/user/detail/account-risk.tsx:483
 msgid "Email not verified — ask the user to sign up again to get a fresh verification link"
 msgstr "Email not verified — ask the user to sign up again to get a fresh verification link"
 
@@ -4345,7 +4346,7 @@ msgstr "Email sent · “{subject}”"
 msgid "Emails"
 msgstr "Emails"
 
-#: app/routes/customer/user/detail/account-risk.tsx:466
+#: app/routes/customer/user/detail/account-risk.tsx:468
 msgid "Emails a one-time passkey setup link to the verified address on file. It expires in about an hour and cannot be recalled."
 msgstr "Emails a one-time passkey setup link to the verified address on file. It expires in about an hour and cannot be recalled."
 
@@ -4461,7 +4462,7 @@ msgstr "Enter a price"
 msgid "Enter a price per unit, such as 250.00."
 msgstr "Enter a price per unit, such as 250.00."
 
-#: app/routes/customer/user/detail/account-risk.tsx:411
+#: app/routes/customer/user/detail/account-risk.tsx:413
 msgid "Enter a reason (at least {REASON_MIN_LENGTH} characters)..."
 msgstr "Enter a reason (at least {REASON_MIN_LENGTH} characters)..."
 
@@ -4495,7 +4496,7 @@ msgstr "Enter an amount, such as 1000 or 1000.00."
 msgid "Enter an email for the billing contact"
 msgstr "Enter an email for the billing contact"
 
-#: app/routes/customer/user/index.tsx:238
+#: app/routes/customer/user/index.tsx:248
 msgid "Enter first name"
 msgstr "Enter first name"
 
@@ -4723,7 +4724,7 @@ msgstr "Failed to load consumers."
 msgid "Failed to load DNS record status"
 msgstr "Failed to load DNS record status"
 
-#: app/routes/customer/user/detail/account-risk.tsx:304
+#: app/routes/customer/user/detail/account-risk.tsx:306
 msgid "Failed to load fraud evaluations."
 msgstr "Failed to load fraud evaluations."
 
@@ -4906,13 +4907,13 @@ msgstr "First name"
 
 #: app/features/contact/components/contact-form.tsx:131
 #: app/features/profile/components/profile-form.tsx:46
-#: app/routes/customer/user/index.tsx:237
+#: app/routes/customer/user/index.tsx:247
 msgid "First Name"
 msgstr "First Name"
 
 #: app/features/contact/components/contact-form.tsx:51
 #: app/features/profile/components/profile-form.tsx:15
-#: app/routes/customer/user/index.tsx:179
+#: app/routes/customer/user/index.tsx:189
 msgid "First name is required"
 msgstr "First name is required"
 
@@ -5017,7 +5018,7 @@ msgstr "Found by a keyword search when the feedback arrived."
 msgid "Fraud & Abuse"
 msgstr "Fraud & Abuse"
 
-#: app/routes/customer/user/detail/account-risk.tsx:294
+#: app/routes/customer/user/detail/account-risk.tsx:296
 msgid "Fraud Assessment"
 msgstr "Fraud Assessment"
 
@@ -5031,7 +5032,7 @@ msgstr "Fraud check"
 msgid "Fraud check · score {score}"
 msgstr "Fraud check · score {score}"
 
-#: app/routes/customer/user/index.tsx:331
+#: app/routes/customer/user/index.tsx:342
 msgid "Fraud Decision"
 msgstr "Fraud Decision"
 
@@ -5087,7 +5088,7 @@ msgstr "From {from}. Before: {was}"
 msgid "From the Offer"
 msgstr "From the Offer"
 
-#: app/routes/customer/user/detail/account-risk.tsx:217
+#: app/routes/customer/user/detail/account-risk.tsx:219
 msgid "Full Name"
 msgstr "Full Name"
 
@@ -5373,7 +5374,7 @@ msgstr "HTML"
 #: app/routes/admin/group/detail/index.tsx:46
 #: app/routes/admin/offer/create.tsx:124
 #: app/routes/admin/offer/detail.tsx:237
-#: app/routes/customer/user/detail/account-risk.tsx:208
+#: app/routes/customer/user/detail/account-risk.tsx:210
 msgid "ID"
 msgstr "ID"
 
@@ -5516,7 +5517,7 @@ msgid "Internal notes"
 msgstr "Internal notes"
 
 #: app/features/contact/components/contact-form.tsx:53
-#: app/routes/customer/user/index.tsx:181
+#: app/routes/customer/user/index.tsx:191
 msgid "Invalid email address"
 msgstr "Invalid email address"
 
@@ -5538,12 +5539,12 @@ msgstr "Invitation cancelled successfully"
 msgid "Invitation resend successfully"
 msgstr "Invitation resend successfully"
 
-#: app/routes/customer/user/index.tsx:204
+#: app/routes/customer/user/index.tsx:214
 msgid "Invite"
 msgstr "Invite"
 
-#: app/routes/customer/user/index.tsx:203
-#: app/routes/customer/user/index.tsx:299
+#: app/routes/customer/user/index.tsx:213
+#: app/routes/customer/user/index.tsx:309
 msgid "Invite User"
 msgstr "Invite User"
 
@@ -5649,7 +5650,7 @@ msgstr "Invoices you send yourself. This account has no Offer, so it gets no oth
 msgid "IP"
 msgstr "IP"
 
-#: app/routes/customer/user/detail/account-risk.tsx:259
+#: app/routes/customer/user/detail/account-risk.tsx:261
 msgid "IP & Network"
 msgstr "IP & Network"
 
@@ -5908,7 +5909,7 @@ msgstr "Last day"
 msgid "last day {0}"
 msgstr "last day {0}"
 
-#: app/routes/customer/user/detail/account-risk.tsx:327
+#: app/routes/customer/user/detail/account-risk.tsx:329
 msgid "Last Evaluated"
 msgstr "Last Evaluated"
 
@@ -5924,13 +5925,13 @@ msgstr "Last name"
 
 #: app/features/contact/components/contact-form.tsx:134
 #: app/features/profile/components/profile-form.tsx:49
-#: app/routes/customer/user/index.tsx:240
+#: app/routes/customer/user/index.tsx:250
 msgid "Last Name"
 msgstr "Last Name"
 
 #: app/features/contact/components/contact-form.tsx:52
 #: app/features/profile/components/profile-form.tsx:16
-#: app/routes/customer/user/index.tsx:180
+#: app/routes/customer/user/index.tsx:190
 msgid "Last name is required"
 msgstr "Last name is required"
 
@@ -5947,7 +5948,7 @@ msgid "Last seen"
 msgstr "Last seen"
 
 #. placeholder {0}: providerMeta.label
-#: app/routes/customer/user/index.tsx:141
+#: app/routes/customer/user/index.tsx:146
 msgid "Last signed in with {0}"
 msgstr "Last signed in with {0}"
 
@@ -5963,7 +5964,7 @@ msgstr "Last updated"
 msgid "Latest"
 msgstr "Latest"
 
-#: app/routes/customer/user/detail/account-risk.tsx:297
+#: app/routes/customer/user/detail/account-risk.tsx:299
 msgid "Latest fraud evaluation for this user"
 msgstr "Latest fraud evaluation for this user"
 
@@ -6068,7 +6069,7 @@ msgstr "Limited to 10,000 organizations. Refine your search to surface others."
 msgid "Limited to 10,000 projects. Refine your search to surface others."
 msgstr "Limited to 10,000 projects. Refine your search to surface others."
 
-#: app/routes/customer/user/index.tsx:305
+#: app/routes/customer/user/index.tsx:315
 msgid "Limited to 10,000 users. Refine your search to surface others."
 msgstr "Limited to 10,000 users. Refine your search to surface others."
 
@@ -6208,8 +6209,8 @@ msgstr "Loading voters…"
 #: app/routes/auth/callback.tsx:77
 #: app/routes/auth/login.tsx:41
 #: app/routes/auth/reauth.tsx:25
-#: app/routes/customer/user/detail/account-risk.tsx:300
-#: app/routes/customer/user/detail/account-risk.tsx:364
+#: app/routes/customer/user/detail/account-risk.tsx:302
+#: app/routes/customer/user/detail/account-risk.tsx:366
 msgid "Loading..."
 msgstr "Loading..."
 
@@ -6228,7 +6229,7 @@ msgstr "Local Time"
 #: app/features/fraud/detail/maxmind-rows.tsx:178
 #: app/features/organization/components/org-account-card.tsx:199
 #: app/features/organization/components/org-needs-attention.tsx:151
-#: app/routes/customer/user/detail/account-risk.tsx:271
+#: app/routes/customer/user/detail/account-risk.tsx:273
 msgid "Location"
 msgstr "Location"
 
@@ -6269,7 +6270,7 @@ msgid "Making a draft in Stripe…"
 msgstr "Making a draft in Stripe…"
 
 #: app/features/user/components/user-identity-card.tsx:213
-#: app/routes/customer/user/index.tsx:70
+#: app/routes/customer/user/index.tsx:75
 msgid "Manage"
 msgstr "Manage"
 
@@ -6285,7 +6286,7 @@ msgstr "Manage organizations"
 msgid "Manage projects"
 msgstr "Manage projects"
 
-#: app/routes/customer/user/detail/account-risk.tsx:360
+#: app/routes/customer/user/detail/account-risk.tsx:362
 msgid "Manage this user's platform access state"
 msgstr "Manage this user's platform access state"
 
@@ -6453,9 +6454,9 @@ msgstr "More than 0, with up to two decimal places, such as 2 or 3.5."
 msgid "Move this billing account to another published Offer. The customer's plan and quota grants update on reconcile."
 msgstr "Move this billing account to another published Offer. The customer's plan and quota grants update on reconcile."
 
-#: app/routes/customer/user/index.tsx:97
-#: app/routes/customer/user/index.tsx:273
-#: app/routes/customer/user/index.tsx:275
+#: app/routes/customer/user/index.tsx:102
+#: app/routes/customer/user/index.tsx:283
+#: app/routes/customer/user/index.tsx:285
 msgid "Move to Pending"
 msgstr "Move to Pending"
 
@@ -6517,8 +6518,8 @@ msgstr "My Profile"
 #: app/routes/customer/resource/index.tsx:319
 #: app/routes/customer/resource/index.tsx:395
 #: app/routes/customer/user/detail/organization.tsx:34
-#: app/routes/customer/user/index.tsx:107
-#: app/routes/customer/user/index.tsx:311
+#: app/routes/customer/user/index.tsx:112
+#: app/routes/customer/user/index.tsx:321
 #: app/routes/marketing/contact-group/detail/member.tsx:181
 #: app/routes/marketing/contact-group/index.tsx:64
 #: app/routes/marketing/contact-group/index.tsx:230
@@ -6937,7 +6938,7 @@ msgstr "No feedback sent yet."
 msgid "No fees yet."
 msgstr "No fees yet."
 
-#: app/routes/customer/user/detail/account-risk.tsx:346
+#: app/routes/customer/user/detail/account-risk.tsx:348
 msgid "No fraud evaluations found for this user."
 msgstr "No fraud evaluations found for this user."
 
@@ -7110,7 +7111,7 @@ msgstr "No pending approval requests."
 msgid "No pending approvals, fraud reviews, or quota limits need attention."
 msgstr "No pending approvals, fraud reviews, or quota limits need attention."
 
-#: app/routes/customer/user/detail/account-risk.tsx:453
+#: app/routes/customer/user/detail/account-risk.tsx:455
 msgid "No platform access record exists for this user yet."
 msgstr "No platform access record exists for this user yet."
 
@@ -7295,7 +7296,7 @@ msgstr "No usage recorded this cycle"
 msgid "No usage to display"
 msgstr "No usage to display"
 
-#: app/routes/customer/user/index.tsx:307
+#: app/routes/customer/user/index.tsx:317
 msgid "No users found."
 msgstr "No users found."
 
@@ -8118,7 +8119,7 @@ msgstr "Passing"
 msgid "Passive Health Checks"
 msgstr "Passive Health Checks"
 
-#: app/routes/customer/user/detail/account-risk.tsx:463
+#: app/routes/customer/user/detail/account-risk.tsx:465
 msgid "Passkey Recovery"
 msgstr "Passkey Recovery"
 
@@ -8343,7 +8344,7 @@ msgstr "Permanently delete this organization and all associated data"
 msgid "Permanently delete this project and all associated data"
 msgstr "Permanently delete this project and all associated data"
 
-#: app/routes/customer/user/detail/account-risk.tsx:515
+#: app/routes/customer/user/detail/account-risk.tsx:518
 msgid "Permanently delete this user and all associated data"
 msgstr "Permanently delete this user and all associated data"
 
@@ -8417,7 +8418,7 @@ msgstr "Pick a usage price."
 msgid "Pick an end date."
 msgstr "Pick an end date."
 
-#: app/routes/customer/user/index.tsx:253
+#: app/routes/customer/user/index.tsx:263
 msgid "Pick date and time Test"
 msgstr "Pick date and time Test"
 
@@ -8485,7 +8486,7 @@ msgstr "Platform access is {state}"
 msgid "Platform access set to {state}"
 msgstr "Platform access set to {state}"
 
-#: app/routes/customer/user/detail/account-risk.tsx:371
+#: app/routes/customer/user/detail/account-risk.tsx:373
 msgid "Platform Access State"
 msgstr "Platform Access State"
 
@@ -9016,7 +9017,7 @@ msgstr "Ready"
 #: app/features/project/components/project-suspension-card.tsx:90
 #: app/features/service-catalog/components/conditions-card.tsx:39
 #: app/features/user/components/user-recovery-link-dialog.tsx:68
-#: app/routes/customer/user/detail/account-risk.tsx:443
+#: app/routes/customer/user/detail/account-risk.tsx:445
 msgid "Reason"
 msgstr "Reason"
 
@@ -9030,7 +9031,7 @@ msgstr "Reason (internal)"
 msgid "Reason for rejection"
 msgstr "Reason for rejection"
 
-#: app/routes/customer/user/detail/account-risk.tsx:406
+#: app/routes/customer/user/detail/account-risk.tsx:408
 msgid "Reason for setting access to {pendingState}"
 msgstr "Reason for setting access to {pendingState}"
 
@@ -9125,7 +9126,7 @@ msgstr "Reinstate authority"
 #: app/features/feedback/components/submission-review.tsx:168
 #: app/features/feedback/components/submission-review.tsx:611
 #: app/features/user/components/user-reject-dialog.tsx:29
-#: app/routes/customer/user/index.tsx:90
+#: app/routes/customer/user/index.tsx:95
 msgid "Reject"
 msgstr "Reject"
 
@@ -9498,15 +9499,15 @@ msgstr "Say what it's for."
 msgid "Say why the line isn't taxable."
 msgstr "Say why the line isn't taxable."
 
-#: app/routes/customer/user/index.tsx:250
+#: app/routes/customer/user/index.tsx:260
 msgid "Schedule At"
 msgstr "Schedule At"
 
-#: app/routes/customer/user/index.tsx:193
+#: app/routes/customer/user/index.tsx:203
 msgid "Schedule date and time is required"
 msgstr "Schedule date and time is required"
 
-#: app/routes/customer/user/index.tsx:247
+#: app/routes/customer/user/index.tsx:257
 msgid "Schedule invitation to be sent at specific time"
 msgstr "Schedule invitation to be sent at specific time"
 
@@ -9520,7 +9521,7 @@ msgstr "Scheduled"
 #: app/features/fraud/detail/evaluation-sections.tsx:698
 #: app/routes/customer/fraud/index.tsx:142
 #: app/routes/customer/fraud/index.tsx:283
-#: app/routes/customer/user/detail/account-risk.tsx:311
+#: app/routes/customer/user/detail/account-risk.tsx:313
 msgid "Score"
 msgstr "Score"
 
@@ -9764,7 +9765,7 @@ msgstr "Search users, organizations, and projects"
 msgid "Search users, organizations, projects, domains…"
 msgstr "Search users, organizations, projects, domains…"
 
-#: app/routes/customer/user/index.tsx:306
+#: app/routes/customer/user/index.tsx:316
 msgid "Search users..."
 msgstr "Search users..."
 
@@ -9851,7 +9852,7 @@ msgstr "Select a user to run a fraud evaluation against the current policy."
 msgid "Select contact group..."
 msgstr "Select contact group..."
 
-#: app/routes/customer/user/detail/account-risk.tsx:389
+#: app/routes/customer/user/detail/account-risk.tsx:391
 msgid "Select state"
 msgstr "Select state"
 
@@ -9889,7 +9890,7 @@ msgid "Send link"
 msgstr "Send link"
 
 #: app/features/user/components/user-recovery-link-dialog.tsx:56
-#: app/routes/customer/user/detail/account-risk.tsx:491
+#: app/routes/customer/user/detail/account-risk.tsx:493
 msgid "Send passkey recovery link"
 msgstr "Send passkey recovery link"
 
@@ -11687,16 +11688,12 @@ msgstr "Used up"
 #: app/features/fraud/detail/evaluation-sections.tsx:737
 #: app/routes/customer/fraud/index.tsx:110
 #: app/routes/customer/fraud/index.tsx:263
-#: app/routes/customer/user/detail/account-risk.tsx:201
+#: app/routes/customer/user/detail/account-risk.tsx:203
 #: app/routes/marketing/contact-group/detail/member.tsx:107
 msgid "User"
 msgstr "User"
 
-#: app/routes/customer/user/detail/account-risk.tsx:122
-msgid "User deleted successfully"
-msgstr "User deleted successfully"
-
-#: app/routes/customer/user/index.tsx:231
+#: app/routes/customer/user/index.tsx:241
 msgid "User invited successfully"
 msgstr "User invited successfully"
 
@@ -11707,7 +11704,7 @@ msgstr "User Type"
 #: app/components/app-search/search-results.tsx:203
 #: app/components/app-search/use-app-search.ts:37
 #: app/routes/customer/breadcrumb-switchers.tsx:14
-#: app/routes/customer/user/index.tsx:36
+#: app/routes/customer/user/index.tsx:37
 #: app/routes/customer/user/layout.tsx:8
 msgid "Users"
 msgstr "Users"
@@ -11766,7 +11763,7 @@ msgstr "View contact groups"
 msgid "View evaluation"
 msgstr "View evaluation"
 
-#: app/routes/customer/user/detail/account-risk.tsx:341
+#: app/routes/customer/user/detail/account-risk.tsx:343
 msgid "View Evaluation"
 msgstr "View Evaluation"
 
@@ -11775,7 +11772,7 @@ msgstr "View Evaluation"
 msgid "View in Cloud Portal"
 msgstr "View in Cloud Portal"
 
-#: app/routes/customer/user/detail/account-risk.tsx:190
+#: app/routes/customer/user/detail/account-risk.tsx:192
 msgid "View in Sentry"
 msgstr "View in Sentry"
 
@@ -11795,7 +11792,7 @@ msgstr "View organization"
 msgid "View Raw Results"
 msgstr "View Raw Results"
 
-#: app/routes/customer/user/detail/account-risk.tsx:478
+#: app/routes/customer/user/detail/account-risk.tsx:480
 msgid "View sent links"
 msgstr "View sent links"
 
