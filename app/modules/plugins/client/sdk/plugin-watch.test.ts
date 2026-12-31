@@ -8,8 +8,11 @@ import {
   WATCH_HEALTHY_AFTER_MS,
   watchPath,
 } from './plugin-watch';
-import type { PluginSessionListener, PluginSessionEventType } from './staff-sdk.types';
-import type { PluginWatchEvent } from '@datum-cloud/portal-plugin-sdk';
+import type {
+  PluginSessionEventType,
+  PluginSessionListener,
+  PluginWatchEvent,
+} from '@datum-cloud/portal-plugin-sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('resourceListPath', () => {

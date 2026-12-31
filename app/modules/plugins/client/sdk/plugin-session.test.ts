@@ -1,5 +1,6 @@
 import { createSessionCheck, PluginSessionMonitor, sessionCheckEvent } from './plugin-session';
-import { PLUGIN_SESSION_EVENT, type PluginSessionEvent } from './staff-sdk.types';
+import { PLUGIN_SESSION_EVENT } from './staff-sdk.types';
+import type { PluginSessionEvent } from '@datum-cloud/portal-plugin-sdk';
 import { describe, expect, it, vi } from 'vitest';
 
 class FakeTarget extends EventTarget {

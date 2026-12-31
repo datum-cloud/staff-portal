@@ -1,8 +1,7 @@
 /**
  * Pure mappings from host data to the SDK's identity shapes.
  */
-import type { PluginViewer } from './staff-sdk.types';
-import type { PluginProjectContextValue } from '@datum-cloud/portal-plugin-sdk';
+import type { PluginProjectContextValue, PluginViewer } from '@datum-cloud/portal-plugin-sdk';
 
 interface ObjectLike {
   metadata?: { name?: string; annotations?: Record<string, string> };

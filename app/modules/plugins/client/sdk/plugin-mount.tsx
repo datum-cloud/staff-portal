@@ -4,7 +4,7 @@
  * scope `usePluginFetch`, `useProjectContext` and `usePluginMount`.
  */
 import { getPluginSessionMonitor } from './plugin-session';
-import type { PluginMount, PluginMountScope } from './staff-sdk.types';
+import type { PluginMount, PluginMountScope } from '@datum-cloud/portal-plugin-sdk';
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 
