@@ -1,4 +1,9 @@
-import { searchAllQuery } from './search.api';
+import {
+  searchAllQuery,
+  searchDnsZonesListQuery,
+  searchDomainsListQuery,
+  searchEdgesListQuery,
+} from './search.api';
 import { userSummariesOp } from '@/resources/gql/search.gql';
 import { createSearchMiloapisComV1Alpha1ResourceSearchQuery } from '@openapi/search.miloapis.com/v1alpha1';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -71,5 +76,36 @@ describe('searchAllQuery', () => {
 
     expect(results.users).toHaveLength(1);
     expect(results.users[0].resource.spec).toBeUndefined();
+  });
+});
+
+describe('resource list searches', () => {
+  const page = (cursor?: string) =>
+    ({ data: { data: { status: { results: [], continue: cursor } } } }) as never;
+
+  it.each([
+    ['load balancers', searchEdgesListQuery],
+    ['DNS zones', searchDnsZonesListQuery],
+    ['domains', searchDomainsListQuery],
+  ])('passes the signal to every page of %s', async (_name, searchList) => {
+    const { signal } = new AbortController();
+    search.mockResolvedValueOnce(page('next')).mockResolvedValueOnce(page());
+
+    await searchList('ana', signal);
+
+    expect(search.mock.calls.map(([options]) => options.signal)).toEqual([signal, signal]);
+  });
+
+  it('loads no more pages once cancelled', async () => {
+    const controller = new AbortController();
+    search.mockImplementation(async () => {
+      controller.abort();
+      return page('next');
+    });
+
+    await expect(searchEdgesListQuery('ana', controller.signal)).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    expect(search).toHaveBeenCalledOnce();
   });
 });

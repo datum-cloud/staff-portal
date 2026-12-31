@@ -30,7 +30,7 @@ export default function Page() {
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['dns-zones', 'search-list', debouncedSearch],
-    queryFn: () => searchDnsZonesListQuery(debouncedSearch),
+    queryFn: ({ signal }) => searchDnsZonesListQuery(debouncedSearch, signal),
     staleTime: 30_000,
     placeholderData: keepPreviousData,
   });
