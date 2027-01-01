@@ -7,7 +7,7 @@ import type { PublicEnv } from '@/hooks';
 import { GraphQLProvider } from '@/modules/graphql/provider';
 import { loadCatalog, useLocale } from '@/modules/i18n/lingui';
 import { linguiServer } from '@/modules/i18n/lingui.server';
-import { queryClient } from '@/modules/tanstack/query';
+import { getQueryClient } from '@/modules/tanstack/query';
 import { useNonce } from '@/providers/nonce.provider';
 import styles from '@/styles/root.css?url';
 import { env } from '@/utils/config/env.server';
@@ -24,7 +24,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import type { SSRData } from '@urql/core';
 import clsx from 'clsx';
 import { NuqsAdapter } from 'nuqs/adapters/react-router/v8';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   data,
   isRouteErrorResponse,
@@ -159,6 +159,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
 export default function AppWithProviders() {
   const navigation = useNavigation();
   const matches = useMatches();
+  // One per request on the server, one per page in the browser.
+  const [queryClient] = useState(getQueryClient);
 
   const urqlState = useMemo<SSRData>(() => {
     return matches.reduce<SSRData>((acc, match) => {
