@@ -161,7 +161,8 @@ export const usageRowsFromOffer = (
   offer: ComMiloapisBillingV1Alpha1Offer | null | undefined
 ): UsageRow[] => {
   const snapshots = snapshotByName(offer);
-  const refs = offer?.spec?.servicePricingRefs ?? [];
+  // A child service's line is its master fee's overage, not the meter's usage.
+  const refs = (offer?.spec?.servicePricingRefs ?? []).filter((ref) => !ref.parentKey);
   return options.map((option) => {
     const listNames = new Set(option.pricings.map((p) => p.metadata?.name ?? ''));
     const newest = option.pricings[0];
@@ -207,7 +208,8 @@ export const usageRowsFromOffer = (
  * longer on the price list (deleted, or being deleted), or a second pricing
  * for a meter a row already shows. An amendment keeps them as they are, so
  * the contract doesn't silently stop billing them. `rows` are the ones
- * usageRowsFromOffer built from the same offer.
+ * usageRowsFromOffer built from the same offer. A fee's overage is the
+ * fee's, so it's left out (see contract-overage.ts).
  */
 export const unclaimedUsageRefs = (
   rows: UsageRow[],
@@ -220,7 +222,10 @@ export const unclaimedUsageRefs = (
   );
   const snapshots = snapshotByName(offer);
   return (offer?.spec?.servicePricingRefs ?? []).filter(
-    (ref) => snapshots.get(ref.name)?.spec?.chargeType === 'Usage' && !claimed.has(ref.name)
+    (ref) =>
+      !ref.parentKey &&
+      snapshots.get(ref.name)?.spec?.chargeType === 'Usage' &&
+      !claimed.has(ref.name)
   );
 };
 

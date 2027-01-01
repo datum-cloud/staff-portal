@@ -39,6 +39,7 @@ import {
   toPricingAmount,
   nextBillingDate,
   lineKeyFor,
+  overageKey,
   type ContractFee,
 } from './contract';
 import type {
@@ -921,5 +922,109 @@ describe('service keys', () => {
       ]
     );
     expect(getContractFees(draft)[0].key).toBe('rack-v1');
+  });
+});
+
+describe('a fee’s overage on the Offer', () => {
+  const power = (overage: { name: string; key?: string; discount?: number }) => ({
+    name: 'contract-acme-20261230000000-fee-1',
+    chargeType: 'Recurring' as const,
+    quantity: 10,
+    overage,
+  });
+
+  it('follows its fee as a Usage line, with the fee’s key as its parent', () => {
+    const plan = contractOfferPlan({
+      namespace: 'milo-system',
+      fees: [
+        power({ name: 'power-overage-v1', discount: 5 }),
+        { name: 'rack', chargeType: 'Recurring' },
+      ],
+      usageRefs: [],
+    });
+    expect(plan).toEqual({
+      chargeTypes: ['Recurring', 'Usage'],
+      servicePricingRefs: [
+        { name: 'contract-acme-20261230000000-fee-1', namespace: 'milo-system', quantity: 10 },
+        {
+          name: 'power-overage-v1',
+          namespace: 'milo-system',
+          key: 'contract-acme-20261230000000-fee-1-overage',
+          parentKey: 'contract-acme-20261230000000-fee-1',
+          discount: { percentage: 5 },
+        },
+        { name: 'rack', namespace: 'milo-system' },
+      ],
+    });
+  });
+
+  it('keeps its key, under the key its fee keeps', () => {
+    const { servicePricingRefs } = contractOfferPlan({
+      namespace: 'milo-system',
+      fees: [
+        {
+          ...power({ name: 'contract-acme-2-usage-1', key: 'committed-power-overage' }),
+          key: 'committed-power',
+        },
+      ],
+      usageRefs: [],
+    });
+    expect(servicePricingRefs[1]).toEqual({
+      name: 'contract-acme-2-usage-1',
+      namespace: 'milo-system',
+      key: 'committed-power-overage',
+      parentKey: 'committed-power',
+    });
+  });
+
+  it('is under the key of a fee at a location', () => {
+    const { servicePricingRefs } = contractOfferPlan({
+      namespace: 'milo-system',
+      fees: [{ name: 'power', chargeType: 'Recurring', location: 'dfw', overage: { name: 'po' } }],
+      usageRefs: [],
+    });
+    expect(servicePricingRefs[1]).toMatchObject({
+      key: 'power-dfw-overage',
+      parentKey: 'power-dfw',
+    });
+  });
+
+  it('isn’t on a one-time fee', () => {
+    const plan = contractOfferPlan({
+      namespace: 'milo-system',
+      fees: [{ name: 'install', chargeType: 'OneTime', overage: { name: 'po' } }],
+      usageRefs: [],
+    });
+    expect(plan.chargeTypes).toEqual(['OneTime']);
+    expect(plan.servicePricingRefs).toHaveLength(1);
+  });
+
+  it('gets a key no other line has, that billing takes', () => {
+    expect(overageKey('power', new Set())).toBe('power-overage');
+    expect(overageKey('power', new Set(['power-overage', 'power-overage-2']))).toBe(
+      'power-overage-3'
+    );
+    const long = `contract-${'a'.repeat(30)}-20261230000000-fee-12`;
+    const key = overageKey(long, new Set());
+    expect(key.length).toBeLessThanOrEqual(63);
+    expect(key).toMatch(/^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/);
+    expect(key.endsWith('-overage')).toBe(true);
+    expect(overageKey(long, new Set([key])).length).toBeLessThanOrEqual(63);
+  });
+
+  it('is read back from a draft with its parent', () => {
+    const draft = withDraftSnapshot(
+      {
+        metadata: { name: 'draft' },
+        spec: {
+          servicePricingRefs: [{ name: 'po', key: 'power-overage', parentKey: 'power' }],
+        },
+      } as never,
+      [{ metadata: { name: 'po' }, spec: { chargeType: 'Usage', currency: 'USD' } } as never]
+    );
+    expect(draft.spec?.servicePricings?.[0]).toMatchObject({
+      key: 'power-overage',
+      parentKey: 'power',
+    });
   });
 });

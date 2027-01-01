@@ -82,6 +82,39 @@ describe('summaryFees', () => {
   });
 });
 
+describe('a fee’s overage in the summary', () => {
+  const overage = { selected: true, pricingName: 'power-overage-v1', rate: '', discount: '' };
+  const options = [
+    { name: 'power-overage-v1', label: 'Power overage', pricingUnit: 'kW', rate: '150' },
+  ];
+
+  it('reads under its fee, at the list rate or the customer’s', () => {
+    const fees = summaryFees(
+      [own({ chargeType: 'Recurring', quantity: '10', pricingUnit: 'kW', overage })],
+      [listRow('power-v1', { quantity: '4', overage: { ...overage, rate: '125.5' } })],
+      [option('power-v1', 'Recurring')],
+      options
+    );
+    expect(fees.map((fee) => fee.overageText)).toEqual([
+      'Overage above 10 kW at $150.00/kW',
+      'Overage above 4 kW at $125.50/kW',
+    ]);
+  });
+
+  it('leaves out overage that was removed, and a one-time fee’s', () => {
+    const fees = summaryFees(
+      [
+        own({ chargeType: 'Recurring', overage: { ...overage, selected: false } }),
+        own({ chargeType: 'OneTime', overage }),
+      ],
+      [],
+      [],
+      options
+    );
+    expect(fees.map((fee) => fee.overageText)).toEqual([undefined, undefined]);
+  });
+});
+
 describe('supplyDateText', () => {
   it('reads as a day or a span of days', () => {
     expect(supplyDateText({ start: '2027-03-03', end: '2027-03-03' })).toBe(

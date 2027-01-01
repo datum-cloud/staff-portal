@@ -53,17 +53,35 @@ const draft = {
   },
 };
 
-const mountCard = (invoicedByBilling = true, { keepsOfferChange = true } = {}) => {
+const rackPreview = {
+  total: '1000.00',
+  tax: '82.50',
+  totalWithTax: '1082.50',
+  lines: [
+    {
+      description: 'Colocation Rack · Dallas',
+      amount: '1000.00',
+      tax: '82.50',
+      period: { start: '2027-01-10T00:00:00Z', end: '2027-02-09T23:59:59Z' },
+    },
+  ],
+};
+
+const mountCard = (
+  invoicedByBilling = true,
+  {
+    keepsOfferChange = true,
+    offer = draft as unknown,
+    pricings = [{ metadata: { name: 'rack-v2' }, spec: rack }] as unknown[],
+    preview = rackPreview as Record<string, unknown>,
+  } = {}
+) => {
   cy.viewport(900, 900);
-  cy.intercept('GET', '**/offers?*', ok({ items: [draft] }));
+  cy.intercept('GET', '**/offers?*', ok({ items: [offer] }));
   cy.intercept('GET', '**/services*', ok({ items: [] }));
   cy.intercept('GET', '**/billingentitlements*', ok({ items: [entitlement(invoicedByBilling)] }));
   cy.intercept('GET', '**/offers/payg-v7*', ok({ metadata: { name: 'payg-v7' }, spec: {} }));
-  cy.intercept(
-    'GET',
-    '**/servicepricings*',
-    ok({ items: [{ metadata: { name: 'rack-v2' }, spec: rack }] })
-  );
+  cy.intercept('GET', '**/servicepricings*', ok({ items: pricings }));
   // The API server returns what it stored. A billing version that can't
   // preview a change of offer drops the field.
   cy.intercept('POST', '**/invoicerequests*', (req) => {
@@ -79,17 +97,7 @@ const mountCard = (invoicedByBilling = true, { keepsOfferChange = true } = {}) =
       status: {
         phase: 'Succeeded',
         currencyCode: 'USD',
-        total: '1000.00',
-        tax: '82.50',
-        totalWithTax: '1082.50',
-        lines: [
-          {
-            description: 'Colocation Rack · Dallas',
-            amount: '1000.00',
-            tax: '82.50',
-            period: { start: '2027-01-10T00:00:00Z', end: '2027-02-09T23:59:59Z' },
-          },
-        ],
+        ...preview,
         conditions: [
           { type: 'Completed', status: 'True', message: 'The invoice of 2027-01-01 as it stands' },
         ],
@@ -155,5 +163,77 @@ describe('previewing a draft offer', () => {
     mountCard(false);
     cy.contains('Colocation Rack').should('be.visible');
     cy.contains('Preview next invoice').should('not.exist');
+  });
+
+  it('shows a fee’s overage under the fee, on the draft and its preview', () => {
+    const power = {
+      chargeType: 'Recurring',
+      interval: 'monthly',
+      currency: 'USD',
+      displayName: 'Committed power',
+      amount: '200.00',
+      pricingUnit: 'kW',
+    };
+    const overage = {
+      chargeType: 'Usage',
+      currency: 'USD',
+      displayName: 'Power overage',
+      metric: 'colo.example.com/power-peak-kw',
+      pricingUnit: 'kW',
+      rates: [{ flat: '150' }],
+    };
+    const withOverage = {
+      ...draft,
+      spec: {
+        launchStage: 'Draft',
+        chargeTypes: ['Recurring', 'Usage'],
+        servicePricingRefs: [
+          { name: 'power-v1', namespace: 'milo-system', quantity: 10 },
+          {
+            name: 'power-overage-v1',
+            namespace: 'milo-system',
+            key: 'power-v1-overage',
+            parentKey: 'power-v1',
+          },
+        ],
+      },
+    };
+    const line = (description: string, amount: string) => ({
+      description,
+      amount,
+      period: { start: '2027-01-01T00:00:00Z', end: '2027-01-31T23:59:59Z' },
+    });
+    const lines = [
+      line('Committed power', '2000.00'),
+      line('Power overage, above 10 kW committed', '300.00'),
+    ];
+    mountCard(true, {
+      offer: withOverage,
+      pricings: [
+        { metadata: { name: 'power-v1' }, spec: power },
+        { metadata: { name: 'power-overage-v1' }, spec: overage },
+      ],
+      preview: {
+        total: '2300.00',
+        lines,
+        invoiceLines: [
+          { ...lines[0], source: 'Service', serviceKey: 'power-v1' },
+          {
+            ...lines[1],
+            source: 'Usage',
+            serviceKey: 'power-v1-overage',
+            parentKey: 'power-v1',
+          },
+        ],
+      },
+    });
+    cy.contains('Overage above 10 kW at $150.00/kW').should('be.visible');
+    cy.contains('own rates').should('not.exist');
+    cy.contains('button', 'Preview next invoice').click();
+    cy.contains('li', 'Power overage, above 10 kW committed').should(
+      'have.attr',
+      'data-child-line'
+    );
+    cy.contains('li', 'Committed power').should('not.have.attr', 'data-child-line');
   });
 });

@@ -161,7 +161,7 @@ const status = (more: Partial<LedgerStatus> = {}): LedgerStatus =>
 
 const ok = (data: unknown) => ({ statusCode: 200, body: { code: 'OK', path: '/x', data } });
 
-const mount = (ledger: LedgerStatus | null, search = '') => {
+const mount = (ledger: LedgerStatus | null, search = '', more: Invoice[] = []) => {
   cy.intercept(
     'GET',
     '**/namespaces/organization-halcyon/billingaccountledgers/halcyon*',
@@ -172,7 +172,7 @@ const mount = (ledger: LedgerStatus | null, search = '') => {
   cy.intercept(
     'GET',
     '**/namespaces/organization-halcyon/invoices?*',
-    ok({ items: invoices, metadata: {} })
+    ok({ items: [...invoices, ...more], metadata: {} })
   );
   cy.mount(
     <NuqsTestingAdapter searchParams={search} hasMemory>
@@ -252,6 +252,37 @@ describe('BillingAccountLedgerPage', () => {
     cy.get('[role=dialog]')
       .should('contain', 'Invoice 1042-0001')
       .and('contain', "weren't recorded");
+  });
+
+  it('shows a fee’s overage under the fee on an invoice billing built', () => {
+    const period = { start: '2026-11-01T00:00:00Z', end: '2026-11-30T23:59:59Z' };
+    const lines = [
+      { description: 'Committed power', amount: '2000.00' },
+      { description: 'Power overage, above 10 kW committed', amount: '300.00' },
+      { description: 'Remote hands', amount: '50.00' },
+    ];
+    const built = invoice('halcyon-dec', '1042-0004', {
+      phase: 'Open',
+      total: '2350.00',
+      lines: lines.map((line, index) => ({ ...line, key: `line-${index}`, period })),
+    });
+    built.spec = {
+      ...built.spec,
+      lines: [
+        { ...lines[0], source: 'Service', serviceKey: 'power' },
+        { ...lines[1], source: 'Usage', serviceKey: 'power-overage', parentKey: 'power' },
+        { ...lines[2], source: 'Staff' },
+      ],
+    } as NonNullable<Invoice['spec']>;
+    mount(status(), '?invoice=halcyon-dec', [built]);
+    cy.get('[role=dialog]').within(() => {
+      cy.contains('li', 'Power overage, above 10 kW committed').should(
+        'have.attr',
+        'data-child-line'
+      );
+      cy.contains('li', 'Committed power').should('not.have.attr', 'data-child-line');
+      cy.contains('li', 'Remote hands').should('not.have.attr', 'data-child-line');
+    });
   });
 
   it("says when it doesn't add up, and when there's more than it lists", () => {

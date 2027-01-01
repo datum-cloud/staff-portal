@@ -597,3 +597,44 @@ describe('another of the same list fee', () => {
     ]);
   });
 });
+
+describe('a list fee’s overage', () => {
+  const overage = { selected: true, pricingName: 'compute-vcpu-v1', rate: '', discount: '' };
+
+  it('is read from the offer by the fee’s key', () => {
+    const current = offer(
+      [{ name: 'cross-connect-v1' }, { name: 'compute-vcpu-v1' }],
+      [
+        { name: 'cross-connect-v1', spec: crossConnect },
+        {
+          name: 'compute-vcpu-v1',
+          key: 'cross-connect-v1-overage',
+          parentKey: 'cross-connect-v1',
+          spec: pricings[4].spec as Spec,
+        } as never,
+      ]
+    );
+    const rows = listFeeRowsFromOffer(options, current);
+    const crossConnectRow = rows.find((r) => r.name === 'cross-connect-v1');
+    const installRow = rows.find((r) => r.name === 'rack-install-v1');
+    expect(crossConnectRow?.overage).toEqual({
+      ...overage,
+      currentKey: 'cross-connect-v1-overage',
+    });
+    expect(installRow?.overage).toBeUndefined();
+  });
+
+  it('goes with a ticked recurring fee, not a removed one or a one-time fee', () => {
+    const plan = buildListFeePlan(
+      [row('cross-connect-v1', { overage }), row('rack-install-v1', { overage })],
+      options
+    );
+    expect(plan.map((fee) => fee.overage)).toEqual([overage, undefined]);
+    expect(
+      buildListFeePlan(
+        [row('cross-connect-v1', { overage: { ...overage, selected: false } })],
+        options
+      )[0].overage
+    ).toBeUndefined();
+  });
+});

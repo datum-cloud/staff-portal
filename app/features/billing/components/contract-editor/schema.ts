@@ -128,6 +128,21 @@ const usageRowSchema = z.object({
   currentPricing: z.string().optional(),
 });
 
+/**
+ * A recurring fee's overage: usage above its quantity, billed at a usage
+ * price in its unit (see contract-overage.ts). Unset or unticked for none.
+ * Kept on any other row, and ignored.
+ */
+const overageSchema = z.object({
+  selected: z.boolean(),
+  pricingName: z.string(),
+  // The customer's flat rate per unit; empty for the list rate.
+  rate: z.string(),
+  discount: z.string(),
+  currentPricing: z.string().optional(),
+  currentKey: z.string().optional(),
+});
+
 /** When a recurring fee is invoiced: a term of the contract, on the Offer's reference. */
 const billingTimingSchema = z.enum(['InAdvance', 'InArrears']);
 
@@ -168,6 +183,7 @@ const listFeeRowSchema = z.object({
   periods: z.string(),
   ...supplyDateFields,
   ...serviceDatesFields,
+  overage: overageSchema.optional(),
   currentPricing: z.string().optional(),
   currentKey: z.string().optional(),
 });
@@ -192,7 +208,9 @@ export const buildContractSchema = (
     problem: (from: Date) => 'past' | 'too-far' | null;
   },
   /** List fees priced per contract, which need the customer's own amount. */
-  pricedPerContract: ReadonlySet<string> = new Set()
+  pricedPerContract: ReadonlySet<string> = new Set(),
+  /** The unit of each usage price overage can be billed at, by its name. */
+  overageUnits: ReadonlyMap<string, string> = new Map()
 ) =>
   z
     .object({
@@ -245,6 +263,7 @@ export const buildContractSchema = (
           // where that's supplied, which a change to it keeps.
           existingFee: z.string().optional(),
           location: z.string().optional(),
+          overage: overageSchema.optional(),
         })
       ),
       usage: z.array(usageRowSchema),
@@ -331,6 +350,36 @@ export const buildContractSchema = (
           );
         }
       });
+      // Billing takes a child at one flat rate, in its master's unit.
+      const checkOverage = (
+        path: ['fees' | 'listFees', number],
+        overage: z.infer<typeof overageSchema> | undefined,
+        // The fee's unit; null for a list fee, whose options are all in its unit.
+        unit: string | null
+      ) => {
+        if (!overage?.selected) return;
+        const priced = overageUnits.get(overage.pricingName);
+        if (priced === undefined) {
+          issue([...path, 'overage', 'pricingName'], t`Pick a usage price.`);
+        } else if (unit !== null && priced !== unit.trim()) {
+          issue(
+            [...path, 'overage', 'pricingName'],
+            t`It's priced per ${priced}, so the fee has to be per ${priced} too.`
+          );
+        }
+        const rate = overage.rate.trim();
+        if (rate && !RATE_AMOUNT_PATTERN.test(rate)) {
+          issue([...path, 'overage', 'rate'], t`A rate, such as 150.00.`);
+        }
+      };
+      values.fees.forEach((fee, index) => {
+        if (fee.chargeType === 'Recurring') {
+          checkOverage(['fees', index], fee.overage, fee.pricingUnit);
+        }
+      });
+      values.listFees.forEach((row, index) => {
+        if (row.selected) checkOverage(['listFees', index], row.overage, null);
+      });
       values.usage.forEach((row, index) => {
         if (!row.selected) return;
         const discount = row.discount.trim();
@@ -397,6 +446,7 @@ export const toListFeeRowValues = (row: ListFeeRow): ListFeeRowValues => ({
   renewsOn: row.renewsOn,
   firstPeriodDate: row.firstPeriodDate,
   lastDay: row.lastDay,
+  ...(row.overage ? { overage: row.overage } : {}),
   currentPricing: row.currentPricing,
   currentKey: row.currentKey,
 });

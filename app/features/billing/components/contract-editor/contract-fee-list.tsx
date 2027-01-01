@@ -10,6 +10,7 @@ import {
 import { unsetServiceDates } from '../../lib/service-dates';
 import { periodsText, periodUnitText } from '../contract-fee-text';
 import { FeeIntervalSelect } from './fee-interval-select';
+import { AddOverageButton, FeeOverage } from './fee-overage';
 import { useServiceDates } from './fee-service-dates';
 import { FeeItemOptions } from './fee-supply-date';
 import { NO_SERVICE, type ContractFeeRow, type ContractFormValues } from './schema';
@@ -45,8 +46,8 @@ export type ServiceOption = { serviceName: string; label: string };
  * amount and how many, one-time or recurring, optionally what the amount is
  * per, its SKU and tax code, and the service it's for, if any. A recurring fee is charged every
  * month, quarter or year, and billed in advance or in arrears. A one-time
- * fee can have a supply date under its item options. Each fee is its own
- * pricing and invoice line. Fees from the price list are picked in the
+ * fee can have a supply date under its item options, and a recurring one
+ * overage above its quantity. Each fee is its own pricing and invoice line. Fees from the price list are picked in the
  * price list.
  */
 export function ContractFeeList({
@@ -246,6 +247,20 @@ export function ContractFeeList({
                     chargeType={fees[index]?.chargeType ?? 'Recurring'}
                     contractStartsAt={contractStartsAt}
                   />
+                ) : null}
+                {fees[index]?.chargeType === 'Recurring' ? (
+                  <>
+                    <AddOverageButton
+                      prefix={`fees.${index}.`}
+                      pricingUnit={fees[index]?.pricingUnit}
+                      className="self-start"
+                    />
+                    <FeeOverage
+                      prefix={`fees.${index}.`}
+                      pricingUnit={fees[index]?.pricingUnit}
+                      quantity={fees[index]?.quantity}
+                    />
+                  </>
                 ) : null}
               </div>
             ))}

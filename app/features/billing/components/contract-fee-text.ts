@@ -137,3 +137,17 @@ export const recurringPerTexts = (totals: Partial<Record<FeeInterval, string>>):
     totals.quarterly ? t`${totals.quarterly} per quarter` : null,
     totals.annual ? t`${totals.annual} per year` : null,
   ].filter((part): part is string => Boolean(part));
+
+/**
+ * A fee's overage, e.g. "Overage above 10 kW at $150.00/kW", with its
+ * discount when it has one: ", less 10%". `rate` is already formatted.
+ */
+export const overageText = (
+  quantity: number,
+  unit: string,
+  rate: string,
+  discount?: number
+): string => {
+  const text = t`Overage above ${quantity} ${unit} at ${rate}/${unit}`;
+  return discount ? t`${text}, less ${discount}%` : text;
+};

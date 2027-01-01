@@ -329,6 +329,74 @@ describe('publishCustomOffer', () => {
   });
 });
 
+describe('a fee’s overage', () => {
+  const power = (overage: NonNullable<CreateContractOfferInput['fees'][number]['overage']>) => ({
+    ...offer,
+    fees: [
+      {
+        label: 'Committed power',
+        chargeType: 'Recurring' as const,
+        amount: '200',
+        quantity: 10,
+        pricingUnit: 'kW',
+        overage,
+      },
+    ],
+    usage: {
+      refs: [ref(''), ref('compute-vcpu-v1')],
+      create: [
+        { index: 0, basedOn: 'egress-v1', spec: { chargeType: 'Usage' as const, currency: 'USD' } },
+      ],
+    },
+  });
+  const refs = () =>
+    vi.mocked(createBillingMiloapisComV1Alpha1Offer).mock.calls[0]?.[0].body.spec
+      ?.servicePricingRefs ?? [];
+
+  it('creates the customer’s own rate after the usage pricings, and puts it under its fee', async () => {
+    await publishCustomOffer({
+      orgName: ORG,
+      accountName: ACCOUNT,
+      entitlementName: 'acme-ops-default',
+      offer: power({
+        spec: { chargeType: 'Usage', currency: 'USD', basedOn: 'power-overage-v1' },
+        discount: 5,
+      }),
+    });
+    const created = vi
+      .mocked(createBillingMiloapisComV1Alpha1NamespacedServicePricing)
+      .mock.calls.map(([call]) => call.body.metadata?.name);
+    const name = createdOfferName() ?? '';
+    expect(created).toEqual([`${name}-fee-1`, `${name}-usage-1`, `${name}-usage-2`]);
+    expect(refs()).toEqual([
+      { name: `${name}-fee-1`, namespace: 'milo-system', quantity: 10 },
+      {
+        name: `${name}-usage-2`,
+        namespace: 'milo-system',
+        key: `${name}-fee-1-overage`,
+        parentKey: `${name}-fee-1`,
+        discount: { percentage: 5 },
+      },
+      { name: `${name}-usage-1`, namespace: 'milo-system' },
+      { name: 'compute-vcpu-v1', namespace: 'milo-system' },
+    ]);
+  });
+
+  it('bills a list price as it is', async () => {
+    await publishCustomOffer({
+      orgName: ORG,
+      accountName: ACCOUNT,
+      entitlementName: 'acme-ops-default',
+      offer: power({ existingPricing: 'power-overage-v1' }),
+    });
+    expect(createBillingMiloapisComV1Alpha1NamespacedServicePricing).toHaveBeenCalledTimes(2);
+    expect(refs()[1]).toMatchObject({
+      name: 'power-overage-v1',
+      parentKey: `${createdOfferName()}-fee-1`,
+    });
+  });
+});
+
 describe('saveContractDraft', () => {
   it('creates a draft Offer that bills nothing: unpublished, on no entitlement', async () => {
     await saveContractDraft({ offer, startsAt: STARTS_AT }, NOW);

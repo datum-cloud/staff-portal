@@ -473,6 +473,155 @@ describe('Changing a contract’s fees', () => {
     });
   });
 
+  describe('adding overage under a committed fee', () => {
+    const power = { ...monthly('Committed power', '200.00'), pricingUnit: 'kW' };
+    const rack = { ...monthly('Rack', '900.00'), pricingUnit: 'rack' };
+    const overage = (flat: string, changes: Record<string, unknown> = {}) => ({
+      chargeType: 'Usage',
+      currency: 'USD',
+      serviceRef: 'colo.example.com',
+      displayName: 'Power overage',
+      metric: 'colo.example.com/power-peak-kw',
+      pricingUnit: 'kW',
+      rates: [{ flat }],
+      ...changes,
+    });
+    const priceList = [
+      pricing('power-v1', power),
+      pricing('rack-v1', rack),
+      pricing('power-overage-v1', overage('160')),
+    ];
+    const tens = () => {
+      const ten = line('power-v1', power);
+      return { ref: { ...ten.ref, quantity: 10 }, snapshot: { ...ten.snapshot, quantity: 10 } };
+    };
+    // The customer's own rate, on the contract as power's child.
+    const child = {
+      ref: {
+        name: `${OFFER}-usage-1`,
+        namespace: 'milo-system',
+        key: 'power-v1-overage',
+        parentKey: 'power-v1',
+        discount: { percentage: 10 },
+      },
+      snapshot: {
+        name: `${OFFER}-usage-1`,
+        key: 'power-v1-overage',
+        parentKey: 'power-v1',
+        discount: { percentage: 10 },
+        spec: overage('150', { basedOn: 'power-overage-v1' }),
+      },
+    } as unknown as ReturnType<typeof line>;
+    const withOwnRate = [...priceList, pricing(`${OFFER}-usage-1`, child.snapshot.spec)];
+
+    it('bills usage above a list fee’s quantity at the customer’s rate', () => {
+      openEditor(true, [], priceList);
+      cy.contains('label', 'Committed power').click();
+      cy.get('[name="listFees.0.quantity"]').clear().type('10');
+      cy.contains('button', 'Add overage').click();
+      cy.contains('Overage above 10 kW').should('be.visible');
+      cy.get('input[name="listFees.0.overage.rate"]')
+        .should('have.attr', 'placeholder', '160')
+        .type('150');
+      cy.contains('Overage above 10 kW at $150.00/kW').should('be.visible');
+      cy.screenshot('overage-under-committed-fee', { capture: 'viewport' });
+      publish().should((refs) => {
+        const [fee, added] = refs as Record<string, unknown>[];
+        expect(refs).to.have.length(2);
+        expect(fee).to.include({ name: 'power-v1', quantity: 10 });
+        expect(added).to.include({ key: 'power-v1-overage', parentKey: 'power-v1' });
+        expect(added.name).to.match(/-usage-1$/);
+        expect(added).not.to.have.any.keys('location', 'quantity');
+      });
+      cy.get('@offer')
+        .its('request.body.spec.chargeTypes')
+        .should('deep.equal', ['Recurring', 'Usage']);
+      cy.get('@price')
+        .its('request.body.spec')
+        .should('deep.include', { basedOn: 'power-overage-v1', rates: [{ flat: '150' }] });
+    });
+
+    it('bills it at the list rate when the rate is left empty', () => {
+      openEditor(true, [], priceList);
+      cy.contains('label', 'Committed power').click();
+      cy.contains('button', 'Add overage').click();
+      publish().should((refs) => {
+        expect((refs as Record<string, unknown>[])[1]).to.include({
+          name: 'power-overage-v1',
+          key: 'power-v1-overage',
+          parentKey: 'power-v1',
+        });
+      });
+      cy.get('@price.all').should('have.length', 0);
+    });
+
+    it('adds it to a fee of the offer’s own in the same unit', () => {
+      openEditor(true, [], priceList);
+      cy.contains('button', 'Add fee').click();
+      cy.get('input[name="fees.0.label"]').type('Committed power');
+      cy.get('input[name="fees.0.amount"]').type('180');
+      cy.get('input[name="fees.0.quantity"]').clear().type('8');
+      cy.contains('button', 'Add overage').should('not.exist');
+      cy.get('input[name="fees.0.pricingUnit"]').type('kW');
+      cy.contains('button', 'Add overage').click();
+      cy.contains('Overage above 8 kW at $160.00/kW').should('be.visible');
+      publish().should((refs) => {
+        const [fee, added] = refs as { name: string; key?: string; parentKey?: string }[];
+        expect(added).to.deep.include({
+          name: 'power-overage-v1',
+          key: `${fee.name}-overage`,
+          parentKey: fee.name,
+        });
+      });
+    });
+
+    it('isn’t offered without a usage price in the fee’s unit, or where OpenMeter invoices', () => {
+      openEditor(true, [], priceList);
+      cy.contains('label', 'Rack').click();
+      cy.contains('button', 'Add another').should('be.visible');
+      cy.contains('button', 'Add overage').should('not.exist');
+
+      openEditor(false, [], priceList);
+      cy.contains('label', 'Committed power').click();
+      cy.contains('button', 'Add overage').should('not.exist');
+    });
+
+    it('keeps the overage the offer has as it is', () => {
+      openEditor(true, [line('rack-v1', rack), tens(), child], withOwnRate);
+      cy.get('input[name="listFees.0.overage.rate"]').should('have.value', '150');
+      cy.contains('Overage above 10 kW at $150.00/kW, less 10%').should('be.visible');
+      // The meter's own usage isn't ticked by it.
+      cy.contains('0 of 1 ticked').should('be.visible');
+      cy.get('[name="listFees.1.quantity"]').clear().type('2');
+      publish().should((refs) => {
+        expect(refs).to.have.length(3);
+        // Straight after its fee.
+        expect((refs as Record<string, unknown>[])[1]).to.deep.equal(child.ref);
+      });
+      cy.get('@price.all').should('have.length', 0);
+    });
+
+    it('goes with its fee', () => {
+      openEditor(true, [line('rack-v1', rack), tens(), child], withOwnRate);
+      cy.contains('label', 'Committed power').click();
+      publish().should((refs) => {
+        expect((refs as { name: string }[]).map(({ name }) => name)).to.deep.equal(['rack-v1']);
+      });
+    });
+
+    it('can be taken off its fee', () => {
+      openEditor(true, [line('rack-v1', rack), tens(), child], withOwnRate);
+      cy.get('button[aria-label="Remove overage"]').click();
+      cy.contains('Overage above').should('not.exist');
+      publish().should((refs) => {
+        expect((refs as { name: string }[]).map(({ name }) => name)).to.deep.equal([
+          'power-v1',
+          'rack-v1',
+        ]);
+      });
+    });
+  });
+
   it('sends no keys for an account OpenMeter invoices, which billing would refuse', () => {
     changeFees(false).should((refs) => {
       expect(refs).to.have.length(3);

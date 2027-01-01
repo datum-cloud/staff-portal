@@ -19,6 +19,7 @@ import {
   rowServicePeriod,
   type ListFeeOption,
 } from '../../lib/contract-list-fees';
+import { overageRateText, type OverageOption } from '../../lib/contract-overage';
 import { contractInvoiceSchedule, upcomingInvoices } from '../../lib/contract-schedule';
 import type { ServicePeriod } from '../../lib/invoice-line-values';
 import { formatMoney } from '../../utils';
@@ -26,11 +27,13 @@ import { InlineDate } from '../billing-account-dashboard/card-parts';
 import {
   billingTimingText,
   feeChargeText,
+  overageText,
   periodsText,
   recurringTotalsText,
   supplyDateText,
 } from '../contract-fee-text';
 import { ContractScheduleList } from '../contract-schedule-list';
+import { useAllOverageOptions } from './fee-overage';
 import { serviceDatesText } from './fee-service-dates';
 import {
   fromListFeeRowValues,
@@ -61,6 +64,25 @@ export type SummaryFee = {
   servicePeriod?: ServicePeriod;
   /** A recurring fee's own dates in words, when it has any. */
   datesText?: string;
+  /** A recurring fee's overage in words, when it has any. */
+  overageText?: string;
+};
+
+/** A recurring fee row's overage in words, e.g. "Overage above 10 kW at $150.00/kW". */
+const rowOverageText = (
+  row: { overage?: ContractFeeRow['overage']; quantity: string },
+  options: OverageOption[]
+): string | undefined => {
+  if (!row.overage?.selected) return undefined;
+  const option = options.find((o) => o.name === row.overage?.pricingName);
+  const rate = row.overage.rate.trim() || option?.rate;
+  if (!option || !rate) return undefined;
+  return overageText(
+    Number.parseInt(row.quantity, 10) || 1,
+    option.pricingUnit,
+    overageRateText(rate),
+    parseDiscount(row.overage.discount)
+  );
 };
 
 /**
@@ -79,7 +101,8 @@ export const billsNoUsage = (feeCount: number, metersTicked: number): boolean =>
 export const summaryFees = (
   rows: ContractFeeRow[],
   listRows: ListFeeRowValues[],
-  feeOptions: ListFeeOption[]
+  feeOptions: ListFeeOption[],
+  overageOptions: OverageOption[] = []
 ): SummaryFee[] => [
   ...rows.map((row, index): SummaryFee => ({
     key: `own-${index}`,
@@ -93,6 +116,7 @@ export const summaryFees = (
           billingTiming: row.billingTiming,
           periods: parsePeriods(row.periods),
           datesText: serviceDatesText(row),
+          overageText: rowOverageText(row, overageOptions),
         }
       : { servicePeriod: rowServicePeriod(row) }),
   })),
@@ -113,6 +137,7 @@ export const summaryFees = (
               billingTiming: row.billingTiming,
               periods: parsePeriods(row.periods),
               datesText: serviceDatesText(row),
+              overageText: rowOverageText(row, overageOptions),
             }
           : { servicePeriod: rowServicePeriod(row) }),
       },
@@ -163,7 +188,7 @@ export function ContractSummary({
         ? t`An offer can have at most ${MAX_CONTRACT_FEES} fees, counting those from the price list.`
         : null;
 
-  const fees = summaryFees(rows, listRows, feeOptions);
+  const fees = summaryFees(rows, listRows, feeOptions, useAllOverageOptions());
   const meters = usageRows.filter((row) => row.selected);
   const customMeters = meters.filter((row) => row.amounts.some((a) => a.trim() !== '')).length;
 
@@ -212,10 +237,17 @@ export function ContractSummary({
               const amount = formatMoney(feeTotal(fee), CONTRACT_CURRENCY);
               return (
                 <li key={fee.key} className="flex items-baseline justify-between gap-3">
-                  <Text size="sm" className="min-w-0 truncate">
-                    {fee.label || <Trans>Unnamed fee</Trans>}
-                    {fee.quantity > 1 ? ` × ${fee.quantity}` : ''}
-                  </Text>
+                  <div className="flex min-w-0 flex-col">
+                    <Text size="sm" className="truncate">
+                      {fee.label || <Trans>Unnamed fee</Trans>}
+                      {fee.quantity > 1 ? ` × ${fee.quantity}` : ''}
+                    </Text>
+                    {fee.overageText ? (
+                      <Text size="xs" textColor="muted" className="pl-3">
+                        {fee.overageText}
+                      </Text>
+                    ) : null}
+                  </div>
                   <div className="flex shrink-0 flex-col items-end">
                     <Text size="sm" className="tabular-nums">
                       {feeChargeText(amount, fee)}
