@@ -261,6 +261,7 @@ type GqlOrganizationFields = {
   displayName: string;
   type: string;
   createdAt?: string | null;
+  deletionTimestamp?: string | null;
   contactInfo?: {
     businessName?: string | null;
     name?: string | null;
@@ -288,6 +289,7 @@ export const mapGqlOrganization = (org: GqlOrganizationFields): GqlOrganization 
     displayName: org.displayName,
     type: org.type,
     createdAt: org.createdAt ?? null,
+    deletionTimestamp: org.deletionTimestamp ?? null,
     state: ready?.status ?? null,
     contactInfo: org.contactInfo
       ? {

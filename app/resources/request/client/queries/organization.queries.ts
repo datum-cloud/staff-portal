@@ -16,7 +16,7 @@ import {
 import {
   deletingKey,
   followDeletion,
-  useDeletingNames,
+  useDeletingCheck,
   useIsDeleting,
   type DeletableResource,
 } from './deletion';
@@ -185,7 +185,7 @@ export const organizationDeleteOptions = (queryClient: QueryClient) =>
     onSuccess: (_, orgName) => void followDeletion(queryClient, deletableOrganization, orgName),
   });
 
-export const useDeletingOrganizations = () => useDeletingNames('organizations');
+export const useOrganizationDeletingCheck = () => useDeletingCheck('organizations');
 
 export const useIsOrganizationDeleting = (org: Parameters<typeof useIsDeleting>[1]) =>
   useIsDeleting('organizations', org);

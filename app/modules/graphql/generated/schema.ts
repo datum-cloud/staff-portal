@@ -14,7 +14,8 @@ export interface Query {
    *
    * Authorization uses the caller's bearer token for both the consumer list
    * (in the producer project's control plane) and the per-project lookups (at
-   * the core resourcemanager API). A list failure returns an empty list; a
+   * the core resourcemanager API). A list failure fails the query with
+   * UPSTREAM_ERROR, carrying the upstream HTTP status in the error extensions; a
    * per-project lookup failure degrades that row to the raw project name.
    *
    * serviceNames, when given, keeps only consumers whose spec.serviceRef.name
@@ -29,7 +30,11 @@ export interface Query {
    * forwarded to milo with a status.userUID field selector. milo authorizes
    * the cross-user lookup via SubjectAccessReview against
    * iam.miloapis.com/users/<userID> — callers without that permission get
-   * an empty list (the underlying 403 is logged).
+   * an error with status 403.
+   *
+   * A failed upstream list fails the query with SESSIONS_LIST_FAILED, carrying
+   * the upstream HTTP status in the error extensions when there is one (an
+   * older milo answers 400 for a selector it does not know).
    *
    * When activeOnly is true, the request adds a status.active=true field
    * selector so milo returns only live sessions (not expired, not idle).
@@ -40,11 +45,7 @@ export interface Query {
    * selector so only sessions inside the identity provider's recent window
    * are returned (14 days by default, measured from the session's creation
    * date). It combines with userID and activeOnly. The default (false)
-   * applies no recency filter. Unlike the other modes, a failed upstream
-   * list with recentOnly is not hidden as an empty list: the query fails
-   * with SESSIONS_LIST_FAILED, carrying the upstream HTTP status in the
-   * error extensions when there is one (an older milo answers 400 for the
-   * unknown selector).
+   * applies no recency filter.
    */
   sessions: ExtendedSession[];
   /**
@@ -71,11 +72,13 @@ export interface Query {
   users: UserList;
   /**
    * Lists all organizations the caller can access. When `search` is set, matches
-   * substring against name, displayName, company, and contact fields (walks
-   * upstream pages until `limit` matches).
+   * substring against name, displayName, company, and contact fields. One
+   * search page reads a bounded number of organizations, so it can return
+   * fewer than `limit` matches, or none, while continueToken is set. The
+   * search is complete only when continueToken is null.
    */
   organizations: OrganizationList;
-  /** Returns a single organization by name. */
+  /** Returns a single organization by name. Null only when it does not exist. */
   organization?: Organization;
   /** Lists projects in an organization via its control plane. */
   organizationProjects: ProjectList;
@@ -83,7 +86,7 @@ export interface Query {
   organizationMembers: OrgMember[];
   /** Lists all projects the caller can access. */
   projects: ProjectList;
-  /** Returns a single project by name. */
+  /** Returns a single project by name. Null only when it does not exist. */
   project?: Project;
   /** Enriched quota buckets for an org — joins AllowanceBuckets with ResourceRegistrations server-side. */
   orgQuotaBuckets: QuotaBucketList;
@@ -254,6 +257,8 @@ export interface User {
   givenName?: Scalars['String'];
   familyName?: Scalars['String'];
   createdAt?: Scalars['String'];
+  /** metadata.deletionTimestamp — set while the user is being deleted. */
+  deletionTimestamp?: Scalars['String'];
   /** preferences/theme annotation. */
   theme?: Scalars['String'];
   /** preferences/timezone annotation. */
@@ -313,6 +318,8 @@ export interface Organization {
   /** Organization type: Personal or Standard. */
   type: Scalars['String'];
   createdAt?: Scalars['String'];
+  /** metadata.deletionTimestamp — set while the organization is being deleted. */
+  deletionTimestamp?: Scalars['String'];
   /**
    * @deprecated Use conditions
    * Status of the Ready condition.
@@ -504,7 +511,8 @@ export interface QueryRequest {
    *
    * Authorization uses the caller's bearer token for both the consumer list
    * (in the producer project's control plane) and the per-project lookups (at
-   * the core resourcemanager API). A list failure returns an empty list; a
+   * the core resourcemanager API). A list failure fails the query with
+   * UPSTREAM_ERROR, carrying the upstream HTTP status in the error extensions; a
    * per-project lookup failure degrades that row to the raw project name.
    *
    * serviceNames, when given, keeps only consumers whose spec.serviceRef.name
@@ -522,7 +530,11 @@ export interface QueryRequest {
    * forwarded to milo with a status.userUID field selector. milo authorizes
    * the cross-user lookup via SubjectAccessReview against
    * iam.miloapis.com/users/<userID> — callers without that permission get
-   * an empty list (the underlying 403 is logged).
+   * an error with status 403.
+   *
+   * A failed upstream list fails the query with SESSIONS_LIST_FAILED, carrying
+   * the upstream HTTP status in the error extensions when there is one (an
+   * older milo answers 400 for a selector it does not know).
    *
    * When activeOnly is true, the request adds a status.active=true field
    * selector so milo returns only live sessions (not expired, not idle).
@@ -533,11 +545,7 @@ export interface QueryRequest {
    * selector so only sessions inside the identity provider's recent window
    * are returned (14 days by default, measured from the session's creation
    * date). It combines with userID and activeOnly. The default (false)
-   * applies no recency filter. Unlike the other modes, a failed upstream
-   * list with recentOnly is not hidden as an empty list: the query fails
-   * with SESSIONS_LIST_FAILED, carrying the upstream HTTP status in the
-   * error extensions when there is one (an older milo answers 400 for the
-   * unknown selector).
+   * applies no recency filter.
    */
   sessions?:
     | [
@@ -603,8 +611,10 @@ export interface QueryRequest {
     | UserListRequest;
   /**
    * Lists all organizations the caller can access. When `search` is set, matches
-   * substring against name, displayName, company, and contact fields (walks
-   * upstream pages until `limit` matches).
+   * substring against name, displayName, company, and contact fields. One
+   * search page reads a bounded number of organizations, so it can return
+   * fewer than `limit` matches, or none, while continueToken is set. The
+   * search is complete only when continueToken is null.
    */
   organizations?:
     | [
@@ -616,7 +626,7 @@ export interface QueryRequest {
         OrganizationListRequest,
       ]
     | OrganizationListRequest;
-  /** Returns a single organization by name. */
+  /** Returns a single organization by name. Null only when it does not exist. */
   organization?: [{ name: Scalars['String'] }, OrganizationRequest];
   /** Lists projects in an organization via its control plane. */
   organizationProjects?: [
@@ -640,7 +650,7 @@ export interface QueryRequest {
         ProjectListRequest,
       ]
     | ProjectListRequest;
-  /** Returns a single project by name. */
+  /** Returns a single project by name. Null only when it does not exist. */
   project?: [{ name: Scalars['String'] }, ProjectRequest];
   /** Enriched quota buckets for an org — joins AllowanceBuckets with ResourceRegistrations server-side. */
   orgQuotaBuckets?: [{ orgName: Scalars['String'] }, QuotaBucketListRequest];
@@ -875,6 +885,8 @@ export interface UserRequest {
   givenName?: boolean | number;
   familyName?: boolean | number;
   createdAt?: boolean | number;
+  /** metadata.deletionTimestamp — set while the user is being deleted. */
+  deletionTimestamp?: boolean | number;
   /** preferences/theme annotation. */
   theme?: boolean | number;
   /** preferences/timezone annotation. */
@@ -950,6 +962,8 @@ export interface OrganizationRequest {
   /** Organization type: Personal or Standard. */
   type?: boolean | number;
   createdAt?: boolean | number;
+  /** metadata.deletionTimestamp — set while the organization is being deleted. */
+  deletionTimestamp?: boolean | number;
   /**
    * @deprecated Use conditions
    * Status of the Ready condition.

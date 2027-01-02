@@ -24,6 +24,8 @@ export interface GqlOrganization {
   displayName: string;
   type: string;
   createdAt: string | null;
+  /** Set while the organization is being deleted. */
+  deletionTimestamp: string | null;
   state: string | null;
   /** Company / legal name from org contact details. */
   contactInfo: GqlOrgContactInfo | null;
@@ -62,6 +64,7 @@ export const organizationsOp = (params: { limit?: number; cursor?: string; searc
           displayName: true,
           type: true,
           createdAt: true,
+          deletionTimestamp: true,
           contactInfo: { businessName: true, name: true, email: true },
           conditions: { type: true, status: true, reason: true, message: true },
         },
@@ -80,6 +83,7 @@ export const organizationOp = (name: string) =>
         displayName: true,
         type: true,
         createdAt: true,
+        deletionTimestamp: true,
         contactInfo: { businessName: true, name: true, email: true },
         conditions: { type: true, status: true, reason: true, message: true },
         projects: [{ limit: 100 }, { items: { name: true }, continueToken: true }],
