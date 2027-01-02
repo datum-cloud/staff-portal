@@ -60,7 +60,16 @@ export function DomainStatusProbe({
     return <BadgeState variant={variant} state="error" message={t`Failed to load status`} />;
   }
 
-  const status = data?.status;
+  if (data === null) {
+    return <BadgeState variant={variant} state="unknown" message={t`Deleted`} />;
+  }
+
+  // No saved status, and no project or namespace to look one up with.
+  if (!data) {
+    return <BadgeState variant={variant} state="unknown" message={t`Unknown`} />;
+  }
+
+  const status = data.status;
   const conditions = (status?.conditions ?? []) as Array<{
     type: string;
     status: 'True' | 'False' | 'Unknown';
