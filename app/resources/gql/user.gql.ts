@@ -29,6 +29,7 @@ export const usersOp = (params: {
           givenName: true,
           familyName: true,
           createdAt: true,
+          deletionTimestamp: true,
           avatarUrl: true,
           lastLoginProvider: true,
           platformAccess: true,

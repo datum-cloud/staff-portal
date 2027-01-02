@@ -12,8 +12,8 @@ import { UserRejectDialog, useUserPlatformAccess } from '@/features/user';
 import type { GqlUser } from '@/resources/gql/user.gql';
 import {
   useAllUsersQuery,
-  useDeletingUsers,
   useInvalidateUserList,
+  useUserDeletingCheck,
   userInviteMutation,
 } from '@/resources/request/client';
 import { ACTION_ICONS } from '@/utils/config/icons.config';
@@ -69,9 +69,9 @@ export default function Page() {
   const users = useMemo(() => tableQuery.data?.items ?? [], [tableQuery.data]);
   const invalidateUserList = useInvalidateUserList();
 
-  const deletingUsers = useDeletingUsers();
+  const isDeleting = useUserDeletingCheck();
   const accessStateOf = (user: ComMiloapisIamV1Alpha1User) =>
-    deletingUsers.includes(user.metadata?.name ?? '') ? 'Deleting' : user.status?.platformAccess;
+    isDeleting(user.metadata) ? 'Deleting' : user.status?.platformAccess;
 
   const actions: ActionItem<ComMiloapisIamV1Alpha1User>[] = [
     {

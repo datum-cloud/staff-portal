@@ -8,6 +8,7 @@ function org(partial: Partial<GqlOrganization>): GqlOrganization {
     displayName: 'Test',
     type: 'Standard',
     createdAt: null,
+    deletionTimestamp: null,
     state: null,
     contactInfo: null,
     onboardingComplete: false,

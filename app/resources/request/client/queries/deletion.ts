@@ -1,5 +1,6 @@
 import { refreshLists, removeRow } from './deleted-rows';
 import { useQuery, type QueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
 
 export const DELETION_CHECK_INTERVAL_MS = 2_000;
 /** Two minutes. Milo usually takes a few seconds, so a longer delete is stuck. */
@@ -15,8 +16,8 @@ export interface DeletableResource<TRow> {
 }
 
 /**
- * Names this browser is deleting. The gateway's lists don't say which rows
- * are, so the portal keeps track itself.
+ * Names this browser is deleting. Milo's own mark only shows after a list
+ * reloads, so the portal keeps track until then.
  */
 export const deletingKey = (resource: string) => [resource, 'deleting'] as const;
 
@@ -55,7 +56,7 @@ export async function followDeletion<TRow>(
 }
 
 /** Names of one resource that this browser is deleting. */
-export const useDeletingNames = (resource: string) =>
+const useDeletingNames = (resource: string) =>
   useQuery<string[]>({
     queryKey: deletingKey(resource),
     // Only followDeletion writes it; there is nothing to fetch.
@@ -64,14 +65,22 @@ export const useDeletingNames = (resource: string) =>
     initialData: [],
   }).data;
 
-/** True once anyone's delete is recorded on the loaded object, or this browser started one. */
-export const useIsDeleting = (
-  resource: string,
-  loaded: { metadata?: { name?: string; deletionTimestamp?: string } } | undefined
-) => {
+/** What a row says about its own deletion. */
+interface DeletableRow {
+  name?: string;
+  deletionTimestamp?: string | null;
+}
+
+/** Tells whether a row is being deleted: Milo says so, or this browser started it. */
+export const useDeletingCheck = (resource: string) => {
   const deletingNames = useDeletingNames(resource);
-  return (
-    Boolean(loaded?.metadata?.deletionTimestamp) ||
-    deletingNames.includes(loaded?.metadata?.name ?? '')
+  return useCallback(
+    (row: DeletableRow | undefined) =>
+      Boolean(row?.deletionTimestamp) || deletingNames.includes(row?.name ?? ''),
+    [deletingNames]
   );
 };
+
+/** The same check for a single loaded object. */
+export const useIsDeleting = (resource: string, loaded: { metadata?: DeletableRow } | undefined) =>
+  useDeletingCheck(resource)(loaded?.metadata);

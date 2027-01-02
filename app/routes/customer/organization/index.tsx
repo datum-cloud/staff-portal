@@ -13,7 +13,7 @@ import type { GqlOrganization } from '@/resources/gql/organization.gql';
 import {
   useAllOrganizationsQuery,
   useBillingAccountListQuery,
-  useDeletingOrganizations,
+  useOrganizationDeletingCheck,
   usePaymentMethodListQuery,
 } from '@/resources/request/client';
 import { ENTITY_ICONS } from '@/utils/config/icons.config';
@@ -57,7 +57,7 @@ function orgPaymentFailureTooltip(
 
 export default function Page() {
   const tableQuery = useAllOrganizationsQuery();
-  const deletingNames = useDeletingOrganizations();
+  const isDeleting = useOrganizationDeletingCheck();
   const billingQuery = useBillingAccountListQuery({ limit: 500 });
   const paymentMethodsQuery = usePaymentMethodListQuery();
   const orgs = useMemo(() => tableQuery.data?.items ?? [], [tableQuery.data]);
@@ -91,7 +91,7 @@ export default function Page() {
 
         return {
           ...org,
-          displayStatus: deletingNames.includes(org.name)
+          displayStatus: isDeleting(org)
             ? 'Deleting'
             : hasPaymentFailure
               ? 'Failed'
@@ -101,7 +101,7 @@ export default function Page() {
             : onboardingTooltip,
         };
       }),
-    [orgs, deletingNames, accountsByOrg, paymentMethods]
+    [orgs, isDeleting, accountsByOrg, paymentMethods]
   );
 
   const columns = [

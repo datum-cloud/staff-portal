@@ -14,7 +14,7 @@ import {
 import {
   deletingKey,
   followDeletion,
-  useDeletingNames,
+  useDeletingCheck,
   useIsDeleting,
   type DeletableResource,
 } from './deletion';
@@ -204,7 +204,7 @@ export const userDeleteOptions = (queryClient: QueryClient) =>
     onSuccess: (_, userId) => void followDeletion(queryClient, deletableUser, userId),
   });
 
-export const useDeletingUsers = () => useDeletingNames('users');
+export const useUserDeletingCheck = () => useDeletingCheck('users');
 
 export const useIsUserDeleting = (user: Parameters<typeof useIsDeleting>[1]) =>
   useIsDeleting('users', user);

@@ -213,6 +213,7 @@ export const mapGqlUser = (u: GqlUserFields): GqlUser =>
     metadata: {
       name: u.name,
       creationTimestamp: u.createdAt ?? undefined,
+      deletionTimestamp: u.deletionTimestamp ?? undefined,
     },
     spec: {
       email: u.email ?? undefined,
